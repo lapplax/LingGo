@@ -1,0 +1,62 @@
+// 可直接合并到目标项目的 prisma/schema.prisma（PostgreSQL / MySQL / SQLite 均适用，SQLite 去掉 @db.Text）
+
+model LingGoConversation {
+  id        Int      @id @default(autoincrement())
+  scopeId   Int      @default(1)
+  title     String   @default("新对话")
+  lastPath  String   @default("/")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages       LingGoMessage[]
+  pendingActions LingGoPendingAction[]
+
+  @@index([scopeId, updatedAt])
+}
+
+model LingGoMessage {
+  id                Int      @id @default(autoincrement())
+  conversationId    Int
+  role              String // user | assistant | tool
+  content           String   @db.Text
+  thinking          String?  @db.Text
+  callId            String?
+  functionCallsJson String?  @db.Text
+  toolEventsJson    String?  @db.Text
+  attachmentsJson   String?  @db.Text
+  runStatsJson      String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  conversation   LingGoConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  pendingActions LingGoPendingAction[]
+
+  @@index([conversationId, id])
+}
+
+model LingGoPendingAction {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  messageId      Int
+  callId         String
+  toolName       String
+  toolTitle      String
+  argsJson       String   @db.Text
+  previewJson    String?  @db.Text
+  status         String   @default("pending") // pending | executing | confirmed | cancelled | expired | failed
+  resultSummary  String?  @db.Text
+  errorMessage   String?  @db.Text
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation LingGoConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      LingGoMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, status])
+}
+
+model LingGoKvSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,30 @@
+{
+  "name": "linggo-next-consumer",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "next build --webpack",
+    "dev": "next dev --hostname 127.0.0.1"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@mantine/core": "9.8.2",
+    "@mantine/hooks": "9.8.2",
+    "lucide-react": "1.78.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sharp": "0.35.5",
+    "tailwindcss": "4.3.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "20.19.43",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3"
+  }
+}

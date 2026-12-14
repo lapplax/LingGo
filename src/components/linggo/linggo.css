@@ -1,0 +1,125 @@
+/* LingGo UI 独立样式包（在迁移到新项目时直接引入此文件即可） */
+
+@keyframes bbg-linggo-flow {
+  0%, 100% { opacity: 0.45; }
+  45% { opacity: 1; }
+}
+
+.bbg-linggo-breathe .bbg-linggo-dot {
+  animation: bbg-linggo-flow 1.65s linear infinite;
+  animation-delay: calc(var(--dot-i, 0) * 0.09s);
+}
+
+.bbg-tj-ruler {
+  height: 1px;
+  background: repeating-linear-gradient(
+    to right,
+    rgba(23, 23, 22, 0.16) 0 4px,
+    transparent 4px 8px
+  );
+}
+:root[data-mantine-color-scheme='dark'] .bbg-tj-ruler {
+  background: repeating-linear-gradient(
+    to right,
+    rgba(236, 236, 234, 0.16) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+.bbg-tj-led {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(23, 23, 22, 0.25);
+}
+:root[data-mantine-color-scheme='dark'] .bbg-tj-led {
+  background: rgba(236, 236, 234, 0.28);
+}
+.bbg-tj-led.is-on {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+}
+.bbg-tj-led.is-off {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+.bbg-tj-led.is-blink {
+  animation: bbg-tj-led-step 0.9s steps(1) infinite;
+}
+@keyframes bbg-tj-led-step {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.28; }
+}
+
+.bbg-tj-leader {
+  flex: 1 1 auto;
+  height: 1px;
+  border-bottom: 1px dotted rgba(23, 23, 22, 0.18);
+}
+:root[data-mantine-color-scheme='dark'] .bbg-tj-leader {
+  border-bottom-color: rgba(236, 236, 234, 0.18);
+}
+
+.bbg-tj-empty-slot {
+  background-color: #f6f5f0;
+  background-image: radial-gradient(rgba(23, 23, 22, 0.11) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+:root[data-mantine-color-scheme='dark'] .bbg-tj-empty-slot {
+  background-color: #141413;
+  background-image: radial-gradient(rgba(236, 236, 234, 0.1) 1px, transparent 1px);
+}
+
+.bbg-tj-scan-btn::before,
+.bbg-tj-scan-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.bbg-tj-scan-btn::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(23, 23, 22, 0.04) 50%,
+    transparent
+  );
+}
+:root[data-mantine-color-scheme='dark'] .bbg-tj-scan-btn::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(236, 236, 234, 0.05) 50%,
+    transparent
+  );
+}
+.bbg-tj-scan-btn:hover::before,
+.group:hover .bbg-tj-scan-btn::before {
+  opacity: 1;
+}
+
+.bbg-linggo-font-scope.bbg-linggo-font-sm { --bbg-linggo-fs-scale: 0.92; }
+.bbg-linggo-font-scope.bbg-linggo-font-lg { --bbg-linggo-fs-scale: 1.12; }
+.bbg-linggo-font-scope.bbg-linggo-font-xl { --bbg-linggo-fs-scale: 1.24; }
+.bbg-linggo-font-scope:is(.bbg-linggo-font-sm, .bbg-linggo-font-lg, .bbg-linggo-font-xl) {
+  --mantine-font-size-xs: calc(0.75rem * var(--bbg-linggo-fs-scale));
+  --mantine-font-size-sm: calc(0.875rem * var(--bbg-linggo-fs-scale));
+  --mantine-font-size-md: calc(1rem * var(--bbg-linggo-fs-scale));
+  --mantine-font-size-lg: calc(1.125rem * var(--bbg-linggo-fs-scale));
+  --mantine-font-size-xl: calc(1.25rem * var(--bbg-linggo-fs-scale));
+}
+
+.bbg-thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.bbg-thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 9999px;
+}
+.bbg-thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
