@@ -1126,7 +1126,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
           },
         ]);
       } else {
-        const res = await fetch(`${baseApi}/parse-file`, {
+        const res = await fetch(`${baseApi}/parse-file${scopeQuery}`, {
           method: 'POST',
           body: formData,
         });

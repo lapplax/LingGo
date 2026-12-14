@@ -238,7 +238,7 @@ export default function LingGoSettingsModal({
     setConfigApiKey('');
     setConfigLoading(true);
     try {
-      const res = await fetch(`${baseApi}/config`, { cache: 'no-store' });
+      const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, { cache: 'no-store' });
       const json = (await res.json()) as {
         ok?: boolean;
         config?: AgentConfigAdminView;
@@ -259,7 +259,7 @@ export default function LingGoSettingsModal({
     } finally {
       setConfigLoading(false);
     }
-  }, [baseApi]);
+  }, [baseApi, activeSiteId]);
 
   const loadUsage = useCallback(async () => {
     setUsageLoading(true);
@@ -313,7 +313,7 @@ export default function LingGoSettingsModal({
     setConfigError(null);
     setConfigTestResult(null);
     try {
-      const res = await fetch(`${baseApi}/config`, {
+      const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -339,7 +339,7 @@ export default function LingGoSettingsModal({
     setConfigError(null);
     setConfigSavedNotice(null);
     try {
-      const res = await fetch(`${baseApi}/config`, {
+      const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -386,7 +386,7 @@ export default function LingGoSettingsModal({
       ) {
         return;
       }
-      const res = await fetch(`${baseApi}/usage`, {
+      const res = await fetch(`${baseApi}/usage?siteId=${activeSiteId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
