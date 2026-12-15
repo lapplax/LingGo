@@ -183,9 +183,10 @@ export function createRuntimeBridge(options = {}) {
     ((cmd, args, env) =>
       spawnSync(cmd, args, {
         cwd: repoRoot,
-        env,
+        env: { ...env, GIT_TERMINAL_PROMPT: '0' },
         encoding: 'utf8',
-        timeout: 300_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: cmd === 'git' ? 45_000 : 300_000,
       }));
 
   const recentLogs = [];
