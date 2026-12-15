@@ -1,0 +1,456 @@
+#!/usr/bin/env node
+/**
+ * Repo-local .runtime/ file bridge for LingGo.
+ *
+ * Protocol:
+ *   - .runtime/status.json        : written atomically on startup, reload, and every 30s
+ *   - .runtime/RELOAD             : trigger file written by agent (unlinked immediately on read)
+ *   - .runtime/reload-result.json : written atomically after executing requested checks/push/restart
+ *
+ * Usage:
+ *   node scripts/runtime-bridge.mjs            -> watch-only mode (default for library repo)
+ *   node scripts/runtime-bridge.mjs --dev      -> also supervises examples/nextjs `npm run dev`
+ */
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_REPO_ROOT = path.resolve(__dirname, '..');
+
+export function buildEnrichedPath(basePath = process.env.PATH || '') {
+  const home = os.homedir();
+  const candidates = [
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+    path.join(home, '.volta', 'bin'),
+    path.join(home, '.fnm', 'current', 'bin'),
+  ];
+
+  const nvmDir = path.join(home, '.nvm', 'versions', 'node');
+  try {
+    if (fs.existsSync(nvmDir)) {
+      const versions = fs.readdirSync(nvmDir).sort().reverse();
+      for (const v of versions.slice(0, 3)) {
+        candidates.push(path.join(nvmDir, v, 'bin'));
+      }
+    }
+  } catch {
+    // ignore nvm scan errors
+  }
+
+  const existing = basePath.split(path.delimiter).filter(Boolean);
+  const merged = [];
+  for (const p of [...candidates, ...existing]) {
+    if (p && !merged.includes(p)) {
+      merged.push(p);
+    }
+  }
+  return merged.join(path.delimiter);
+}
+
+export function writeJsonAtomic(filePath, data) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
+  );
+  const payload = `${JSON.stringify(data, null, 2)}\n`;
+  const fd = fs.openSync(tmpPath, 'w');
+  try {
+    fs.writeFileSync(fd, payload, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmpPath, filePath);
+}
+
+export function getGitVersion(repoRoot) {
+  try {
+    const res = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: 3000,
+    });
+    if (res.status === 0 && res.stdout) {
+      return res.stdout.trim();
+    }
+  } catch {
+    // ignore
+  }
+  return 'unknown';
+}
+
+export function getCurrentGitBranch(repoRoot) {
+  try {
+    const res = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: 3000,
+    });
+    if (res.status === 0 && res.stdout) {
+      return res.stdout.trim();
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+const PROTECTED_GIT_BRANCHES = new Set(['prod', 'production', 'HEAD', '']);
+const SAFE_TAG_RE = /^[a-zA-Z0-9._/-]{1,64}$/;
+
+function tailText(str, maxChars = 2000) {
+  if (!str) return '';
+  const clean = str.trim();
+  return clean.length > maxChars ? clean.slice(-maxChars) : clean;
+}
+
+export function resolveAllowedCommands(payload, repoRoot, getBranchFn = getCurrentGitBranch) {
+  const commands = [];
+
+  if (payload.test) {
+    commands.push({
+      name: 'test',
+      cmd: 'node',
+      args: ['--test', 'scripts/runtime-bridge.test.mjs'],
+    });
+  }
+
+  if (payload.check_consumer || payload.build || payload.verify) {
+    commands.push({
+      name: 'check_consumer',
+      cmd: 'node',
+      args: ['scripts/check-consumer.mjs'],
+    });
+  }
+
+  if (payload.verify_release) {
+    const tag = typeof payload.verify_release === 'string' ? payload.verify_release.trim() : '';
+    if (!tag || !SAFE_TAG_RE.test(tag)) {
+      commands.push({
+        name: 'verify_release',
+        blockedReason: `Refused unsafe release tag: "${tag || '(empty)'}"`,
+      });
+    } else {
+      commands.push({
+        name: 'verify_release',
+        cmd: 'bash',
+        args: ['scripts/verify-release.sh', tag],
+      });
+    }
+  }
+
+  if (payload.git_push || payload.push) {
+    const branch = String(getBranchFn(repoRoot) || '').trim();
+    if (PROTECTED_GIT_BRANCHES.has(branch) || !/^[a-zA-Z0-9._/-]+$/.test(branch)) {
+      commands.push({
+        name: 'git_push',
+        blockedReason: `Refused git push on protected or invalid branch: "${branch || 'unknown'}" (never --force).`,
+      });
+    } else {
+      const pushArgs = ['push', '-u', 'origin', branch];
+      if (payload.tags || payload.push_tags) {
+        pushArgs.push('--tags');
+      }
+      commands.push({
+        name: 'git_push',
+        cmd: 'git',
+        args: pushArgs,
+      });
+    }
+  }
+
+  return commands;
+}
+
+export function createRuntimeBridge(options = {}) {
+  const repoRoot = options.repoRoot || DEFAULT_REPO_ROOT;
+  const runtimeDir = path.join(repoRoot, '.runtime');
+  const statusFile = path.join(runtimeDir, 'status.json');
+  const reloadFile = path.join(runtimeDir, 'RELOAD');
+  const resultFile = path.join(runtimeDir, 'reload-result.json');
+  const devMode = Boolean(options.devMode);
+  const getBranch = options.getBranch || getCurrentGitBranch;
+  const runCommand =
+    options.runCommand ||
+    ((cmd, args, env) =>
+      spawnSync(cmd, args, {
+        cwd: repoRoot,
+        env,
+        encoding: 'utf8',
+        timeout: 300_000,
+      }));
+
+  const recentLogs = [];
+  let childProc = null;
+  let shuttingDown = false;
+  let handlingReload = false;
+
+  const pushLog = (line) => {
+    const clean = String(line || '').trim();
+    if (!clean) return;
+    const stamped = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${clean}`;
+    recentLogs.push(stamped);
+    while (recentLogs.length > 20) recentLogs.shift();
+  };
+
+  const writeStatus = () => {
+    try {
+      const now = new Date();
+      const childRunning = Boolean(childProc && childProc.exitCode === null && !childProc.killed);
+      const status = {
+        updated_at: now.toISOString(),
+        updated_local: now.toLocaleString('zh-CN', { hour12: false }),
+        pid: process.pid,
+        mode: devMode ? 'dev' : 'watch-only',
+        version: getGitVersion(repoRoot),
+        branch: getBranch(repoRoot) || 'unknown',
+        services: devMode
+          ? [
+              { name: 'runtime-bridge', pid: process.pid, running: true },
+              { name: 'example-next-dev', pid: childProc?.pid ?? null, running: childRunning },
+            ]
+          : [{ name: 'runtime-bridge', pid: process.pid, running: true }],
+        recent_logs: [...recentLogs],
+      };
+      writeJsonAtomic(statusFile, status);
+      return status;
+    } catch (err) {
+      pushLog(`writeStatus error: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  };
+
+  const stopChild = () => {
+    if (!childProc || childProc.exitCode !== null) return;
+    try {
+      childProc.kill('SIGTERM');
+    } catch {
+      // ignore
+    }
+  };
+
+  const startChild = () => {
+    if (!devMode || shuttingDown) return;
+    const exampleDir = path.join(repoRoot, 'examples', 'nextjs');
+    const env = { ...process.env, PATH: buildEnrichedPath() };
+    pushLog('Starting examples/nextjs dev...');
+    const proc = spawn('npm', ['run', 'dev'], {
+      cwd: exampleDir,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    childProc = proc;
+
+    proc.stdout?.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      process.stdout.write(text);
+      for (const line of text.split(/\r?\n/)) {
+        if (line.trim()) pushLog(line);
+      }
+    });
+
+    proc.stderr?.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      process.stderr.write(text);
+      for (const line of text.split(/\r?\n/)) {
+        if (line.trim()) pushLog(`[err] ${line}`);
+      }
+    });
+
+    proc.on('exit', (code, signal) => {
+      pushLog(`example-next-dev exited (code=${code}, signal=${signal})`);
+      if (childProc === proc) childProc = null;
+      writeStatus();
+      if (!shuttingDown) {
+        setTimeout(() => {
+          if (!shuttingDown && !childProc) {
+            startChild();
+            writeStatus();
+          }
+        }, 1500);
+      }
+    });
+
+    writeStatus();
+  };
+
+  const handleReloadTrigger = (customRestartFn) => {
+    if (handlingReload || !fs.existsSync(reloadFile)) return null;
+    handlingReload = true;
+
+    let rawContent = '';
+    try {
+      rawContent = fs.readFileSync(reloadFile, 'utf8');
+    } catch {
+      rawContent = '';
+    } finally {
+      try {
+        fs.unlinkSync(reloadFile);
+      } catch {
+        // ignore if already removed
+      }
+    }
+
+    let payload = {};
+    if (rawContent.trim()) {
+      try {
+        const parsed = JSON.parse(rawContent);
+        if (parsed && typeof parsed === 'object') {
+          payload = parsed;
+        }
+      } catch {
+        payload = { reason: rawContent.trim() };
+      }
+    }
+
+    if (
+      payload.test === undefined &&
+      payload.check_consumer === undefined &&
+      payload.build === undefined &&
+      payload.verify === undefined &&
+      payload.verify_release === undefined &&
+      payload.git_push === undefined &&
+      payload.push === undefined &&
+      payload.restart === undefined
+    ) {
+      payload.check_consumer = true;
+    }
+
+    const previousVersion = getGitVersion(repoRoot);
+    const reason = typeof payload.reason === 'string' ? payload.reason : 'agent-trigger';
+    const env = { ...process.env, PATH: buildEnrichedPath() };
+    const commands = resolveAllowedCommands(payload, repoRoot, getBranch);
+
+    pushLog(`RELOAD triggered (${reason}): ${commands.map((c) => c.name).join(', ') || 'restart-only'}`);
+
+    const checkResults = [];
+    let allOk = true;
+    let lastRc = 0;
+    let combinedOutput = '';
+
+    for (const item of commands) {
+      if (item.blockedReason) {
+        checkResults.push({
+          name: item.name,
+          rc: 1,
+          ok: false,
+          output: item.blockedReason,
+        });
+        combinedOutput += `\n=== ${item.name} (blocked) ===\n${item.blockedReason}`;
+        lastRc = 1;
+        allOk = false;
+        pushLog(item.blockedReason);
+        break;
+      }
+      const res = runCommand(item.cmd, item.args, env);
+      const rc = typeof res.status === 'number' ? res.status : 1;
+      const out = `${res.stdout || ''}\n${res.stderr || ''}`.trim();
+      checkResults.push({
+        name: item.name,
+        rc,
+        ok: rc === 0,
+        output: tailText(out, 1500),
+      });
+      if (out) {
+        combinedOutput += `\n=== ${item.name} (rc=${rc}) ===\n${out}`;
+      }
+      lastRc = rc;
+      if (rc !== 0) {
+        allOk = false;
+        pushLog(`Check "${item.name}" failed (rc=${rc}); keeping running services intact.`);
+        break;
+      }
+      pushLog(`Check "${item.name}" passed.`);
+    }
+
+    const shouldRestart = Boolean(payload.restart) && allOk && devMode;
+    const result = {
+      ok: allOk,
+      at: new Date().toISOString(),
+      reason,
+      build: Boolean(payload.build || payload.check_consumer || payload.verify),
+      build_rc: lastRc,
+      build_output: tailText(combinedOutput, 2000),
+      checks: checkResults,
+      restarting: shouldRestart,
+      previous_version: previousVersion,
+    };
+
+    try {
+      writeJsonAtomic(resultFile, result);
+    } catch (err) {
+      pushLog(`Failed writing reload-result.json: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    if (shouldRestart) {
+      pushLog('Restarting example-next-dev after successful checks...');
+      if (typeof customRestartFn === 'function') {
+        customRestartFn();
+      } else {
+        stopChild();
+      }
+    }
+
+    writeStatus();
+    handlingReload = false;
+    return result;
+  };
+
+  const runLoop = () => {
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    pushLog(`Runtime bridge started (mode=${devMode ? 'dev' : 'watch-only'}, pid=${process.pid})`);
+    if (devMode) {
+      startChild();
+    }
+    writeStatus();
+
+    const pollTimer = setInterval(() => {
+      handleReloadTrigger();
+    }, 1000);
+
+    const statusTimer = setInterval(() => {
+      writeStatus();
+    }, 30_000);
+
+    const shutdown = (sig) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      pushLog(`Received ${sig}, shutting down runtime bridge...`);
+      clearInterval(pollTimer);
+      clearInterval(statusTimer);
+      stopChild();
+      writeStatus();
+      setTimeout(() => process.exit(0), 300);
+    };
+
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+  };
+
+  return {
+    runtimeDir,
+    statusFile,
+    reloadFile,
+    resultFile,
+    writeStatus,
+    handleReloadTrigger,
+    runLoop,
+  };
+}
+
+const isDirectEntry =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isDirectEntry) {
+  const devMode = process.argv.includes('--dev');
+  const bridge = createRuntimeBridge({ devMode });
+  bridge.runLoop();
+}
