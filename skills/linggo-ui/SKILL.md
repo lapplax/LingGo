@@ -33,7 +33,8 @@ description: 按 BBGame LingGo UI（源自 bbg-official-2026 的 mt.ai 极简黑
    - 工作台页面必须挂载原版 `<LingGoDrawer />`（通过 `apiBasePath="/api/linggo"` 对接项目适配器 `src/lib/linggo-adapter/tools.ts`）。
    - 顶栏与侧边栏主题切换必须直接使用 `<AdminThemeToggle />` / `<AdminThemeToggle fullWidth />`。
    - 应用中心卡片主入口按钮使用 `variant="light" className="bbg-hub-enter-btn"`，主操作按钮显式传 `color="blue" variant="filled"`。
-   - **动态点阵骨架屏必须按真实页面结构 1:1 定制**：使用 `DotMatrixLoading.tsx` 导出的基础原语（`DotSkeletonBox`、`HexDotWaveCanvas`、`FloatingDotSyncPill`）为当前项目的每个页面与路由 `loading.tsx`（应用中心、概览、列表、审计等）组装与真实 DOM 布局/列头/卡片数量完全一致的专属骨架屏，禁止直接套用 `bbg-official-2026` 的 CMS 业务预设。
+   - **中文后台字号阶梯（禁止满屏 `xs` 与 `10px/11px`）**：统一使用 `AdminThemeProvider` 下发的阶梯（`h2=20px`、正文/表格/表单/按钮/侧栏 `13px~14px`、辅助说明/标签兜底 `12px`），业务表格与筛选表单不得再随手压成 `size="xs"` / `fz="xs"`，防止侧栏比主内容更大或标题与正文断层。
+   - **动态点阵骨架屏必须按真实页面结构 1:1 对应**：优先使用 `src/components/linggo/LingGoDynamicSkeleton.tsx` 提供的框架无关 DOM 驱动引擎（`LingGoDotTransitionShell` / `LingGoDynamicSkeletonOverlay`），或使用基础原语（`DotSkeletonBox`、`HexDotWaveCanvas`、`FloatingDotSyncPill`）为当前项目的每个页面与路由 `loading.tsx` 组装与真实 DOM 完全一致的专属骨架屏，禁止直接套用 `bbg-official-2026` 的 CMS 业务预设。
 5. **运行确定性 1:1 校验（必跑）**：
    ```bash
    node <LINGGO_REPO>/scripts/sync-ui.mjs verify <TARGET_PROJECT>

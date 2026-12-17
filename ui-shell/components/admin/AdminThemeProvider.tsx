@@ -24,6 +24,16 @@ const sharedComponents = {
       fw: 600,
     },
   },
+  Table: {
+    styles: {
+      table: {
+        fontSize: 'var(--mantine-font-size-sm)',
+      },
+      th: {
+        fontSize: 'var(--mantine-font-size-xs)',
+      },
+    },
+  },
   Tooltip: {
     defaultProps: {
       zIndex: 600,
@@ -92,6 +102,7 @@ const adminVariantColorResolver: VariantColorsResolver = (input) => {
 /**
  * 统一后台 Mantine 主题：
  * - 默认视觉为 mt.ai 极简黑白；当 html[data-admin-theme="blue"] 生效时，通过 globals-custom.css 中的 CSS 变量无缝切换为极简蓝
+ * - 统一中文后台字号阶梯（主标题 h2=20px、正文/表格/表单/侧栏 13px~14px、辅助说明兜底 12px），避免侧栏大于表格及标题断层
  */
 const adminTheme = createTheme({
   primaryColor: 'blue',
@@ -99,6 +110,24 @@ const adminTheme = createTheme({
   autoContrast: true,
   luminanceThreshold: 0.35,
   defaultRadius: 'md',
+  fontSizes: {
+    xs: '0.75rem',
+    sm: '0.8125rem',
+    md: '0.875rem',
+    lg: '1rem',
+    xl: '1.125rem',
+  },
+  headings: {
+    fontWeight: '700',
+    sizes: {
+      h1: { fontSize: '1.5rem', lineHeight: '1.3' },
+      h2: { fontSize: '1.25rem', lineHeight: '1.35' },
+      h3: { fontSize: '1.0625rem', lineHeight: '1.4' },
+      h4: { fontSize: '0.9375rem', lineHeight: '1.4' },
+      h5: { fontSize: '0.875rem', lineHeight: '1.45' },
+      h6: { fontSize: '0.8125rem', lineHeight: '1.45' },
+    },
+  },
   variantColorResolver: adminVariantColorResolver,
   colors: {
     blue: [
