@@ -1,0 +1,41 @@
+{
+  "name": "linggo-ui",
+  "version": "1.2.0",
+  "description": "BBGame 灵构 UI（mt.ai 极简黑白/极简蓝主题、弹性胶囊滑块开关、六边形点阵扫屏动效、原版 LingGoDrawer 壳层规范）",
+  "managedFiles": [
+    {
+      "source": "ui-shell/styles/globals-custom.css",
+      "target": "src/app/globals-custom.css"
+    },
+    {
+      "source": "ui-shell/components/admin/AdminThemeProvider.tsx",
+      "target": "src/components/admin/AdminThemeProvider.tsx"
+    },
+    {
+      "source": "ui-shell/components/admin/AdminThemeToggle.tsx",
+      "target": "src/components/admin/AdminThemeToggle.tsx"
+    },
+    {
+      "source": "ui-shell/components/common/DotMatrixLoading.tsx",
+      "target": "src/components/common/DotMatrixLoading.tsx"
+    },
+    {
+      "source": "ui-shell/components/linggo/LingGoDotWipeOverlay.tsx",
+      "target": "src/components/linggo/LingGoDotWipeOverlay.tsx"
+    },
+    {
+      "source": "ui-shell/assets/logo-mark.png",
+      "target": "public/images/common/logo-mark.png"
+    }
+  ],
+  "verifyRules": {
+    "globalsCssImports": [
+      "globals-custom.css"
+    ],
+    "layoutContains": [
+      "AdminThemeProvider",
+      "bbg-admin-body"
+    ],
+    "requireRealLingGoDrawer": true
+  }
+}
