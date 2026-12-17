@@ -290,54 +290,82 @@ if (command === 'verify') {
     errors.push('缺少 linggo-ui.lock.json（请先运行 init 或 sync）');
   }
 
-  for (const item of manifest.managedFiles) {
-    const relTarget = resolveTargetPath(item.target, lock);
-    const dst = join(targetRoot, relTarget);
-    if (!existsSync(dst)) {
-      errors.push(`缺少受控 UI 文件：${relTarget}`);
-      continue;
-    }
-    const actualHash = sha256File(dst);
-    const kitHash = sha256File(join(root, item.source));
-    const lockedHash = lock?.sha256?.[relTarget] ?? lock?.sha256?.[item.target];
-    if (lockedHash && actualHash !== lockedHash) {
-      warnings.push(`本地已偏离 lockfile 哈希：${relTarget}（若为通用优化请 push-back）`);
-    }
-    if (actualHash !== kitHash) {
-      warnings.push(`与当前 linggo/ui-shell 上游版本不一致：${relTarget}`);
-    }
-  }
+  const isCustomMode = Boolean(
+    lock?.mode && lock.mode !== 'nextjs-ui-shell' && lock?.sha256 && typeof lock.sha256 === 'object'
+  );
 
-  const globalsCssList = toStringArray(lock?.verifyPaths?.globalsCss, ['src/app/globals.css']);
-  const existingGlobals = globalsCssList.filter((rel) => existsSync(join(targetRoot, rel)));
-  if (existingGlobals.length === 0) {
-    errors.push(`缺少全局样式入口（已检查：${globalsCssList.join(', ')}）`);
-  } else {
-    for (const rel of existingGlobals) {
-      const css = readFileSync(join(targetRoot, rel), 'utf8');
-      for (const imp of manifest.verifyRules.globalsCssImports) {
-        if (!css.includes(imp)) errors.push(`${rel} 未引入 ${imp}`);
+  let customCheckedCount = 0;
+  if (isCustomMode) {
+    for (const [relTarget, lockedHash] of Object.entries(lock.sha256)) {
+      customCheckedCount += 1;
+      const dst = join(targetRoot, relTarget);
+      if (!existsSync(dst)) {
+        errors.push(`缺少受控 UI 文件：${relTarget}`);
+        continue;
+      }
+      const actualHash = sha256File(dst);
+      if (lockedHash && actualHash !== lockedHash) {
+        warnings.push(`本地已偏离 lockfile 哈希：${relTarget}（若为通用优化请 push-back）`);
+      }
+      const baseName = relTarget.split('/').pop();
+      const upstreamCandidate = baseName ? join(root, 'src/components/linggo', baseName) : null;
+      if (upstreamCandidate && existsSync(upstreamCandidate)) {
+        const kitHash = sha256File(upstreamCandidate);
+        if (actualHash !== kitHash) {
+          warnings.push(`与当前 linggo 上游版本不一致：${relTarget}（上游：src/components/linggo/${baseName}）`);
+        }
       }
     }
-  }
-
-  let layoutCandidates = toStringArray(lock?.verifyPaths?.layout, ['src/app/layout.tsx']);
-  let existingLayouts = layoutCandidates.filter((rel) => existsSync(join(targetRoot, rel)));
-  if (existingLayouts.length === 0 && !lock?.verifyPaths?.layout) {
-    const discovered = findNextAppLayouts(targetRoot);
-    if (discovered.length > 0) {
-      layoutCandidates = discovered;
-      existingLayouts = discovered;
-    }
-  }
-  if (existingLayouts.length === 0) {
-    errors.push(`缺少布局入口（已检查：${layoutCandidates.join(', ')}）`);
   } else {
-    const layoutTexts = existingLayouts.map((rel) => readFileSync(join(targetRoot, rel), 'utf8'));
-    const combinedLayout = layoutTexts.join('\n');
-    for (const token of manifest.verifyRules.layoutContains) {
-      if (!combinedLayout.includes(token)) {
-        errors.push(`布局入口（${existingLayouts.join(', ')}）缺少 ${token}`);
+    for (const item of manifest.managedFiles) {
+      const relTarget = resolveTargetPath(item.target, lock);
+      const dst = join(targetRoot, relTarget);
+      if (!existsSync(dst)) {
+        errors.push(`缺少受控 UI 文件：${relTarget}`);
+        continue;
+      }
+      const actualHash = sha256File(dst);
+      const kitHash = sha256File(join(root, item.source));
+      const lockedHash = lock?.sha256?.[relTarget] ?? lock?.sha256?.[item.target];
+      if (lockedHash && actualHash !== lockedHash) {
+        warnings.push(`本地已偏离 lockfile 哈希：${relTarget}（若为通用优化请 push-back）`);
+      }
+      if (actualHash !== kitHash) {
+        warnings.push(`与当前 linggo/ui-shell 上游版本不一致：${relTarget}`);
+      }
+    }
+
+    const globalsCssList = toStringArray(lock?.verifyPaths?.globalsCss, ['src/app/globals.css']);
+    const existingGlobals = globalsCssList.filter((rel) => existsSync(join(targetRoot, rel)));
+    if (existingGlobals.length === 0) {
+      errors.push(`缺少全局样式入口（已检查：${globalsCssList.join(', ')}）`);
+    } else {
+      for (const rel of existingGlobals) {
+        const css = readFileSync(join(targetRoot, rel), 'utf8');
+        for (const imp of manifest.verifyRules.globalsCssImports) {
+          if (!css.includes(imp)) errors.push(`${rel} 未引入 ${imp}`);
+        }
+      }
+    }
+
+    let layoutCandidates = toStringArray(lock?.verifyPaths?.layout, ['src/app/layout.tsx']);
+    let existingLayouts = layoutCandidates.filter((rel) => existsSync(join(targetRoot, rel)));
+    if (existingLayouts.length === 0 && !lock?.verifyPaths?.layout) {
+      const discovered = findNextAppLayouts(targetRoot);
+      if (discovered.length > 0) {
+        layoutCandidates = discovered;
+        existingLayouts = discovered;
+      }
+    }
+    if (existingLayouts.length === 0) {
+      errors.push(`缺少布局入口（已检查：${layoutCandidates.join(', ')}）`);
+    } else {
+      const layoutTexts = existingLayouts.map((rel) => readFileSync(join(targetRoot, rel), 'utf8'));
+      const combinedLayout = layoutTexts.join('\n');
+      for (const token of manifest.verifyRules.layoutContains) {
+        if (!combinedLayout.includes(token)) {
+          errors.push(`布局入口（${existingLayouts.join(', ')}）缺少 ${token}`);
+        }
       }
     }
   }
@@ -345,7 +373,9 @@ if (command === 'verify') {
   const requireDrawer =
     typeof lock?.verifyPaths?.requireRealLingGoDrawer === 'boolean'
       ? lock.verifyPaths.requireRealLingGoDrawer
-      : Boolean(manifest.verifyRules.requireRealLingGoDrawer);
+      : isCustomMode
+        ? false
+        : Boolean(manifest.verifyRules.requireRealLingGoDrawer);
 
   if (requireDrawer) {
     const scanDirs = toStringArray(lock?.verifyPaths?.drawerScanDirs, ['src']);
@@ -403,5 +433,11 @@ if (command === 'verify') {
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(1);
   }
-  console.log(`✓ LingGo UI 1:1 校验通过（${targetRoot}）：受控壳层、主题令牌与原版 LingGoDrawer 全部就绪。`);
+  if (isCustomMode) {
+    console.log(
+      `✓ LingGo UI 校验通过（${targetRoot}，mode=${lock.mode}）：已核对 ${customCheckedCount} 个锁定文件。`
+    );
+  } else {
+    console.log(`✓ LingGo UI 1:1 校验通过（${targetRoot}）：受控壳层、主题令牌与原版 LingGoDrawer 全部就绪。`);
+  }
 }
