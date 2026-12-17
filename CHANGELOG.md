@@ -1,5 +1,16 @@
 # LingGo Kit 变更记录
 
+## 1.4.0 · 2026-12-17
+
+统一收口仓库总版本、`ui-shell` 壳层版本与今日全部新增能力（`v1.4.0` 正式发布，对齐 `ui-shell` `1.4.0`）。
+
+- **LingGo UI 受控壳层与双向同步**：新增 `ui-shell/`、`scripts/sync-ui.mjs`（支持 `init` / `sync` / `push-back` / `verify` 与 SHA-256 防覆盖护栏）及随库规范 `skills/linggo-ui/SKILL.md`；统一中文后台字号阶梯（`h2=20px`、正文/表单/表格 `13px~14px`、辅助兜底 `12px`），修复暗黑模式 Switch 对比度，新增应用中心待初始化卡片高亮样式（`.bbg-hub-card-fresh` / `.bbg-hub-enter-btn-fresh`）。
+- **视觉动效层与动态骨架屏**：新增 `src/components/linggo/effects.ts` 动效统一入口、全屏六边形点阵扫光 `LingGoDotWipeOverlay` 与路由模板，新增框架无关 DOM 驱动的 `LingGoDynamicSkeleton` 与过渡壳层，修复 `LingGoMark` 在反色实心按钮上的 `tone="current"` 对比度。
+- **跨项目与多包兼容**：`scripts/sync-ui.mjs` 支持 `pathMap` / `verifyPaths` 多包路径映射、Next.js App Router 布局自动探测，以及自定义 `mode` 锁文件通用哈希校验与上游漂移对比。
+- **Agent 持久化硬规范**：随库规范与 `verify` 校验新增强制规则，接入 Agent 时禁止保留纯内存版 `__linggoKitStore`，必须使用真实数据库持久化（MySQL / PostgreSQL / SQLite）。
+- **4 个全新可选插件（Add-ons）**：新增 `addons/live-viewport/`（16:9 实时直播视口 + MJPEG 推流，Live/Static 采用 `SegmentedControl`）、`addons/vision-hybrid/`（macOS Vision OCR + 红点/色彩/模板混合定位）、`addons/net-observer/`（只读被动 TCP 抓包与协议映射）和 `addons/game-qa-kit/`（标准化手游测试状态机与用例契约）。`addons/` 共收录 8 个按需可选插件。
+- **Runtime Bridge 跨项目只读治理**：`scripts/runtime-bridge.mjs` 新增白名单（`bbg-official-2026`、`web-gm-2026`、`game-test-sg`、`travel-bill`）、受控 `sync_from_host` / `sync_ui` / `host_status` 动作，以及纯只读 `host_inspect`（`read_lock` / `list_dir`）与路径穿越拦截，5 项单测全部通过。
+
 ## 1.1.0 · 2026-12-15
 
 首个正式独立发布版本（已完成独立空白新装、BBGame 宿主接入与回退、旧版升级与回退全套 L2 验收）。
