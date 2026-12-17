@@ -940,3 +940,12 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
     animation: none;
   }
 }
+
+/* Dark-mode monochrome Switch contrast fix:
+ * In mt.ai dark mode, --bbg-mtai-primary-bg is light (#fafafa) so a white thumb vanishes.
+ * Match the thumb color to --bbg-mtai-primary-fg so it always contrasts with the checked track.
+ */
+:root[data-mantine-color-scheme="dark"] .mantine-Switch-input:checked + .mantine-Switch-track .mantine-Switch-thumb {
+  background-color: var(--bbg-mtai-primary-fg);
+  border-color: var(--bbg-mtai-primary-fg);
+}
