@@ -105,6 +105,50 @@ export function getCurrentGitBranch(repoRoot) {
 
 const PROTECTED_GIT_BRANCHES = new Set(['prod', 'production', 'HEAD', '']);
 const SAFE_TAG_RE = /^[a-zA-Z0-9._/-]{1,64}$/;
+const SAFE_HOST_KEY_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+const ALLOWED_SYNC_UI_COMMANDS = new Set(['init', 'sync', 'push-back', 'verify']);
+
+export const DEFAULT_ALLOWED_HOSTS = {
+  'bbg-official-2026': '/Users/jaymini/Code/bbg/bbg-official-2026',
+  'web-gm-2026': '/Users/jaymini/Code/bbg/web-gm-2026',
+  'game-test-sg': '/Users/jaymini/Code/game-test-sg',
+  'travel-bill': '/Users/jaymini/Code/lab/travel-bill',
+};
+
+export function loadAllowedHosts(repoRoot, extraHosts = null) {
+  const merged = { ...DEFAULT_ALLOWED_HOSTS };
+  const hostsFile = path.join(repoRoot, '.runtime', 'hosts.json');
+  try {
+    if (fs.existsSync(hostsFile)) {
+      const parsed = JSON.parse(fs.readFileSync(hostsFile, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (SAFE_HOST_KEY_RE.test(k) && typeof v === 'string' && path.isAbsolute(v)) {
+            merged[k] = v;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore invalid local hosts.json
+  }
+  if (extraHosts && typeof extraHosts === 'object') {
+    for (const [k, v] of Object.entries(extraHosts)) {
+      if (SAFE_HOST_KEY_RE.test(k) && typeof v === 'string' && path.isAbsolute(v)) {
+        merged[k] = v;
+      }
+    }
+  }
+  return merged;
+}
+
+function resolveWhitelistedHost(targetKey, allowedHosts) {
+  const key = typeof targetKey === 'string' ? targetKey.trim() : '';
+  if (!key || !SAFE_HOST_KEY_RE.test(key) || !Object.prototype.hasOwnProperty.call(allowedHosts, key)) {
+    return { ok: false, key, reason: `Refused non-whitelisted host target: "${key || '(empty)'}" (allowed: ${Object.keys(allowedHosts).join(', ')})` };
+  }
+  return { ok: true, key, hostPath: allowedHosts[key] };
+}
 
 function tailText(str, maxChars = 2000) {
   if (!str) return '';
@@ -112,7 +156,12 @@ function tailText(str, maxChars = 2000) {
   return clean.length > maxChars ? clean.slice(-maxChars) : clean;
 }
 
-export function resolveAllowedCommands(payload, repoRoot, getBranchFn = getCurrentGitBranch) {
+export function resolveAllowedCommands(
+  payload,
+  repoRoot,
+  getBranchFn = getCurrentGitBranch,
+  allowedHosts = loadAllowedHosts(repoRoot)
+) {
   const commands = [];
 
   if (payload.test) {
@@ -167,6 +216,56 @@ export function resolveAllowedCommands(payload, repoRoot, getBranchFn = getCurre
     }
   }
 
+  if (payload.sync_from_host) {
+    const spec =
+      typeof payload.sync_from_host === 'string'
+        ? { target: payload.sync_from_host, apply: Boolean(payload.apply) }
+        : payload.sync_from_host;
+    const resolved = resolveWhitelistedHost(spec?.target, allowedHosts);
+    if (!resolved.ok) {
+      commands.push({ name: 'sync_from_host', blockedReason: resolved.reason });
+    } else {
+      const args = ['scripts/sync-from-host.mjs', resolved.hostPath];
+      if (spec?.apply) args.push('--apply');
+      commands.push({ name: `sync_from_host:${resolved.key}`, cmd: 'node', args });
+    }
+  }
+
+  if (payload.sync_ui) {
+    const spec = typeof payload.sync_ui === 'object' && payload.sync_ui ? payload.sync_ui : {};
+    const subcmd = typeof spec.command === 'string' ? spec.command.trim() : '';
+    const resolved = resolveWhitelistedHost(spec.target, allowedHosts);
+    if (!ALLOWED_SYNC_UI_COMMANDS.has(subcmd)) {
+      commands.push({
+        name: 'sync_ui',
+        blockedReason: `Refused unsafe sync_ui command: "${subcmd || '(empty)'}" (allowed: init, sync, push-back, verify)`,
+      });
+    } else if (!resolved.ok) {
+      commands.push({ name: 'sync_ui', blockedReason: resolved.reason });
+    } else {
+      const args = ['scripts/sync-ui.mjs', subcmd, resolved.hostPath];
+      if (spec.force) args.push('--force');
+      if (spec.apply) args.push('--apply');
+      commands.push({ name: `sync_ui:${subcmd}:${resolved.key}`, cmd: 'node', args });
+    }
+  }
+
+  if (payload.host_status) {
+    const targets = Array.isArray(payload.host_status) ? payload.host_status : [payload.host_status];
+    for (const t of targets) {
+      const resolved = resolveWhitelistedHost(t, allowedHosts);
+      if (!resolved.ok) {
+        commands.push({ name: 'host_status', blockedReason: resolved.reason });
+      } else {
+        commands.push({
+          name: `host_status:${resolved.key}`,
+          cmd: 'git',
+          args: ['-C', resolved.hostPath, 'status', '-sb'],
+        });
+      }
+    }
+  }
+
   return commands;
 }
 
@@ -213,6 +312,7 @@ export function createRuntimeBridge(options = {}) {
         mode: devMode ? 'dev' : 'watch-only',
         version: getGitVersion(repoRoot),
         branch: getBranch(repoRoot) || 'unknown',
+        allowed_hosts: Object.keys(loadAllowedHosts(repoRoot, options.allowedHosts)),
         services: devMode
           ? [
               { name: 'runtime-bridge', pid: process.pid, running: true },
@@ -320,6 +420,9 @@ export function createRuntimeBridge(options = {}) {
       payload.verify_release === undefined &&
       payload.git_push === undefined &&
       payload.push === undefined &&
+      payload.sync_from_host === undefined &&
+      payload.sync_ui === undefined &&
+      payload.host_status === undefined &&
       payload.restart === undefined
     ) {
       payload.check_consumer = true;
@@ -328,7 +431,8 @@ export function createRuntimeBridge(options = {}) {
     const previousVersion = getGitVersion(repoRoot);
     const reason = typeof payload.reason === 'string' ? payload.reason : 'agent-trigger';
     const env = { ...process.env, PATH: buildEnrichedPath() };
-    const commands = resolveAllowedCommands(payload, repoRoot, getBranch);
+    const allowedHosts = loadAllowedHosts(repoRoot, options.allowedHosts);
+    const commands = resolveAllowedCommands(payload, repoRoot, getBranch, allowedHosts);
 
     pushLog(`RELOAD triggered (${reason}): ${commands.map((c) => c.name).join(', ') || 'restart-only'}`);
 

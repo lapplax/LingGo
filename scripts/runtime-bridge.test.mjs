@@ -112,3 +112,81 @@ test('handleReloadTrigger blocks unsafe git push branches', () => {
     fs.rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test('handleReloadTrigger runs whitelisted cross-project sync/status actions and blocks arbitrary paths', () => {
+  const repoRoot = makeTempRepo();
+  try {
+    const calls = [];
+    const bridge = createRuntimeBridge({
+      repoRoot,
+      getBranch: () => 'main',
+      runCommand: (cmd, args) => {
+        calls.push({ cmd, args });
+        return { status: 0, stdout: 'ok', stderr: '' };
+      },
+    });
+    fs.mkdirSync(bridge.runtimeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(bridge.runtimeDir, 'hosts.json'),
+      JSON.stringify({ 'custom-host': '/tmp/custom-host-repo' }),
+      'utf8'
+    );
+
+    const status = bridge.writeStatus();
+    assert.ok(status.allowed_hosts.includes('bbg-official-2026'));
+    assert.ok(status.allowed_hosts.includes('custom-host'));
+
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({
+        sync_from_host: { target: 'bbg-official-2026', apply: true },
+        sync_ui: { command: 'verify', target: 'game-test-sg' },
+        host_status: ['travel-bill', 'custom-host'],
+        reason: 'cross-project-test',
+      }),
+      'utf8'
+    );
+    const okRes = bridge.handleReloadTrigger();
+    assert.equal(okRes.ok, true);
+    assert.deepEqual(calls, [
+      {
+        cmd: 'node',
+        args: ['scripts/sync-from-host.mjs', '/Users/jaymini/Code/bbg/bbg-official-2026', '--apply'],
+      },
+      {
+        cmd: 'node',
+        args: ['scripts/sync-ui.mjs', 'verify', '/Users/jaymini/Code/game-test-sg'],
+      },
+      {
+        cmd: 'git',
+        args: ['-C', '/Users/jaymini/Code/lab/travel-bill', 'status', '-sb'],
+      },
+      {
+        cmd: 'git',
+        args: ['-C', '/tmp/custom-host-repo', 'status', '-sb'],
+      },
+    ]);
+
+    // Raw filesystem path must be rejected
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({ host_status: '/Users/jaymini/Code/bbg/bbg-official-2026' }),
+      'utf8'
+    );
+    const rawPathRes = bridge.handleReloadTrigger();
+    assert.equal(rawPathRes.ok, false);
+    assert.match(rawPathRes.checks[0].output, /Refused non-whitelisted host target/);
+
+    // Unsafe sync_ui subcommand must be rejected
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({ sync_ui: { command: 'rm -rf', target: 'game-test-sg' } }),
+      'utf8'
+    );
+    const badCmdRes = bridge.handleReloadTrigger();
+    assert.equal(badCmdRes.ok, false);
+    assert.match(badCmdRes.checks[0].output, /Refused unsafe sync_ui command/);
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
