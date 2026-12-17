@@ -21,11 +21,18 @@ const G_FLOW_DOTS: ReadonlyArray<{ cx: number; cy: number; r: number; isCore?: b
 export default function LingGoMark({
   className = 'h-[18px] w-[18px]',
   framed = false,
+  tone = 'auto',
 }: {
   className?: string;
   framed?: boolean;
+  tone?: 'auto' | 'current';
 }) {
-  const litClass = framed ? 'fill-[#f5f5f3]' : 'fill-slate-800 dark:fill-[#f5f5f3]';
+  const useCurrent = tone === 'current' && !framed;
+  const litClass = framed
+    ? 'fill-[#f5f5f3]'
+    : useCurrent
+      ? 'fill-current'
+      : 'fill-slate-800 dark:fill-[#f5f5f3]';
 
   return (
     <svg
@@ -47,7 +54,7 @@ export default function LingGoMark({
         />
       )}
 
-      <g className={framed ? 'fill-[#3a3a36]' : 'fill-neutral-300 dark:fill-[#3a3a36]'}>
+      <g className={framed ? 'fill-[#3a3a36]' : useCurrent ? 'fill-current opacity-25' : 'fill-neutral-300 dark:fill-[#3a3a36]'}>
         <circle cx="7" cy="7" r="1" />
         <circle cx="25" cy="7" r="1" />
 
@@ -72,8 +79,8 @@ export default function LingGoMark({
           cx={dot.cx}
           cy={dot.cy}
           r={dot.r}
-          fill={dot.isCore ? 'currentColor' : undefined}
-          className={`bbg-linggo-dot ${dot.isCore ? 'bbg-linggo-core' : litClass}`}
+          fill={dot.isCore && !framed ? 'currentColor' : undefined}
+          className={`bbg-linggo-dot ${dot.isCore ? 'bbg-linggo-core' : ''} ${litClass}`}
           style={{ '--dot-i': idx } as React.CSSProperties}
         />
       ))}
