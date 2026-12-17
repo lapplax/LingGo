@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ActionIcon, Box, Button, Card, Group, Modal, Text, Tooltip } from "@mantine/core";
-import { Maximize2, Radio, Smartphone } from "lucide-react";
+import { ActionIcon, Box, Card, Group, Modal, SegmentedControl, Text, Tooltip } from "@mantine/core";
+import { Maximize2, Smartphone } from "lucide-react";
 
 export interface LiveViewportPoint {
   x: number;
@@ -80,8 +80,8 @@ export default function LiveViewportCard({
     setPhase("connecting");
   }, [liveOn, streamUrl]);
 
-  const handleToggleLive = () => {
-    const next = !liveOn;
+  const handleModeChange = (val: string) => {
+    const next = val === "live";
     setLiveOn(next);
     setPhase(next ? "connecting" : "manual");
     try {
@@ -127,12 +127,6 @@ export default function LiveViewportCard({
       </span>
     );
 
-  const toggleLabel = !liveOn
-    ? "开启直播"
-    : phase === "fallback"
-      ? "停用直播"
-      : "切回截图";
-
   return (
     <>
       <Card withBorder padding="md" radius="md">
@@ -146,15 +140,15 @@ export default function LiveViewportCard({
           </Group>
 
           <Group gap="xs" wrap="wrap">
-            <Button
+            <SegmentedControl
               size="xs"
-              variant={liveOn ? "light" : "default"}
-              color={liveOn ? "teal" : undefined}
-              leftSection={<Radio className="h-3.5 w-3.5" />}
-              onClick={handleToggleLive}
-            >
-              {toggleLabel}
-            </Button>
+              value={liveOn ? "live" : "static"}
+              onChange={handleModeChange}
+              data={[
+                { label: "直播", value: "live" },
+                { label: "静态", value: "static" },
+              ]}
+            />
             {headerActions}
             <Tooltip label="放大预览画面">
               <ActionIcon
