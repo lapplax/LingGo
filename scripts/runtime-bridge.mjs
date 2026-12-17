@@ -107,6 +107,61 @@ const PROTECTED_GIT_BRANCHES = new Set(['prod', 'production', 'HEAD', '']);
 const SAFE_TAG_RE = /^[a-zA-Z0-9._/-]{1,64}$/;
 const SAFE_HOST_KEY_RE = /^[a-zA-Z0-9._-]{1,64}$/;
 const ALLOWED_SYNC_UI_COMMANDS = new Set(['init', 'sync', 'push-back', 'verify']);
+const ALLOWED_INSPECT_ACTIONS = new Set(['read_lock', 'list_dir']);
+const INSPECT_SKIP_DIRS = new Set(['node_modules', '.git', '.next', 'dist']);
+
+function resolveSafeRelativePath(hostPath, rawRelPath) {
+  const rel = typeof rawRelPath === 'string' && rawRelPath.trim() ? rawRelPath.trim() : '.';
+  if (rel.includes('\0') || path.isAbsolute(rel)) {
+    return { ok: false, reason: `Refused unsafe inspect path: "${rel}"` };
+  }
+  const parts = rel.split(/[\\/]+/).filter(Boolean);
+  if (parts.includes('..')) {
+    return { ok: false, reason: `Refused path traversal in inspect path: "${rel}"` };
+  }
+  const base = path.resolve(hostPath);
+  const target = path.resolve(base, rel);
+  const checkRel = path.relative(base, target);
+  if (checkRel.startsWith('..') || path.isAbsolute(checkRel)) {
+    return { ok: false, reason: `Refused inspect path outside host root: "${rel}"` };
+  }
+  return { ok: true, rel: checkRel || '.', target };
+}
+
+export function runHostInspect({ hostPath, action, relPath }) {
+  if (!fs.existsSync(hostPath)) {
+    return { status: 1, stdout: '', stderr: `Host directory not found: ${hostPath}` };
+  }
+  if (action === 'read_lock') {
+    const lockFile = path.join(hostPath, 'linggo-ui.lock.json');
+    if (!fs.existsSync(lockFile)) {
+      return { status: 1, stdout: '', stderr: 'linggo-ui.lock.json not found in host repo' };
+    }
+    const text = fs.readFileSync(lockFile, 'utf8');
+    return { status: 0, stdout: text.trim(), stderr: '' };
+  }
+  if (action === 'list_dir') {
+    const safe = resolveSafeRelativePath(hostPath, relPath);
+    if (!safe.ok) {
+      return { status: 1, stdout: '', stderr: safe.reason };
+    }
+    if (!fs.existsSync(safe.target)) {
+      return { status: 1, stdout: '', stderr: `Directory not found: ${safe.rel}` };
+    }
+    const stat = fs.statSync(safe.target);
+    if (!stat.isDirectory()) {
+      return { status: 1, stdout: '', stderr: `Not a directory: ${safe.rel}` };
+    }
+    const entries = fs
+      .readdirSync(safe.target, { withFileTypes: true })
+      .filter((d) => !INSPECT_SKIP_DIRS.has(d.name))
+      .map((d) => `${d.isDirectory() ? 'dir ' : 'file'} ${d.name}`)
+      .sort()
+      .slice(0, 200);
+    return { status: 0, stdout: entries.join('\n') || '(empty)', stderr: '' };
+  }
+  return { status: 1, stdout: '', stderr: `Refused unsafe host_inspect action: "${action}"` };
+}
 
 export const DEFAULT_ALLOWED_HOSTS = {
   'bbg-official-2026': '/Users/jaymini/Code/bbg/bbg-official-2026',
@@ -261,6 +316,38 @@ export function resolveAllowedCommands(
           name: `host_status:${resolved.key}`,
           cmd: 'git',
           args: ['-C', resolved.hostPath, 'status', '-sb'],
+        });
+      }
+    }
+  }
+
+  if (payload.host_inspect) {
+    const specs = Array.isArray(payload.host_inspect) ? payload.host_inspect : [payload.host_inspect];
+    for (const spec of specs) {
+      const resolved = resolveWhitelistedHost(spec?.target, allowedHosts);
+      const action = typeof spec?.action === 'string' ? spec.action.trim() : '';
+      if (!resolved.ok) {
+        commands.push({ name: 'host_inspect', blockedReason: resolved.reason });
+      } else if (!ALLOWED_INSPECT_ACTIONS.has(action)) {
+        commands.push({
+          name: 'host_inspect',
+          blockedReason: `Refused unsafe host_inspect action: "${action || '(empty)'}" (allowed: read_lock, list_dir)`,
+        });
+      } else {
+        const relPath = typeof spec?.path === 'string' ? spec.path.trim() : '.';
+        if (action === 'list_dir') {
+          const safe = resolveSafeRelativePath(resolved.hostPath, relPath);
+          if (!safe.ok) {
+            commands.push({ name: `host_inspect:${action}:${resolved.key}`, blockedReason: safe.reason });
+            continue;
+          }
+        }
+        commands.push({
+          name: `host_inspect:${action}:${resolved.key}${action === 'list_dir' && relPath !== '.' ? `:${relPath}` : ''}`,
+          localAction: 'host_inspect',
+          hostPath: resolved.hostPath,
+          action,
+          relPath,
         });
       }
     }
@@ -423,6 +510,7 @@ export function createRuntimeBridge(options = {}) {
       payload.sync_from_host === undefined &&
       payload.sync_ui === undefined &&
       payload.host_status === undefined &&
+      payload.host_inspect === undefined &&
       payload.restart === undefined
     ) {
       payload.check_consumer = true;
@@ -455,7 +543,10 @@ export function createRuntimeBridge(options = {}) {
         pushLog(item.blockedReason);
         break;
       }
-      const res = runCommand(item.cmd, item.args, env);
+      const res =
+        item.localAction === 'host_inspect'
+          ? runHostInspect(item)
+          : runCommand(item.cmd, item.args, env);
       const rc = typeof res.status === 'number' ? res.status : 1;
       const out = `${res.stdout || ''}\n${res.stderr || ''}`.trim();
       checkResults.push({

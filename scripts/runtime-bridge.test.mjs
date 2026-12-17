@@ -190,3 +190,68 @@ test('handleReloadTrigger runs whitelisted cross-project sync/status actions and
     fs.rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test('handleReloadTrigger runs whitelisted read-only host_inspect and blocks traversal', () => {
+  const repoRoot = makeTempRepo();
+  const hostRoot = makeTempRepo();
+  try {
+    fs.writeFileSync(
+      path.join(hostRoot, 'linggo-ui.lock.json'),
+      JSON.stringify({ name: 'linggo-ui', version: '1.3.0' }),
+      'utf8'
+    );
+    fs.mkdirSync(path.join(hostRoot, 'packages/gm-ui'), { recursive: true });
+    fs.mkdirSync(path.join(hostRoot, 'node_modules/ignored'), { recursive: true });
+    fs.writeFileSync(path.join(hostRoot, 'packages/gm-ui/index.ts'), 'export {};', 'utf8');
+
+    const bridge = createRuntimeBridge({
+      repoRoot,
+      getBranch: () => 'main',
+      allowedHosts: { 'mock-host': hostRoot },
+    });
+    fs.mkdirSync(bridge.runtimeDir, { recursive: true });
+
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({
+        host_inspect: [
+          { target: 'mock-host', action: 'read_lock' },
+          { target: 'mock-host', action: 'list_dir', path: 'packages/gm-ui' },
+        ],
+        reason: 'inspect-test',
+      }),
+      'utf8'
+    );
+    const okRes = bridge.handleReloadTrigger();
+    assert.equal(okRes.ok, true);
+    assert.match(okRes.checks[0].output, /"version"\s*:\s*"1\.3\.0"/);
+    assert.equal(okRes.checks[1].output, 'file index.ts');
+
+    // Path traversal must be rejected
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({
+        host_inspect: { target: 'mock-host', action: 'list_dir', path: '../etc' },
+      }),
+      'utf8'
+    );
+    const travRes = bridge.handleReloadTrigger();
+    assert.equal(travRes.ok, false);
+    assert.match(travRes.checks[0].output, /Refused path traversal/);
+
+    // Unknown action must be rejected
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({
+        host_inspect: { target: 'mock-host', action: 'write_file' },
+      }),
+      'utf8'
+    );
+    const badActionRes = bridge.handleReloadTrigger();
+    assert.equal(badActionRes.ok, false);
+    assert.match(badActionRes.checks[0].output, /Refused unsafe host_inspect action/);
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+    fs.rmSync(hostRoot, { recursive: true, force: true });
+  }
+});
