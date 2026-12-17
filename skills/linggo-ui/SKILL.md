@@ -33,6 +33,7 @@ description: 按 BBGame LingGo UI（源自 bbg-official-2026 的 mt.ai 极简黑
    - 工作台页面必须挂载原版 `<LingGoDrawer />`（通过 `apiBasePath="/api/linggo"` 对接项目适配器 `src/lib/linggo-adapter/tools.ts`）。
    - 顶栏与侧边栏主题切换必须直接使用 `<AdminThemeToggle />` / `<AdminThemeToggle fullWidth />`。
    - 应用中心卡片主入口按钮使用 `variant="light" className="bbg-hub-enter-btn"`，主操作按钮显式传 `color="blue" variant="filled"`。
+   - **动态点阵骨架屏必须按真实页面结构 1:1 定制**：使用 `DotMatrixLoading.tsx` 导出的基础原语（`DotSkeletonBox`、`HexDotWaveCanvas`、`FloatingDotSyncPill`）为当前项目的每个页面与路由 `loading.tsx`（应用中心、概览、列表、审计等）组装与真实 DOM 布局/列头/卡片数量完全一致的专属骨架屏，禁止直接套用 `bbg-official-2026` 的 CMS 业务预设。
 5. **运行确定性 1:1 校验（必跑）**：
    ```bash
    node <LINGGO_REPO>/scripts/sync-ui.mjs verify <TARGET_PROJECT>
