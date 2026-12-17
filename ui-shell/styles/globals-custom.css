@@ -933,6 +933,79 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   animation: bbg-content-enter 180ms ease-out both;
 }
 
+/* ================= 应用中心：初次新建（待初始化）应用卡片高亮样式 ================= */
+.bbg-hub-card-fresh {
+  border-style: solid dashed dashed dashed !important;
+  border-top-width: 3px !important;
+  border-color: rgba(217, 119, 6, 0.48) !important;
+  border-top-color: rgba(245, 158, 11, 0.82) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(254, 243, 199, 0.42) 0%,
+    rgba(255, 255, 255, 0.98) 56%
+  ) !important;
+}
+
+.bbg-hub-card-fresh:hover {
+  border-color: rgba(217, 119, 6, 0.82) !important;
+  border-top-color: rgba(217, 119, 6, 0.95) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh {
+  border-style: solid dashed dashed dashed !important;
+  border-top-width: 3px !important;
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  border-top-color: rgba(245, 158, 11, 0.88) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(245, 158, 11, 0.14) 0%,
+    #1a1a19 58%
+  ) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh:hover {
+  border-color: rgba(251, 191, 36, 0.85) !important;
+  border-top-color: rgba(251, 191, 36, 0.96) !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh {
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  border-top-color: rgba(245, 158, 11, 0.9) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(245, 158, 11, 0.15) 0%,
+    #141a26 58%
+  ) !important;
+}
+
+.bbg-hub-card-just-created {
+  border-top-color: rgba(245, 158, 11, 0.95) !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.bbg-hub-enter-btn-fresh {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid rgba(217, 119, 6, 0.42) !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.bbg-hub-enter-btn-fresh:hover {
+  background-color: #fde68a !important;
+  border-color: rgba(217, 119, 6, 0.65) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn-fresh {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn-fresh:hover {
+  background-color: rgba(245, 158, 11, 0.28) !important;
+  border-color: rgba(251, 191, 36, 0.68) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bbg-dot-led,
   .bbg-content-enter,
