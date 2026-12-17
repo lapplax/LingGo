@@ -541,11 +541,12 @@ export function buildDisplayMessageGroups(
   const isCollapsibleStep = (idx: number): boolean => {
     const m = messages[idx];
     if (!m || m.role !== 'assistant') return false;
-    if (m.toolEvents.length === 0) return false;
     if (m.pendingActions.length > 0 || m.attachments.length > 0) return false;
+    const hasNoVisibleReply = !m.content.trim();
+    if (m.toolEvents.length === 0 && !hasNoVisibleReply) return false;
     const next = messages[idx + 1];
     const followedByAssistant = Boolean(next && next.role === 'assistant');
-    return followedByAssistant || isStreaming || !m.content.trim();
+    return followedByAssistant || isStreaming || hasNoVisibleReply;
   };
 
   while (i < messages.length) {

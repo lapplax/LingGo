@@ -13,8 +13,9 @@ import { streamSimple as piStreamSimpleOpenAIResponses } from '@earendil-works/p
 import { prunePiAgentMessages } from './context-pruner';
 
 const DEFAULT_CONTEXT_WINDOW = 128_000;
-const COMPACT_USAGE_RATIO = 0.8;
-const COMPACT_ESTIMATE_RATIO = 0.82;
+const COMPACT_USAGE_RATIO = 0.72;
+const COMPACT_ESTIMATE_RATIO = 0.7;
+const BASE_PROMPT_AND_TOOLS_OVERHEAD_TOKENS = 12_000;
 const DEFAULT_MAX_RETAINED_IMAGES = 4;
 const COMPACTION_TIMEOUT_MS = 90_000;
 
@@ -245,7 +246,8 @@ export async function managePiAgentContext(params: {
     DEFAULT_MAX_RETAINED_IMAGES
   );
 
-  const estimatedTokens = estimatePiMessagesTokens(hygieneMessages);
+  const estimatedTokens =
+    estimatePiMessagesTokens(hygieneMessages) + BASE_PROMPT_AND_TOOLS_OVERHEAD_TOKENS;
   const realThreshold = Math.floor(contextWindow * COMPACT_USAGE_RATIO);
   const estimateThreshold = Math.floor(contextWindow * COMPACT_ESTIMATE_RATIO);
   const needsCompaction =

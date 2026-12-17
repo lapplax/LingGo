@@ -82,6 +82,9 @@ export interface LingGoUsageRecord {
   estimatedCostUsd: number;
   createdAt: string;
   preview: string;
+  interrupted?: boolean;
+  hasError?: boolean;
+  errorCount?: number;
 }
 
 export interface LingGoWelcomeCardConfig {

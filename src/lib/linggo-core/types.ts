@@ -124,6 +124,10 @@ export interface AgentRunStats {
   outputTokens: number;
   totalTokens: number;
   steps: number;
+  /** 同一次服务端执行的唯一标识，用于按步落库时在使用记录里去重 */
+  runId?: string;
+  /** 标记该条为中间步骤的累计快照；若最终未正常收尾，使用记录会按中断条目展示 */
+  partial?: boolean;
 }
 
 export interface AgentRuntimeConfig {

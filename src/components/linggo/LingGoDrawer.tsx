@@ -46,9 +46,11 @@ import LingGoDotPerimeterOverlay from './LingGoDotPerimeterOverlay';
 import LingGoInlineQuoteInput, {
   type LingGoInlineQuoteInputHandle,
 } from './LingGoInlineQuoteInput';
+import { extractTruncatedNotice } from '../../lib/linggo-core/truncation';
 import LingGoMark from './LingGoMark';
 import LingGoMarkdown from './LingGoMarkdown';
 import LingGoPendingActionCard from './LingGoPendingActionCard';
+import { extractQuickActions } from './quick-actions';
 import LingGoSettingsModal from './LingGoSettingsModal';
 import {
   AgentThinkingIndicator,
@@ -163,59 +165,6 @@ function formatTokenCount(tokens: number): string {
   return String(tokens);
 }
 
-interface QuickActionOption {
-  label: string;
-  message: string;
-  description?: string;
-}
-
-function extractQuickActions(rawContent: string): {
-  displayContent: string;
-  actions: QuickActionOption[];
-} {
-  if (!rawContent) return { displayContent: '', actions: [] };
-
-  const actions: QuickActionOption[] = [];
-  let displayContent = rawContent.replace(
-    /```actions\s*\n([\s\S]*?)```/g,
-    (_match, jsonBody: string) => {
-      try {
-        const parsed: unknown = JSON.parse(jsonBody.trim());
-        if (Array.isArray(parsed)) {
-          for (const item of parsed) {
-            if (
-              item &&
-              typeof item === 'object' &&
-              typeof (item as Record<string, unknown>).label === 'string' &&
-              typeof (item as Record<string, unknown>).message === 'string'
-            ) {
-              const rec = item as Record<string, unknown>;
-              const label = (rec.label as string).trim();
-              const message = (rec.message as string).trim();
-              const description =
-                typeof rec.description === 'string' && rec.description.trim()
-                  ? rec.description.trim()
-                  : undefined;
-              if (label && message && actions.length < 4) {
-                actions.push({ label, message, ...(description ? { description } : {}) });
-              }
-            }
-          }
-        }
-      } catch {
-        // ignore malformed quick-action JSON
-      }
-      return '';
-    }
-  );
-
-  displayContent = displayContent.replace(/```actions[\s\S]*$/, '');
-
-  return {
-    displayContent: displayContent.trimEnd(),
-    actions,
-  };
-}
 
 const AGENT_THEME_STORAGE_KEY = 'bbg_admin_agent_theme_v2';
 const AGENT_FONT_SIZE_STORAGE_KEY = 'bbg_admin_agent_font_size_v1';
@@ -2637,7 +2586,62 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                               />
                             )}
 
-                            <LingGoMarkdown content={parsedAssistant?.displayContent || ''} />
+                            {(() => {
+                              const truncatedInfo = extractTruncatedNotice(
+                                parsedAssistant?.displayContent || ''
+                              );
+                              return (
+                                <>
+                                  {truncatedInfo.body && (
+                                    <LingGoMarkdown content={truncatedInfo.body} />
+                                  )}
+                                  {truncatedInfo.noticeText && (
+                                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50/75 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200">
+                                      <span>{truncatedInfo.noticeText}</span>
+                                      <button
+                                        type="button"
+                                        disabled={streaming || !isConfigured}
+                                        onClick={() => {
+                                          void handleSend('继续');
+                                        }}
+                                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
+                                      >
+                                        继续生成
+                                      </button>
+                                    </div>
+                                  )}
+                                  {!streaming &&
+                                    gIdx === grouped.length - 1 &&
+                                    !truncatedInfo.body.trim() &&
+                                    !truncatedInfo.noticeText &&
+                                    msg.pendingActions.length === 0 &&
+                                    msg.attachments.length === 0 &&
+                                    (!parsedAssistant || parsedAssistant.actions.length === 0) && (
+                                      <div className="mt-2.5 rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-amber-500/35 dark:bg-amber-950/30">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900 dark:text-amber-200">
+                                          <span>
+                                            {msg.toolEvents.some((ev) => ev.writtenToDraft)
+                                              ? '上一轮执行在中途中断（部分修改已写入草稿），尚未输出最终总结。'
+                                              : '上一轮执行在中途中断，尚未输出最终回复。'}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            disabled={streaming || !isConfigured}
+                                            onClick={() => {
+                                              void handleSend(
+                                                '刚才执行中途中断了，请基于当前最新状态继续完成刚才未完成的任务，并告诉我最终结果。'
+                                              );
+                                            }}
+                                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
+                                          >
+                                            继续完成上次任务
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                </>
+                              );
+                            })()}
 
                             {isLatestAssistant &&
                               !streaming &&
@@ -2931,6 +2935,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
 
             <LingGoInlineQuoteInput
               ref={textareaRef}
+              isStreaming={streaming}
               placeholder={
                 isConfigured
                   ? inputPlaceholder ||

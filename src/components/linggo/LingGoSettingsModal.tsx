@@ -409,12 +409,17 @@ export default function LingGoSettingsModal({
     return usageRecords.filter((rec) => {
       if (recordModelFilter !== 'ALL' && rec.model !== recordModelFilter) return false;
       if (!q) return true;
+      const statusText = [
+        rec.interrupted ? '中断 中途中断 异常 出错' : '',
+        rec.hasError || (rec.errorCount ?? 0) > 0 ? '报错 出错 异常 失败' : '',
+      ].join(' ');
       return (
         (rec.userPrompt && rec.userPrompt.toLowerCase().includes(q)) ||
         rec.conversationTitle.toLowerCase().includes(q) ||
         rec.model.toLowerCase().includes(q) ||
         rec.siteName.toLowerCase().includes(q) ||
-        rec.preview.toLowerCase().includes(q)
+        rec.preview.toLowerCase().includes(q) ||
+        statusText.includes(q)
       );
     });
   }, [usageRecords, recordSearch, recordModelFilter]);
@@ -1199,46 +1204,90 @@ export default function LingGoSettingsModal({
                         rec.userPrompt && rec.userPrompt !== rec.conversationTitle
                           ? `所属会话：${rec.conversationTitle}`
                           : undefined;
+                      const isInterrupted = Boolean(rec.interrupted);
+                      const hasError = Boolean(rec.hasError || (rec.errorCount ?? 0) > 0);
+                      const cardToneClass = isInterrupted
+                        ? 'border-red-500/45 bg-red-500/[0.06] dark:border-red-500/40 dark:bg-red-500/[0.09]'
+                        : hasError
+                          ? 'border-amber-500/45 bg-amber-500/[0.06] dark:border-amber-500/40 dark:bg-amber-500/[0.09]'
+                          : 'border-[var(--bbg-skel-card-border)] bg-[var(--bbg-skel-sub-bg)]';
+                      const costToneClass = isInterrupted
+                        ? 'text-red-600 dark:text-red-400'
+                        : hasError
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-[var(--bbg-skel-accent)]';
+                      const previewToneClass = isInterrupted
+                        ? 'text-red-600/90 dark:text-red-300/90'
+                        : hasError
+                          ? 'text-amber-700/90 dark:text-amber-300/90'
+                          : 'text-neutral-500 dark:text-neutral-400';
                       return (
                         <div
                           key={rec.id}
-                          className="relative min-w-0 rounded-xl border border-[var(--bbg-skel-card-border)] bg-[var(--bbg-skel-sub-bg)] px-3.5 py-2.5 transition-colors"
+                          className={`relative min-w-0 rounded-xl border px-3.5 py-2.5 transition-colors ${cardToneClass}`}
                         >
                           <LingGoDotPerimeterOverlay radius={12} hoverOnly />
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              {canJump ? (
-                                <button
-                                  type="button"
-                                  title={titleHint}
-                                  onClick={() => {
-                                    onSelectConversation?.(rec.conversationId);
-                                    onClose();
-                                  }}
-                                  className="inline-flex min-w-0 cursor-pointer items-center gap-1 text-left text-xs font-semibold text-neutral-900 hover:text-[var(--bbg-skel-accent)] dark:text-neutral-100"
+                          <div className="min-w-0">
+                            {canJump ? (
+                              <button
+                                type="button"
+                                title={titleHint || displayTitle}
+                                onClick={() => {
+                                  onSelectConversation?.(rec.conversationId);
+                                  onClose();
+                                }}
+                                className="inline-flex max-w-full cursor-pointer items-center gap-1 text-left text-xs font-semibold text-neutral-900 hover:text-[var(--bbg-skel-accent)] dark:text-neutral-100"
+                              >
+                                <span className="truncate">{displayTitle}</span>
+                                <ArrowUpRight className="h-3 w-3 shrink-0 opacity-65" />
+                              </button>
+                            ) : (
+                              <div
+                                title={titleHint || displayTitle}
+                                className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100"
+                              >
+                                {displayTitle}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              {isInterrupted && (
+                                <Badge
+                                  size="xs"
+                                  variant="light"
+                                  color="red"
+                                  className="shrink-0"
+                                  leftSection={<AlertTriangle className="h-2.5 w-2.5" />}
                                 >
-                                  <span className="truncate">{displayTitle}</span>
-                                  <ArrowUpRight className="h-3 w-3 shrink-0 opacity-65" />
-                                </button>
-                              ) : (
-                                <span
-                                  title={titleHint}
-                                  className="truncate text-xs font-semibold text-neutral-900 dark:text-neutral-100"
+                                  中途中断
+                                </Badge>
+                              )}
+                              {hasError && (
+                                <Badge
+                                  size="xs"
+                                  variant="light"
+                                  color={isInterrupted ? 'red' : 'orange'}
+                                  className="shrink-0"
+                                  leftSection={<AlertTriangle className="h-2.5 w-2.5" />}
                                 >
-                                  {displayTitle}
-                                </span>
+                                  {rec.errorCount && rec.errorCount > 0
+                                    ? `报错 ${rec.errorCount} 次`
+                                    : '执行出错'}
+                                </Badge>
                               )}
                               {showScopeFilter && (
-                                <Badge size="xs" variant="light" color="gray">
+                                <Badge size="xs" variant="light" color="gray" className="shrink-0">
                                   {rec.siteName}
                                 </Badge>
                               )}
-                              <Badge size="xs" variant="light" color="blue">
+                              <Badge size="xs" variant="light" color="blue" className="shrink-0">
                                 {rec.model}
                               </Badge>
                             </div>
                             <div className="flex shrink-0 items-center gap-2.5">
-                              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--bbg-skel-accent)]">
+                              <span className={`font-mono text-xs font-semibold tabular-nums ${costToneClass}`}>
                                 {formatCost(rec.estimatedCostUsd, currencyMode, usdToCny)}
                               </span>
                               <span className="font-mono text-[10px] text-neutral-400 dark:text-neutral-500">
@@ -1247,7 +1296,7 @@ export default function LingGoSettingsModal({
                             </div>
                           </div>
 
-                          <div className="mt-1 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                          <div className={`mt-1 truncate text-[11px] ${previewToneClass}`}>
                             {rec.preview}
                           </div>
 

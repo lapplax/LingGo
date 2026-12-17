@@ -19,6 +19,7 @@ export interface AgentInlineQuoteInputProps {
   onChange: (nextValue: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  isStreaming?: boolean;
   onSubmit?: () => void;
   onPasteImages?: (files: File[]) => void;
 }
@@ -164,7 +165,7 @@ const LingGoInlineQuoteInput = forwardRef<
   AgentInlineQuoteInputHandle,
   AgentInlineQuoteInputProps
 >(function LingGoInlineQuoteInput(
-  { value, onChange, placeholder, disabled = false, onSubmit, onPasteImages },
+  { value, onChange, placeholder, disabled = false, isStreaming = false, onSubmit, onPasteImages },
   ref
 ) {
   const editorRef = useRef<HTMLDivElement | null>(null);
@@ -275,13 +276,21 @@ const LingGoInlineQuoteInput = forwardRef<
   return (
     <div
       className={`relative rounded-xl border transition-colors ${
-        disabled
-          ? 'cursor-not-allowed border-neutral-200/80 bg-neutral-100/80 opacity-60 dark:border-[#2e2e2b] dark:bg-[#161615]'
-          : 'border-[#dcd7c9] bg-white/95 shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-neutral-500 dark:border-[#2e2e2b] dark:bg-[#161615] dark:focus-within:border-neutral-400'
+        isStreaming
+          ? 'bbg-linggo-input-scan cursor-not-allowed border-[#dcd7c9] bg-white/95 dark:border-[#2e2e2b] dark:bg-[#161615]'
+          : disabled
+            ? 'cursor-not-allowed border-neutral-200/80 bg-neutral-100/80 opacity-60 dark:border-[#2e2e2b] dark:bg-[#161615]'
+            : 'border-[#dcd7c9] bg-white/95 shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-neutral-500 dark:border-[#2e2e2b] dark:bg-[#161615] dark:focus-within:border-neutral-400'
       }`}
     >
       {!hasContent && placeholder && (
-        <div className="pointer-events-none absolute inset-x-3 top-2 select-none text-[13px] leading-relaxed text-neutral-400 dark:text-neutral-500">
+        <div
+          className={`pointer-events-none absolute inset-x-3 top-2 select-none text-[13px] leading-relaxed transition-opacity ${
+            isStreaming
+              ? 'text-neutral-400/50 dark:text-neutral-500/45'
+              : 'text-neutral-400 dark:text-neutral-500'
+          }`}
+        >
           {placeholder}
         </div>
       )}
