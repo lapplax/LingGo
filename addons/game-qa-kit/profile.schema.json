@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LingGo Game QA Adapter Profile",
+  "type": "object",
+  "required": ["adapter", "package", "activity", "device", "safety", "target_server"],
+  "properties": {
+    "adapter": { "type": "string", "description": "游戏适配器唯一标识，例如 sanguo / taiko" },
+    "package": { "type": "string", "description": "Android 应用包名" },
+    "activity": { "type": "string", "description": "Android 启动 Activity" },
+    "orientation": { "type": "string", "enum": ["landscape", "portrait"], "default": "landscape" },
+    "device": {
+      "type": "object",
+      "required": ["adb_bin", "serial", "expected_resolution"],
+      "properties": {
+        "adb_bin": { "type": "string" },
+        "serial": { "type": "string" },
+        "expected_resolution": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "input_driver": { "type": "string", "default": "android" }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": ["allow_input", "policy_mode", "high_risk_actions"],
+      "properties": {
+        "allow_input": { "type": "boolean" },
+        "policy_mode": { "type": "string", "enum": ["protection", "test_server"] },
+        "test_server_account_whitelist": { "type": "array", "items": { "type": "string" } },
+        "high_risk_actions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "target_server": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "group": { "type": "string" },
+        "name": { "type": "string" },
+        "season_label": { "type": "string" },
+        "account_policy": { "type": "string" }
+      }
+    },
+    "network_observer": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "game_port": { "type": ["integer", "null"] },
+        "game_host": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

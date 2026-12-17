@@ -1,0 +1,33 @@
+{
+  "adapter": "example-game",
+  "gm_entry": {
+    "mode": "floating_button",
+    "keywords": ["gm", "GM"],
+    "x_range": [0, 220],
+    "server_tab_keywords": ["服务器", "Server"],
+    "input_placeholder_keywords": ["GM指令", "Command"],
+    "send_button_keywords": ["发送", "Send"]
+  },
+  "commands": {
+    "grant_item": {
+      "driver": "server_gm",
+      "template": "additem {item_id} {count}",
+      "description": "发放指定道具与数量"
+    },
+    "set_level": {
+      "driver": "server_gm",
+      "template": "setlevel {level}",
+      "description": "调整角色等级以解锁功能入口"
+    },
+    "unlock_feature": {
+      "driver": "client_gm",
+      "template": "open_feature {feature_key}",
+      "description": "通过客户端 GM 面板或快捷指令解锁功能"
+    },
+    "dump_state": {
+      "driver": "lua",
+      "template": "return GameQA.DumpState()",
+      "description": "可选：在 Development Build 中通过 Lua 导出内存状态"
+    }
+  }
+}

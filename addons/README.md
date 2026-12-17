@@ -1,19 +1,21 @@
 # LingGo Kit 可选附带工具包（Add-ons）
 
-> **重要说明：本目录下的全部 4 个工具包均为「完全可选（Optional）」组件。**
+> **重要说明：本目录下的全部 8 个工具包均为「完全可选（Optional）」组件。**
 > - **不需要时**：完全不用复制，也不会影响灵构核心运行，不增加任何额外依赖。
-> - **需要时**：挑你要的那几个拷进目标项目的 `src/lib/linggo-adapter/addons/`，在 `tools.ts` 里展开合并一行代码就能用，也可以直接按你的业务改造。
-
----
+> - **需要时**：挑你要的那几个拷进目标项目，按对应目录 `README.md` 启用即可，也可以直接按你的业务改造。
 
 ## 一、可选工具包总览
 
-| 工具包目录 | 暴露的工具 / 接口 | 适用场景 | 额外 npm 依赖 |
+| 工具包目录 | 暴露的工具 / 接口 | 适用场景 | 额外依赖 |
 | :--- | :--- | :--- | :--- |
 | `addons/vision-locate/` | `image_match_slices`（只读） | 大图找小图、UI 切图 1px 级坐标定位、相对锚点换算、防重叠批量定位 | 无（复用核心 `sharp`） |
 | `addons/vision-diff/` | `image_pixel_diff`（只读） | 设计稿 vs 实际截图逐像素比对、UI 回归验收、生成红底差异图并自动看图分析 | `npm install pixelmatch` |
 | `addons/image-tools/` | `image_inspect`（只读）<br>`image_crop`（写入） | 让模型主动加载图片看图读尺寸；按像素或百分比精准裁剪图片生成新 PNG | 无（复用核心 `sharp`） |
 | `addons/doc-parser/` | `POST /api/linggo/parse-file` | 对话框拖入 `.xlsx` / `.docx` / `.pdf` / `.csv` / `.md` / `.txt` / `.json` 自动提取文本 | 按需装 `exceljs` / `mammoth` / `unpdf` |
+| `addons/live-viewport/` | `LiveViewportCard.tsx`<br>`createMjpegStreamResponse` | 浏览器 16:9 实时直播视口（呼吸绿点 LIVE、分段切换、防闪烁底图、坐标拾取、Lightbox）+ 按需 MJPEG 推流（锁让路） | 无 |
+| `addons/vision-hybrid/` | `vision_ocr.swift`<br>`pixel_match.py` | macOS 本地简繁英 Vision OCR（纯 CPU、热态约 300ms）+ 红点/色彩占比/1px 模板混合定位 | `Pillow`（Python） |
+| `addons/net-observer/` | `net_observer.py` | 只读被动 TCP 抓包、`/dev/bpf0` 权限检测、点击回包校验与协议映射沉淀 | macOS `tcpdump` |
+| `addons/game-qa-kit/` | `profile.schema.json`、`state_engine.py`、`case_runner.py`、`gm-commands.example.json` | 标准化手游测试适配器框架（数据驱动状态机、GM 造数驱动接口、四级用例与 `NEEDS_CLARIFY` 留证契约） | Python 3.10+ |
 
 ---
 
