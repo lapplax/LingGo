@@ -297,6 +297,17 @@ if (command === 'verify') {
     }
   }
 
+  // 强制规则：接入 Agent 时禁止保留纯内存版 store（必须使用真实数据库，哪怕是轻量 SQLite）
+  const adapterStorePath = join(targetRoot, 'src/lib/linggo-adapter/store.ts');
+  if (existsSync(adapterStorePath)) {
+    const storeText = readFileSync(adapterStorePath, 'utf8');
+    if (storeText.includes('__linggoKitStore')) {
+      errors.push(
+        '检测到 src/lib/linggo-adapter/store.ts 仍在使用内存版 __linggoKitStore（接入 Agent 必须使用数据库持久化，如 MySQL / PostgreSQL / SQLite）'
+      );
+    }
+  }
+
   if (warnings.length > 0) {
     console.log('⚠ 提醒：');
     for (const w of warnings) console.log(`  - ${w}`);

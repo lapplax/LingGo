@@ -12,6 +12,7 @@ description: 按 BBGame LingGo UI（源自 bbg-official-2026 的 mt.ai 极简黑
 1. **禁止手写仿造受控壳层文件**：严禁重新手写 `AdminThemeProvider.tsx`、`AdminThemeToggle.tsx`、`globals-custom.css`、`DotMatrixLoading.tsx`、`LingGoDotWipeOverlay.tsx` 或任何替代 `<LingGoDrawer />` 的普通 Mantine `<Drawer>`。所有受控壳层文件必须通过 `scripts/sync-ui.mjs` 与 `scripts/install.mjs` 从 `linggo` 仓库原样安装。
 2. **禁止业务耦合进入 `linggo` 仓库**：`ui-shell/`、`src/components/linggo/`、`src/lib/linggo-core/` 严禁出现具体业务表名、业务路由或业务权限逻辑；业务差异一律通过 `props`、插槽、`src/lib/linggo-adapter/` 与项目自有路由注入。
 3. **禁止网状互拷（项目 A → 项目 B）**：多项目共用同一套 UI 时，一律走 **星型汇聚（Hub & Spoke）**：任意项目先 `push-back` 回流到 `linggo` 仓库打新 Tag，再由其他项目按需 `sync` 升级。
+4. **接入 Agent 必须使用数据库持久化（禁止内存版）**：只要项目引入了 `<LingGoDrawer />` / `linggo-core`，就**必须**使用真实数据库持久化（MySQL、PostgreSQL 或极轻量 SQLite 均可，严禁使用内存版 `globalThis.__linggoKitStore` 或散落 JSON 文件）。至少持久化模型配置与自定义单价（如 `SystemSetting`）、会话、消息、用量统计及高危待确认单；高危确认接口必须通过数据库条件更新原子认领，防止并发重复执行。
 
 ## 场景一：新起一个项目（1:1 起盘）
 
