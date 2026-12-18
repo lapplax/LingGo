@@ -1,5 +1,14 @@
 # LingGo Kit 变更记录
 
+## 1.4.2 · 2026-12-18
+
+沉淀 `bbg-official-2026` 后台点阵方向箭头组件、返回/入口按钮全套微动效与 Mantine v9 统一交互动效到 `ui-shell/` 受控壳层（`ui-shell` 升级至 `1.4.2`）。
+
+- **新增受控组件 `AdminDotArrowIcon`（`ui-shell/components/admin/AdminDotArrowIcon.tsx`）**：9 点阵 SVG 方向箭头，支持 `direction="left" | "right"` 水平镜像与 `22ms` 错峰波浪前冲，已注册至 `ui-shell/manifest.json`。
+- **返回与入口按钮整套微动效（`ui-shell/styles/globals-custom.css`）**：统一 `.bbg-back-btn`（左侧返回应用中心）与 `.bbg-enter-btn`（右侧应用中心卡片主入口，含已归档态 `.bbg-hub-enter-btn-archived`）的点阵底纹展开、方向扫光（`@keyframes bbg-back-scan-rtl` / `bbg-enter-scan-ltr`）、文字与箭头轻视差、按压回弹、深浅色与极简蓝全主题适配以及 `prefers-reduced-motion` 降级。
+- **Mantine v9 统一动效精调（`ui-shell/components/admin/AdminThemeProvider.tsx`、`globals-custom.css`）**：统一 `MOTION_EASE_OUT` 缓动曲线、`Modal`/`Drawer`/`Menu`/`Popover`/`Select`/`Tooltip`/`Accordion`/`SegmentedControl` 过渡参数，以及按钮按压缩放与弹层阴影。
+- **规范同步**：更新 `skills/linggo-ui/SKILL.md`，补齐 `AdminDotArrowIcon.tsx` 受控清单与 `bbg-back-btn` / `bbg-enter-btn` 标准接入写法。
+
 ## 1.4.1 · 2026-12-18
 
 新增零业务耦合的通用后台表单控件可选插件包（`addons/admin-controls/`）。

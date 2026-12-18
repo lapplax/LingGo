@@ -18,10 +18,104 @@ export type AdminSiteThemeKey = 'mtai' | 'blue';
 
 export const ADMIN_THEME_STORAGE_KEY = 'bbg_admin_theme_v1';
 
+const MOTION_EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
 const sharedComponents = {
   Button: {
     defaultProps: {
       fw: 600,
+    },
+  },
+  Modal: {
+    defaultProps: {
+      transitionProps: {
+        transition: 'pop' as const,
+        duration: 210,
+        exitDuration: 150,
+        timingFunction: MOTION_EASE_OUT,
+      },
+      overlayProps: {
+        backgroundOpacity: 0.42,
+        blur: 4,
+      },
+    },
+  },
+  Drawer: {
+    defaultProps: {
+      transitionProps: {
+        duration: 250,
+        exitDuration: 180,
+        timingFunction: MOTION_EASE_OUT,
+      },
+      overlayProps: {
+        backgroundOpacity: 0.36,
+        blur: 3,
+      },
+    },
+  },
+  Menu: {
+    defaultProps: {
+      zIndex: 600,
+      transitionProps: {
+        transition: 'pop' as const,
+        duration: 155,
+        exitDuration: 110,
+        timingFunction: MOTION_EASE_OUT,
+      },
+    },
+  },
+  Popover: {
+    defaultProps: {
+      transitionProps: {
+        transition: 'pop' as const,
+        duration: 155,
+        exitDuration: 110,
+        timingFunction: MOTION_EASE_OUT,
+      },
+    },
+  },
+  Select: {
+    defaultProps: {
+      comboboxProps: {
+        transitionProps: {
+          transition: 'pop-top-left' as const,
+          duration: 155,
+          exitDuration: 110,
+          timingFunction: MOTION_EASE_OUT,
+        },
+        shadow: 'md',
+      },
+    },
+  },
+  Tooltip: {
+    defaultProps: {
+      zIndex: 600,
+      multiline: true,
+      maw: 320,
+      openDelay: 180,
+      transitionProps: {
+        transition: 'pop' as const,
+        duration: 135,
+        exitDuration: 95,
+        timingFunction: MOTION_EASE_OUT,
+      },
+    },
+    styles: {
+      tooltip: {
+        overflowWrap: 'anywhere',
+        wordBreak: 'break-word',
+      },
+    },
+  },
+  Accordion: {
+    defaultProps: {
+      transitionDuration: 240,
+    },
+  },
+  SegmentedControl: {
+    defaultProps: {
+      transitionDuration: 240,
+      transitionTimingFunction: MOTION_EASE_OUT,
     },
   },
   Table: {
@@ -32,24 +126,6 @@ const sharedComponents = {
       th: {
         fontSize: 'var(--mantine-font-size-xs)',
       },
-    },
-  },
-  Tooltip: {
-    defaultProps: {
-      zIndex: 600,
-      multiline: true,
-      maw: 320,
-    },
-    styles: {
-      tooltip: {
-        overflowWrap: 'anywhere',
-        wordBreak: 'break-word',
-      },
-    },
-  },
-  Menu: {
-    defaultProps: {
-      zIndex: 600,
     },
   },
 };
