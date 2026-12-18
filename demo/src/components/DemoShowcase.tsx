@@ -32,6 +32,7 @@ import {
   Sliders,
   Sparkles,
   Wrench,
+  ArrowRight,
 } from 'lucide-react';
 import AddonsWorkbench from '@/components/AddonsWorkbench';
 import AdminControlsPlayground from '@/components/AdminControlsPlayground';
@@ -93,7 +94,6 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: 'overview',
     label: '概览',
-    badge: 'v1.5.0',
     icon: Compass,
     cliLabel: 'registry',
     cliCommand: 'node scripts/linggo.mjs list',
@@ -101,7 +101,6 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: 'ui-base',
     label: '基础规范',
-    badge: 'ui-base',
     icon: Palette,
     cliLabel: 'ui-base',
     cliCommand: 'node scripts/linggo.mjs add ui-base --target <项目>',
@@ -109,7 +108,6 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: 'buttons',
     label: '按钮与交互',
-    badge: 'ui-base',
     icon: MousePointerClick,
     cliLabel: 'ui-base',
     cliCommand: 'node scripts/linggo.mjs add ui-base --target <项目>',
@@ -117,7 +115,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: 'controls',
     label: '表单控件',
-    badge: '6 控件',
+    badge: '6',
     icon: Sliders,
     cliLabel: 'ui-controls',
     cliCommand: 'node scripts/linggo.mjs add ui-controls --target <项目>',
@@ -125,23 +123,21 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: 'effects',
     label: '动效',
-    badge: 'dot-wipe',
     icon: Sparkles,
     cliLabel: 'dot-wipe',
     cliCommand: 'node scripts/linggo.mjs add dot-wipe --target <项目>',
   },
   {
     id: 'core',
-    label: 'AI 助手（Core）',
-    badge: 'core',
+    label: 'AI 助手',
     icon: Bot,
     cliLabel: 'core-starter',
     cliCommand: 'node scripts/linggo.mjs add core-starter --target <项目>',
   },
   {
     id: 'addons',
-    label: '工具插件（Addons）',
-    badge: '8 插件',
+    label: '工具插件',
+    badge: '8',
     icon: Wrench,
     cliLabel: 'addon-*',
     cliCommand: 'node scripts/linggo.mjs add addon-image-tools addon-vision-locate --target <项目>',
@@ -224,20 +220,13 @@ export default function DemoShowcase() {
         <Container size="xl" py="sm">
           <Group justify="space-between" wrap="wrap" gap="sm">
             <Group gap="sm">
-              <LingGoMark className="h-[26px] w-[26px]" />
-              <div>
-                <Group gap="xs">
-                  <Title order={2} style={{ fontSize: 18, lineHeight: 1.2 }}>
-                    LingGo 全能力交互展厅
-                  </Title>
-                  <Badge variant="light" color="blue">
-                    v1.5.0
-                  </Badge>
-                </Group>
-                <Text size="xs" c="dimmed">
-                  三层目录（UI / Core / Addons）· 统一 Registry 分发 · 原版 SQLite 抽屉实跑
-                </Text>
-              </div>
+              <LingGoMark className="h-[24px] w-[24px]" />
+              <Title order={2} style={{ fontSize: 17, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
+                LingGo
+              </Title>
+              <Badge variant="light" color="gray" size="sm">
+                v1.5.0
+              </Badge>
             </Group>
 
             <Group gap="sm" wrap="wrap">
@@ -275,25 +264,9 @@ export default function DemoShowcase() {
             return (
               <UnstyledButton
                 key={sec.id}
+                className="demo-mobile-pill"
+                data-active={active ? 'true' : undefined}
                 onClick={() => setActiveSection(sec.id)}
-                style={{
-                  flexShrink: 0,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '7px 12px',
-                  borderRadius: 999,
-                  fontSize: 13,
-                  fontWeight: active ? 600 : 500,
-                  border: active
-                    ? '1px solid var(--mantine-color-blue-filled)'
-                    : '1px solid var(--mantine-color-default-border)',
-                  background: active
-                    ? 'var(--mantine-color-blue-light)'
-                    : 'var(--mantine-color-body)',
-                  color: active ? 'var(--mantine-color-blue-light-color)' : 'inherit',
-                  whiteSpace: 'nowrap',
-                }}
               >
                 <Icon size={14} />
                 <span>{sec.label}</span>
@@ -317,68 +290,48 @@ export default function DemoShowcase() {
             aria-label="展厅目录导航"
             visibleFrom="md"
             style={{
-              width: 236,
+              width: 204,
               flexShrink: 0,
               position: 'sticky',
-              top: 84,
+              top: 76,
               alignSelf: 'flex-start',
+              paddingRight: 16,
+              borderRight: '1px solid var(--mantine-color-default-border)',
             }}
           >
-            <Card withBorder radius="md" p="xs">
-              <Stack gap={4}>
-                <Text size="xs" fw={600} c="dimmed" px={10} py={6}>
-                  模块目录（7 个主题）
-                </Text>
-                {NAV_SECTIONS.map((sec) => {
-                  const Icon = sec.icon;
-                  const active = sec.id === activeSection;
-                  return (
-                    <UnstyledButton
-                      key={sec.id}
-                      onClick={() => setActiveSection(sec.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        width: '100%',
-                        padding: '9px 10px',
-                        borderRadius: 8,
-                        fontSize: 13.5,
-                        fontWeight: active ? 600 : 500,
-                        background: active ? 'var(--mantine-color-blue-light)' : 'transparent',
-                        color: active ? 'var(--mantine-color-blue-light-color)' : 'inherit',
-                        transition: 'background-color 140ms ease',
-                      }}
-                    >
-                      <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
-                        <Icon size={15} style={{ flexShrink: 0 }} />
-                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {sec.label}
-                        </span>
-                      </Group>
-                      {sec.badge && (
-                        <Badge
-                          size="xs"
-                          variant={active ? 'filled' : 'light'}
-                          color={active ? 'blue' : 'gray'}
-                          style={{ flexShrink: 0 }}
-                        >
-                          {sec.badge}
-                        </Badge>
-                      )}
-                    </UnstyledButton>
-                  );
-                })}
-              </Stack>
-            </Card>
+            <Stack gap={2}>
+              {NAV_SECTIONS.map((sec) => {
+                const Icon = sec.icon;
+                const active = sec.id === activeSection;
+                return (
+                  <UnstyledButton
+                    key={sec.id}
+                    className="demo-nav-item"
+                    data-active={active ? 'true' : undefined}
+                    onClick={() => setActiveSection(sec.id)}
+                  >
+                    <Group gap={9} wrap="nowrap" style={{ minWidth: 0 }}>
+                      <Icon size={15} style={{ flexShrink: 0 }} />
+                      <span style={{ whiteSpace: 'nowrap' }}>{sec.label}</span>
+                    </Group>
+                    {sec.badge && (
+                      <Text size="xs" c="dimmed" style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                        {sec.badge}
+                      </Text>
+                    )}
+                  </UnstyledButton>
+                );
+              })}
+            </Stack>
           </Box>
 
           {/* 右侧单主题画廊 */}
           <Box style={{ flex: 1, minWidth: 0 }}>
             <Stack gap="md">
-              {/* 顶部统一 CLI 接入命令条 */}
-              <CliCopyBar label={currentMeta.cliLabel} command={currentMeta.cliCommand} />
+              {/* 具体模块页顶部显示一键接入命令条 */}
+              {activeSection !== 'overview' && (
+                <CliCopyBar label={currentMeta.cliLabel} command={currentMeta.cliCommand} />
+              )}
 
               <LingGoDotTransitionShell
                 transitionKey={`${bootKey}:${activeSection}:${skeletonLoading ? 'on' : 'off'}`}
@@ -388,109 +341,93 @@ export default function DemoShowcase() {
               >
                 {/* 1. 概览 */}
                 {activeSection === 'overview' && (
-                  <Stack gap="lg">
-                    <Card withBorder radius="md" p="lg">
-                      <Stack gap="sm">
-                        <Group justify="space-between" wrap="wrap" gap="xs">
-                          <Title order={2}>LingGo v1.5.0：三层源码目录 + 统一 Registry 分发</Title>
-                          <Badge color="blue" variant="light">
-                            16 个可分发 Item · 零重复源
-                          </Badge>
-                        </Group>
-                        <Text c="dimmed">
-                          面向 Next.js / React 后台的源码复制分发套件：目录回答「它是什么」（UI / Core / Addons / Templates），根目录
-                          <code> registry.json </code>
-                          声明依赖图与受控归属边界，单一 CLI 负责安装、同步、校验与回流，同时 100% 兼容存量
-                          <code> linggo-ui.lock.json </code>
-                          宿主项目。
-                        </Text>
-
-                        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md" pt="xs">
-                          <Card withBorder radius="md" p="md">
-                            <Group justify="space-between" mb={6}>
-                              <Text fw={600}>UI（ui/）</Text>
-                              <Badge size="xs" color="teal" variant="light">managed</Badge>
-                            </Group>
-                            <Text size="xs" c="dimmed">
-                              视觉令牌、亮/暗/极简蓝主题、点阵按钮与箭头、全屏点阵扫光（dot-wipe 唯一源）及 6 个通用后台表单控件（ui-controls）。
-                            </Text>
-                          </Card>
-                          <Card withBorder radius="md" p="md">
-                            <Group justify="space-between" mb={6}>
-                              <Text fw={600}>Core（src/lib + components/linggo）</Text>
-                              <Badge size="xs" color="blue" variant="light">managed</Badge>
-                            </Group>
-                            <Text size="xs" c="dimmed">
-                              Agent 多轮工具运行时、流式 NDJSON、高危确认闭环、Token 计费压缩、专属抽屉与设置弹窗。
-                            </Text>
-                          </Card>
-                          <Card withBorder radius="md" p="md">
-                            <Group justify="space-between" mb={6}>
-                              <Text fw={600}>Addons（addons/）</Text>
-                              <Badge size="xs" color="gray" variant="light">8 个可选插件</Badge>
-                            </Group>
-                            <Text size="xs" c="dimmed">
-                              实时直播视口、文档解析、图像裁切、像素对比、切图定位、本地 OCR、BPF 抓包与手游 QA 契约，按需独立安装。
-                            </Text>
-                          </Card>
-                        </SimpleGrid>
-                      </Stack>
-                    </Card>
-
-                    {/* CLI 速查表 */}
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-                        <Title order={2}>单一 CLI 速查（scripts/linggo.mjs）</Title>
-                        <Badge variant="default">双锁共存 · SHA-256 防覆盖</Badge>
+                  <Stack gap={28}>
+                    {/* 极简 Hero */}
+                    <Stack gap="sm" pt={4}>
+                      <Title order={1} style={{ fontSize: 28, lineHeight: 1.25, letterSpacing: '-0.02em' }}>
+                        设计系统与组件展厅
+                      </Title>
+                      <Text c="dimmed" style={{ maxWidth: 640, fontSize: 14.5, lineHeight: 1.65 }}>
+                        按 UI、Core、Addons 三层组织的可复用后台套件。左侧按模块浏览全部视觉规范、动效、表单控件、AI 助手与工具插件，所有示例均为真实可交互实现。
+                      </Text>
+                      <Group gap="sm" pt={4}>
+                        <AdminDotButton direction="right" onClick={() => setActiveSection('buttons')}>
+                          查看按钮与交互
+                        </AdminDotButton>
+                        <Button variant="default" onClick={() => setActiveSection('controls')}>
+                          体验表单控件
+                        </Button>
                       </Group>
-                      <Table.ScrollContainer minWidth={520}>
-                        <Table withTableBorder withColumnBorders>
-                          <Table.Thead>
-                            <Table.Tr>
-                              <Table.Th>子命令</Table.Th>
-                              <Table.Th>核心作用</Table.Th>
-                            </Table.Tr>
-                          </Table.Thead>
-                          <Table.Tbody>
-                            <Table.Tr>
-                              <Table.Td><code>list [--json]</code></Table.Td>
-                              <Table.Td>查看全部 16 个可分发 Item、类型与拓扑依赖</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>add &lt;item...&gt; --target &lt;dir&gt;</code></Table.Td>
-                              <Table.Td>拓扑展开依赖并安装至目标项目，自动体检缺失 npm 依赖</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>sync --target &lt;dir&gt; [--force]</code></Table.Td>
-                              <Table.Td>升级受控文件（跳过 owned），本地修改默认拦停并整目录备份</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>diff --target &lt;dir&gt;</code></Table.Td>
-                              <Table.Td>只读比对宿主与上游版本差异及目录废弃孤儿文件</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>push-back --target &lt;dir&gt; [--apply]</code></Table.Td>
-                              <Table.Td>将宿主通用改进按唯一源精确回流至本仓库（默认预览）</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>verify --target &lt;dir&gt;</code></Table.Td>
-                              <Table.Td>校验锁文件哈希、样式与布局接入、原版抽屉及持久化规范</Table.Td>
-                            </Table.Tr>
-                          </Table.Tbody>
-                        </Table>
-                      </Table.ScrollContainer>
-                    </Card>
+                    </Stack>
 
-                    {/* 真实「应用中心」三态卡片预览 */}
-                    <Stack gap="xs">
-                      <Text fw={600}>真实「应用中心」三态卡片规范（ui-base）</Text>
+                    {/* 三层能力入口 */}
+                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+                      <Card
+                        withBorder
+                        radius="md"
+                        p="lg"
+                        className="demo-clickable-card"
+                        onClick={() => setActiveSection('ui-base')}
+                      >
+                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
+                          <Text fw={600}>UI · 视觉、动效与控件</Text>
+                          <ArrowRight size={15} className="demo-card-arrow" />
+                        </Group>
+                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
+                          亮/暗/极简蓝主题、点阵方向按钮与箭头、全屏扫光与骨架屏，以及 6 个后台表单控件。
+                        </Text>
+                      </Card>
+                      <Card
+                        withBorder
+                        radius="md"
+                        p="lg"
+                        className="demo-clickable-card"
+                        onClick={() => setActiveSection('core')}
+                      >
+                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
+                          <Text fw={600}>Core · 开箱即用 AI 助手</Text>
+                          <ArrowRight size={15} className="demo-card-arrow" />
+                        </Group>
+                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
+                          多轮工具执行、高危操作二次确认、SQLite 持久化对话与侧边抽屉界面。
+                        </Text>
+                      </Card>
+                      <Card
+                        withBorder
+                        radius="md"
+                        p="lg"
+                        className="demo-clickable-card"
+                        onClick={() => setActiveSection('addons')}
+                      >
+                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
+                          <Text fw={600}>Addons · 8 个独立工具插件</Text>
+                          <ArrowRight size={15} className="demo-card-arrow" />
+                        </Group>
+                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
+                          实时视口、文档解析、图像裁切、像素对比、切图定位、本地 OCR、抓包与手游 QA。
+                        </Text>
+                      </Card>
+                    </SimpleGrid>
+
+                    {/* 典型场景：应用中心卡片 */}
+                    <Stack gap="sm">
+                      <Group justify="space-between" align="baseline">
+                        <Title order={2} style={{ fontSize: 16 }}>
+                          典型场景：应用中心卡片
+                        </Title>
+                        <Text size="xs" c="dimmed">
+                          支持亮色 / 暗色 / 极简蓝三套主题实时切换
+                        </Text>
+                      </Group>
                       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
-                        <Card withBorder radius="md" p="lg" style={{ display: 'flex', flexDirection: 'column' }}>
+                        <Card withBorder radius="md" p="lg" className="demo-hub-card" style={{ display: 'flex', flexDirection: 'column' }}>
                           <Group justify="space-between" mb={6}>
-                            <Title order={2}>已初始化应用</Title>
+                            <Text fw={600} style={{ fontSize: 15 }}>已初始化应用</Text>
                             <Badge color="teal" variant="light">运行中</Badge>
                           </Group>
-                          <Text c="dimmed" mb="lg" style={{ flex: 1 }}>标准卡片与正向点阵扫光入口。</Text>
+                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+                            标准应用卡片与正向点阵扫光入口。
+                          </Text>
                           <Group justify="flex-end">
                             <AdminDotButton direction="right" onClick={() => setActiveSection('ui-base')}>
                               进入管理
@@ -502,20 +439,18 @@ export default function DemoShowcase() {
                           withBorder
                           radius="md"
                           p="lg"
-                          className="bbg-hub-card-fresh"
+                          className="demo-hub-card bbg-hub-card-fresh"
                           style={{ display: 'flex', flexDirection: 'column' }}
                         >
                           <Group justify="space-between" mb={6}>
-                            <Title order={2}>待初始化应用</Title>
+                            <Text fw={600} style={{ fontSize: 15 }}>待初始化应用</Text>
                             <Badge color="yellow" variant="light">待初始化</Badge>
                           </Group>
-                          <Text c="dimmed" mb="lg" style={{ flex: 1 }}>琥珀色顶部实线与虚线高亮卡片。</Text>
+                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+                            琥珀色顶部实线与虚线高亮卡片。
+                          </Text>
                           <Group justify="flex-end">
-                            <AdminDotButton
-                              direction="right"
-                              tone="fresh"
-                              onClick={() => setActiveSection('controls')}
-                            >
+                            <AdminDotButton direction="right" tone="fresh" onClick={() => setActiveSection('controls')}>
                               开始搭建
                             </AdminDotButton>
                           </Group>
@@ -525,25 +460,69 @@ export default function DemoShowcase() {
                           withBorder
                           radius="md"
                           p="lg"
+                          className="demo-hub-card"
                           style={{ display: 'flex', flexDirection: 'column', opacity: 0.92 }}
                         >
                           <Group justify="space-between" mb={6}>
-                            <Title order={2}>已归档应用</Title>
+                            <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
                             <Badge color="gray" variant="light">只读</Badge>
                           </Group>
-                          <Text c="dimmed" mb="lg" style={{ flex: 1 }}>只读弱化态卡片与入口按钮。</Text>
+                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+                            只读弱化态卡片与入口按钮。
+                          </Text>
                           <Group justify="flex-end">
-                            <AdminDotButton
-                              direction="right"
-                              tone="archived"
-                              onClick={() => setActiveSection('buttons')}
-                            >
+                            <AdminDotButton direction="right" tone="archived" onClick={() => setActiveSection('addons')}>
                               进入只读工作台
                             </AdminDotButton>
                           </Group>
                         </Card>
                       </SimpleGrid>
                     </Stack>
+
+                    {/* 折叠式 CLI 速查（默认收起，不干扰视觉） */}
+                    <Accordion variant="separated" radius="md" className="demo-accordion">
+                      <Accordion.Item value="cli-cheatsheet">
+                        <Accordion.Control>
+                          <Group gap="xs">
+                            <Text fw={500} size="sm">CLI 快速接入命令</Text>
+                            <Text size="xs" c="dimmed">node scripts/linggo.mjs</Text>
+                          </Group>
+                        </Accordion.Control>
+                        <Accordion.Panel>
+                          <Stack gap="sm">
+                            <CliCopyBar label="registry" command="node scripts/linggo.mjs list" />
+                            <Table.ScrollContainer minWidth={480}>
+                              <Table withTableBorder withColumnBorders>
+                                <Table.Thead>
+                                  <Table.Tr>
+                                    <Table.Th>子命令</Table.Th>
+                                    <Table.Th>作用</Table.Th>
+                                  </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                  <Table.Tr>
+                                    <Table.Td><code>add &lt;item...&gt; --target &lt;dir&gt;</code></Table.Td>
+                                    <Table.Td>自动展开依赖并安装到目标项目</Table.Td>
+                                  </Table.Tr>
+                                  <Table.Tr>
+                                    <Table.Td><code>sync --target &lt;dir&gt; [--force]</code></Table.Td>
+                                    <Table.Td>升级受控文件（跳过宿主自改文件）</Table.Td>
+                                  </Table.Tr>
+                                  <Table.Tr>
+                                    <Table.Td><code>diff / verify --target &lt;dir&gt;</code></Table.Td>
+                                    <Table.Td>比对版本差异并校验接入规范</Table.Td>
+                                  </Table.Tr>
+                                  <Table.Tr>
+                                    <Table.Td><code>push-back --target &lt;dir&gt; [--apply]</code></Table.Td>
+                                    <Table.Td>将通用改进按唯一源回流至本仓库</Table.Td>
+                                  </Table.Tr>
+                                </Table.Tbody>
+                              </Table>
+                            </Table.ScrollContainer>
+                          </Stack>
+                        </Accordion.Panel>
+                      </Accordion.Item>
+                    </Accordion>
                   </Stack>
                 )}
 

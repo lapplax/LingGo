@@ -40,6 +40,7 @@ export default function CliCopyBar({ command, label, compact = false }: CliCopyB
 
   return (
     <Box
+      className="demo-cli-bar"
       style={{
         display: 'flex',
         alignItems: 'center',

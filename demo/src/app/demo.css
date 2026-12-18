@@ -1,0 +1,230 @@
+/* LingGo Demo Showcase 专属交互与悬停样式（不影响受控 ui-base 文件哈希） */
+
+/* 左侧目录导航 */
+.demo-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.demo-nav-item svg {
+  opacity: 0.68;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.demo-nav-item:hover {
+  background-color: rgba(23, 23, 22, 0.06);
+  color: #171716;
+}
+
+.demo-nav-item:hover svg {
+  opacity: 1;
+}
+
+.demo-nav-item[data-active="true"] {
+  font-weight: 600;
+  background-color: rgba(23, 23, 22, 0.08);
+  color: #171716;
+}
+
+.demo-nav-item[data-active="true"] svg {
+  opacity: 1;
+}
+
+:root[data-mantine-color-scheme="dark"] .demo-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #fafafa;
+}
+
+:root[data-mantine-color-scheme="dark"] .demo-nav-item[data-active="true"] {
+  background-color: #262624;
+  color: #fafafa;
+}
+
+:root[data-admin-theme="blue"] .demo-nav-item:hover {
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+}
+
+:root[data-admin-theme="blue"] .demo-nav-item[data-active="true"] {
+  background-color: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .demo-nav-item:hover {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: #eff6ff;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .demo-nav-item[data-active="true"] {
+  background-color: #162033;
+  color: #eff6ff;
+}
+
+/* 窄屏横向导航胶囊 */
+.demo-mobile-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-dimmed);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.demo-mobile-pill:hover {
+  background-color: var(--mantine-color-default-hover);
+  border-color: var(--bbg-mtai-border);
+  color: var(--mantine-color-text);
+}
+
+.demo-mobile-pill[data-active="true"] {
+  font-weight: 600;
+  border-color: var(--bbg-mtai-primary-bg);
+  background-color: var(--bbg-mtai-light-bg);
+  color: var(--bbg-mtai-light-fg);
+}
+
+/* 可点击概览入口卡片（UI / Core / Addons） */
+.mantine-Card-root.demo-clickable-card {
+  cursor: pointer;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.mantine-Card-root.demo-clickable-card .demo-card-arrow {
+  opacity: 0.42;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+.mantine-Card-root.demo-clickable-card:hover {
+  transform: translateY(-2px);
+  border-color: #a3a39e !important;
+  background-color: #fafaf8 !important;
+  box-shadow: 0 8px 22px -12px rgba(23, 23, 22, 0.18);
+}
+
+.mantine-Card-root.demo-clickable-card:hover .demo-card-arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.mantine-Card-root.demo-clickable-card:active {
+  transform: translateY(0);
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.demo-clickable-card:hover {
+  border-color: #52524e !important;
+  background-color: #20201e !important;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-admin-theme="blue"] .mantine-Card-root.demo-clickable-card:hover {
+  border-color: rgba(37, 99, 235, 0.5) !important;
+  background-color: rgba(239, 246, 255, 0.55) !important;
+  box-shadow: 0 8px 22px -12px rgba(37, 99, 235, 0.22);
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.demo-clickable-card:hover {
+  border-color: rgba(96, 165, 250, 0.5) !important;
+  background-color: #182236 !important;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* 应用中心三态示例卡片统一悬停质感 */
+.mantine-Card-root.demo-hub-card {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.mantine-Card-root.demo-hub-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -14px rgba(23, 23, 22, 0.16);
+}
+
+.mantine-Card-root.demo-hub-card:not(.bbg-hub-card-fresh):hover {
+  border-color: #a3a39e !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.demo-hub-card:hover {
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.demo-hub-card:not(.bbg-hub-card-fresh):hover {
+  border-color: #52524e !important;
+}
+
+:root[data-admin-theme="blue"] .mantine-Card-root.demo-hub-card:not(.bbg-hub-card-fresh):hover {
+  border-color: rgba(37, 99, 235, 0.45) !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.demo-hub-card:not(.bbg-hub-card-fresh):hover {
+  border-color: rgba(96, 165, 250, 0.45) !important;
+}
+
+/* CLI 命令复制条悬停微亮 */
+.demo-cli-bar {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.demo-cli-bar:hover {
+  border-color: var(--bbg-mtai-border) !important;
+}
+
+/* 折叠面板悬停反馈 */
+.demo-accordion .mantine-Accordion-control {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.demo-accordion .mantine-Accordion-control:hover {
+  background-color: rgba(23, 23, 22, 0.04);
+}
+
+:root[data-mantine-color-scheme="dark"] .demo-accordion .mantine-Accordion-control:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* 表格行悬停微亮 */
+.demo-accordion .mantine-Table-tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.demo-accordion .mantine-Table-tbody tr:hover {
+  background-color: rgba(23, 23, 22, 0.03);
+}
+
+:root[data-mantine-color-scheme="dark"] .demo-accordion .mantine-Table-tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mantine-Card-root.demo-clickable-card:hover,
+  .mantine-Card-root.demo-hub-card:hover,
+  .mantine-Card-root.demo-clickable-card:hover .demo-card-arrow {
+    transform: none;
+  }
+}
