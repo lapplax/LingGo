@@ -1,5 +1,12 @@
 # LingGo Kit 变更记录
 
+## 1.4.3 · 2026-12-18
+
+修复 `ui-shell` 点阵扫光按钮（`.bbg-back-btn` / `.bbg-enter-btn`）悬停与点击时的文字发糊问题（`ui-shell` 升级至 `1.4.3`）。
+
+- **消除半像素重采样发糊**：移除悬停态按钮 `translateY(-0.5px)` 与文字 `translateX(±1.5px)` 半像素位移，按压态改为整像素 `translateY(1px)`，保持中文笔画始终对齐整像素网格。
+- **独立隔离扫光图层并收柔高光**：为底层点阵与扫光伪元素单独开启 `translateZ(0)` / `backface-visibility: hidden` 合成层，避免连带文字切换渲染层，同时适当调柔扫光点透明度以保证文字锐利清晰。
+
 ## 1.4.2 · 2026-12-18
 
 沉淀 `bbg-official-2026` 后台点阵方向箭头组件、返回/入口按钮全套微动效与 Mantine v9 统一交互动效到 `ui-shell/` 受控壳层（`ui-shell` 升级至 `1.4.2`）。
