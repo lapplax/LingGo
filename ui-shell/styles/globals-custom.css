@@ -1286,22 +1286,29 @@ body.bbg-admin-body .mantine-Accordion-chevron {
 .bbg-enter-btn::after {
   content: '';
   position: absolute;
+  inset: 0 0 0 auto;
   top: 0;
   bottom: 0;
   right: 0;
+  left: auto;
   z-index: 0;
   pointer-events: none;
-  transform: translateZ(0);
-  backface-visibility: hidden;
+  /* 清除 Mantine v9 Button 自带 ::before 的 filter: blur(12px)，防止 5x5 点阵被糊平 */
+  border-radius: 0 !important;
+  filter: none !important;
+  transform: none;
 }
 
 /* 右侧常驻细腻点阵底纹，hover 时向左平滑铺开 */
 .bbg-enter-btn::before {
   width: 44%;
-  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+  background-image: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px);
+  background-size: 5px 5px;
+  background-position: right top;
+  background-repeat: repeat;
   -webkit-mask: linear-gradient(90deg, transparent, #000);
   mask: linear-gradient(90deg, transparent, #000);
-  opacity: 0.52;
+  opacity: 0.55;
   transition:
     width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.32s ease;
@@ -1352,8 +1359,11 @@ body.bbg-admin-body .mantine-Accordion-chevron {
 
 /* 暗色默认（mt.ai 极简黑白） */
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn::before {
-  background: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
-  opacity: 0.44;
+  background-image: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px);
+  background-size: 5px 5px;
+  background-position: right top;
+  background-repeat: repeat;
+  opacity: 0.45;
 }
 
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn::after {
