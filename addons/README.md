@@ -1,6 +1,6 @@
 # LingGo Kit 可选附带工具包（Add-ons）
 
-> **重要说明：本目录下的全部 8 个工具包均为「完全可选（Optional）」组件。**
+> **重要说明：本目录下的全部 9 个工具包均为「完全可选（Optional）」组件。**
 > - **不需要时**：完全不用复制，也不会影响灵构核心运行，不增加任何额外依赖。
 > - **需要时**：挑你要的那几个拷进目标项目，按对应目录 `README.md` 启用即可，也可以直接按你的业务改造。
 
@@ -16,6 +16,7 @@
 | `addons/vision-hybrid/` | `vision_ocr.swift`<br>`pixel_match.py` | macOS 本地简繁英 Vision OCR（纯 CPU、热态约 300ms）+ 红点/色彩占比/1px 模板混合定位 | `Pillow`（Python） |
 | `addons/net-observer/` | `net_observer.py` | 只读被动 TCP 抓包、`/dev/bpf0` 权限检测、点击回包校验与协议映射沉淀 | macOS `tcpdump` |
 | `addons/game-qa-kit/` | `profile.schema.json`、`state_engine.py`、`case_runner.py`、`gm-commands.example.json` | 标准化手游测试适配器框架（数据驱动状态机、GM 造数驱动接口、四级用例与 `NEEDS_CLARIFY` 留证契约） | Python 3.10+ |
+| `addons/admin-controls/` | `DatePicker`、`DateRangePicker`、`GroupedSelect`、`MultiTypeInput`、`MultiLangTabs`、`TimezoneTip`、`controls.css` | 后台通用表单控件（日期/区间多时区选择、多分组防超屏多选、多类型输入、多语言标签与选中微动效） | `@mantine/core`、`lucide-react` |
 
 ---
 

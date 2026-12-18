@@ -1,0 +1,54 @@
+/* LingGo Addon: admin-controls 选中态微动效（尊重 prefers-reduced-motion） */
+@keyframes bbg-select-pop {
+  0% { transform: scale(0.95); }
+  55% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+@keyframes bbg-check-pop {
+  0% { opacity: 0; transform: scale(0.45) rotate(-14deg); }
+  70% { opacity: 1; transform: scale(1.12) rotate(0deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes bbg-badge-pop {
+  0% { transform: scale(0.7); opacity: 0.6; }
+  60% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes bbg-trigger-flash {
+  0% {
+    border-color: var(--bbg-mtai-filled-bg, var(--bbg-mtai-primary-bg, #18181b));
+    box-shadow: 0 0 0 3px var(--bbg-mtai-light-hover, rgba(24, 24, 27, 0.12));
+  }
+  100% {
+    border-color: var(--bbg-border, #e4e4e7);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.bbg-select-pop {
+  animation: bbg-select-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bbg-check-pop {
+  animation: bbg-check-pop 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bbg-badge-pop {
+  animation: bbg-badge-pop 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bbg-trigger-flash {
+  animation: bbg-trigger-flash 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bbg-press {
+  transition: transform 100ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.bbg-press:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbg-select-pop,
+  .bbg-check-pop,
+  .bbg-badge-pop,
+  .bbg-trigger-flash {
+    animation: none;
+  }
+}
