@@ -30,6 +30,11 @@ export default function AdminThemeToggle({ fullWidth = false }: AdminThemeToggle
 
   useEffect(() => {
     if (!mounted) return;
+    document.documentElement.setAttribute('data-bbg-scheme', computedScheme);
+  }, [computedScheme, mounted]);
+
+  useEffect(() => {
+    if (!mounted) return;
     const prev = prevSchemeRef.current;
     prevSchemeRef.current = computedScheme;
     if (!prev || prev === computedScheme) return;

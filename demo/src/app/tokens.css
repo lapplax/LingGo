@@ -1,0 +1,552 @@
+/* ==========================================================================
+ * LingGo 框架无关设计令牌与基础视觉资产（tokens.css）
+ * - 零 Mantine 依赖：任何 React / Next.js / Vite / shadcn / AntD 项目均可直接使用
+ * - 同时响应 data-bbg-scheme="dark" 与 data-mantine-color-scheme="dark"
+ * - 同时响应 data-bbg-theme="blue" 与 data-admin-theme="blue"
+ * ========================================================================== */
+
+:root {
+  /* 基础语义表面与文字令牌（默认 mt.ai 极简黑白 · 亮色） */
+  --bbg-surface: #ffffff;
+  --bbg-surface-elevated: #ffffff;
+  --bbg-surface-subtle: #f6f6f4;
+  --bbg-surface-hover: rgba(23, 23, 22, 0.05);
+  --bbg-border: #e5e5e2;
+  --bbg-border-strong: #d4d4d1;
+  --bbg-text: #171716;
+  --bbg-text-muted: #73736e;
+  --bbg-accent: #262624;
+  --bbg-accent-fg: #fafafa;
+  --bbg-danger: #dc2626;
+  --bbg-danger-bg: rgba(220, 38, 38, 0.08);
+  --bbg-danger-border: rgba(220, 38, 38, 0.28);
+  --bbg-warning: #d97706;
+  --bbg-warning-bg: rgba(217, 119, 6, 0.1);
+  --bbg-warning-border: rgba(217, 119, 6, 0.35);
+  --bbg-success: #0d9488;
+  --bbg-success-bg: rgba(13, 148, 136, 0.1);
+  --bbg-success-border: rgba(13, 148, 136, 0.3);
+  --bbg-overlay: rgba(15, 15, 14, 0.42);
+  --bbg-shadow-md: 0 12px 32px -12px rgba(23, 23, 22, 0.18);
+  --bbg-shadow-lg: 0 24px 60px -18px rgba(23, 23, 22, 0.28);
+  --bbg-radius-sm: 6px;
+  --bbg-radius-md: 10px;
+  --bbg-radius-lg: 14px;
+
+  /* mt.ai 极简黑白主操作色与骨架屏令牌 */
+  --bbg-mtai-primary-bg: #363633;
+  --bbg-mtai-primary-hover: #242422;
+  --bbg-mtai-primary-fg: #fafafa;
+  --bbg-mtai-light-bg: rgba(23, 23, 22, 0.07);
+  --bbg-mtai-light-hover: rgba(23, 23, 22, 0.13);
+  --bbg-mtai-light-fg: #171716;
+  --bbg-mtai-border: #d4d4d1;
+
+  --bbg-skel-card-bg: rgba(255, 255, 255, 0.92);
+  --bbg-skel-card-border: #e5e5e2;
+  --bbg-skel-sub-bg: rgba(245, 245, 243, 0.82);
+  --bbg-skel-accent: #171716;
+  --bbg-skel-accent-bg: rgba(23, 23, 22, 0.06);
+  --bbg-skel-accent-border: rgba(23, 23, 22, 0.28);
+}
+
+:root[data-bbg-theme="blue"],
+:root[data-admin-theme="blue"] {
+  --bbg-accent: #2563eb;
+  --bbg-accent-fg: #ffffff;
+  --bbg-mtai-primary-bg: #2563eb;
+  --bbg-mtai-primary-hover: #1d4ed8;
+  --bbg-mtai-primary-fg: #ffffff;
+  --bbg-mtai-light-bg: rgba(37, 99, 235, 0.1);
+  --bbg-mtai-light-hover: rgba(37, 99, 235, 0.16);
+  --bbg-mtai-light-fg: #1d4ed8;
+  --bbg-mtai-border: rgba(37, 99, 235, 0.35);
+  --bbg-skel-card-bg: rgba(255, 255, 255, 0.92);
+  --bbg-skel-card-border: rgba(226, 232, 240, 0.9);
+  --bbg-skel-sub-bg: rgba(248, 250, 252, 0.85);
+  --bbg-skel-accent: #2563eb;
+  --bbg-skel-accent-bg: rgba(239, 246, 255, 0.9);
+  --bbg-skel-accent-border: rgba(59, 130, 246, 0.4);
+}
+
+:root[data-bbg-scheme="dark"],
+:root[data-mantine-color-scheme="dark"] {
+  --bbg-surface: #141413;
+  --bbg-surface-elevated: #1a1a19;
+  --bbg-surface-subtle: #20201e;
+  --bbg-surface-hover: rgba(255, 255, 255, 0.07);
+  --bbg-border: #2e2e2b;
+  --bbg-border-strong: #40403d;
+  --bbg-text: #f5f5f3;
+  --bbg-text-muted: #a3a39e;
+  --bbg-accent: #f5f5f3;
+  --bbg-accent-fg: #141413;
+  --bbg-danger: #f87171;
+  --bbg-danger-bg: rgba(248, 113, 113, 0.14);
+  --bbg-danger-border: rgba(248, 113, 113, 0.36);
+  --bbg-warning: #fbbf24;
+  --bbg-warning-bg: rgba(251, 191, 36, 0.14);
+  --bbg-warning-border: rgba(251, 191, 36, 0.38);
+  --bbg-success: #2dd4bf;
+  --bbg-success-bg: rgba(45, 212, 191, 0.14);
+  --bbg-success-border: rgba(45, 212, 191, 0.34);
+  --bbg-overlay: rgba(0, 0, 0, 0.62);
+  --bbg-shadow-md: 0 14px 36px -12px rgba(0, 0, 0, 0.56);
+  --bbg-shadow-lg: 0 28px 64px -16px rgba(0, 0, 0, 0.68);
+
+  --bbg-mtai-primary-bg: #f5f5f3;
+  --bbg-mtai-primary-hover: #e2e2de;
+  --bbg-mtai-primary-fg: #141413;
+  --bbg-mtai-light-bg: rgba(255, 255, 255, 0.09);
+  --bbg-mtai-light-hover: rgba(255, 255, 255, 0.15);
+  --bbg-mtai-light-fg: #f5f5f3;
+  --bbg-mtai-border: #3a3a36;
+  --bbg-skel-card-bg: rgba(26, 26, 25, 0.96);
+  --bbg-skel-card-border: #2e2e2b;
+  --bbg-skel-sub-bg: rgba(20, 20, 19, 0.82);
+  --bbg-skel-accent: #f5f5f3;
+  --bbg-skel-accent-bg: rgba(255, 255, 255, 0.08);
+  --bbg-skel-accent-border: rgba(245, 245, 243, 0.35);
+}
+
+:root[data-bbg-theme="blue"][data-bbg-scheme="dark"],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] {
+  --bbg-surface: #0f131a;
+  --bbg-surface-elevated: #141a26;
+  --bbg-surface-subtle: #1a2234;
+  --bbg-surface-hover: rgba(59, 130, 246, 0.12);
+  --bbg-border: #253046;
+  --bbg-border-strong: #334155;
+  --bbg-text: #f1f5f9;
+  --bbg-text-muted: #94a3b8;
+  --bbg-accent: #3b82f6;
+  --bbg-accent-fg: #ffffff;
+}
+
+/* 点阵加载占位与应用中心扫光 */
+@keyframes bbg-skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.bbg-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.bbg-skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    100deg,
+    transparent 18%,
+    rgba(0, 0, 0, 0.04) 46%,
+    rgba(0, 0, 0, 0.07) 50%,
+    rgba(0, 0, 0, 0.04) 54%,
+    transparent 82%
+  );
+  animation: bbg-skeleton-sweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-skeleton-shimmer::after,
+:root[data-bbg-scheme="dark"] .bbg-skeleton-shimmer::after {
+  background: linear-gradient(
+    100deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.05) 46%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.05) 54%,
+    transparent 82%
+  );
+}
+
+.bbg-dot-slot {
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.11) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  background-position: center;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-slot,
+:root[data-bbg-scheme="dark"] .bbg-dot-slot {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1.4px);
+}
+
+.bbg-dot-led {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3px 3px;
+  animation: bbg-dot-led-blink 1.1s steps(2, end) infinite;
+}
+
+.bbg-dot-bar {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.bbg-dot-bar--sm {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.bbg-dot-bar i {
+  display: block;
+  height: 9px;
+  background: radial-gradient(circle, rgba(23, 23, 23, 0.2) 1px, transparent 1.3px) 0 0 / 3px 3px;
+  transition: background-image 120ms ease;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-bar i,
+:root[data-bbg-scheme="dark"] .bbg-dot-bar i {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 1px, transparent 1.3px) 0 0 / 3px 3px;
+}
+
+.bbg-dot-bar i.is-on {
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) 0 0 / 3px 3px;
+}
+
+@keyframes bbg-dot-led-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes bbg-content-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bbg-content-enter {
+  animation: bbg-content-enter 180ms ease-out both;
+}
+
+
+/* ================= 框架无关统一语义点阵按钮（AdminDotButton / .bbg-dot-btn） ================= */
+.bbg-dot-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid #e0e0da;
+  background-color: #f4f4f1;
+  color: #1c1c1a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease,
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bbg-dot-btn--sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+.bbg-dot-btn--full {
+  width: 100%;
+}
+
+.bbg-dot-btn:disabled,
+.bbg-dot-btn[data-loading="true"] {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.bbg-dot-btn__label,
+.bbg-dot-btn .bbg-dot-arrow-ico {
+  position: relative;
+  z-index: 2;
+}
+
+.bbg-dot-btn::before,
+.bbg-dot-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* 左向（返回）：左侧常驻点阵，hover 向右铺开 + 高光从右向左轻扫 */
+.bbg-dot-btn--left::before {
+  left: 0;
+  width: 44%;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, #000, transparent);
+  mask: linear-gradient(90deg, #000, transparent);
+  opacity: 0.55;
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.bbg-dot-btn--left::after {
+  left: 0;
+  right: 0;
+  opacity: 0;
+  will-change: opacity;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
+}
+
+/* 右向（进入/前进）：右侧常驻点阵，hover 向左铺开 + 高光从左向右轻扫 */
+.bbg-dot-btn--right::before {
+  right: 0;
+  left: auto;
+  width: 44%;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000);
+  mask: linear-gradient(90deg, transparent, #000);
+  opacity: 0.55;
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.bbg-dot-btn--right::after {
+  left: 0;
+  right: 0;
+  opacity: 0;
+  will-change: opacity;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
+}
+
+.bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+.bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: #ecece7;
+  border-color: #c8c8c0;
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.24);
+}
+
+.bbg-dot-btn:hover:not(:disabled):not([data-loading="true"])::before,
+.bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"])::before {
+  width: 100%;
+  opacity: 0.82;
+}
+
+.bbg-dot-btn--left:hover:not(:disabled):not([data-loading="true"])::after,
+.bbg-dot-btn--left:focus-visible:not(:disabled):not([data-loading="true"])::after {
+  animation: bbg-back-scan-rtl 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+.bbg-dot-btn--right:hover:not(:disabled):not([data-loading="true"])::after,
+.bbg-dot-btn--right:focus-visible:not(:disabled):not([data-loading="true"])::after {
+  animation: bbg-enter-scan-ltr 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+.bbg-dot-btn--left:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--left circle,
+.bbg-dot-btn--left:focus-visible:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--left circle {
+  transform: translateX(-3px);
+}
+
+.bbg-dot-btn--right:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
+.bbg-dot-btn--right:focus-visible:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
+  transform: translateX(3px);
+}
+
+.bbg-dot-btn:active:not(:disabled):not([data-loading="true"]) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition-duration: 120ms;
+}
+
+.bbg-dot-btn--left:active:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--left circle {
+  transform: translateX(-5px);
+  transition-duration: 0.15s;
+  transition-delay: 0s;
+}
+
+.bbg-dot-btn--right:active:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
+  transform: translateX(5px);
+  transition-duration: 0.15s;
+  transition-delay: 0s;
+}
+
+.bbg-dot-btn:focus-visible {
+  outline: 2px solid var(--bbg-mtai-border);
+  outline-offset: 2px;
+}
+
+/* 暗色默认（mt.ai 极简黑白） */
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn {
+  background-color: #1f1f1d;
+  border-color: #30302d;
+  color: #ececea;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn::before,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn::before {
+  background: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  opacity: 0.48;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn::after,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn::after {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-bbg-scheme="dark"] .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]),
+:root[data-bbg-scheme="dark"] .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: #272724;
+  border-color: #464640;
+  color: #ffffff;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* 可选主题：极简蓝（亮色 / 暗色） */
+:root[data-admin-theme="blue"] .bbg-dot-btn {
+  background-color: rgba(239, 246, 255, 0.82);
+  border-color: rgba(191, 219, 254, 0.9);
+  color: #1d4ed8;
+}
+
+:root[data-admin-theme="blue"] .bbg-dot-btn::before {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.2) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"] .bbg-dot-btn::after {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.34) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"] .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-admin-theme="blue"] .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: rgba(219, 234, 254, 0.92);
+  border-color: rgba(147, 197, 253, 0.95);
+  box-shadow: 0 8px 18px -12px rgba(37, 99, 235, 0.35);
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-dot-btn,
+:root[data-admin-theme="blue"][data-bbg-scheme="dark"] .bbg-dot-btn {
+  background-color: #162033;
+  border-color: #253654;
+  color: #60a5fa;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-dot-btn::before,
+:root[data-admin-theme="blue"][data-bbg-scheme="dark"] .bbg-dot-btn::before {
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.26) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-dot-btn::after,
+:root[data-admin-theme="blue"][data-bbg-scheme="dark"] .bbg-dot-btn::after {
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.48) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-admin-theme="blue"][data-bbg-scheme="dark"] .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]),
+:root[data-admin-theme="blue"][data-bbg-scheme="dark"] .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: #1c2940;
+  border-color: #35507d;
+  color: #93c5fd;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* 语义色调：fresh（待初始化琥珀暖金） */
+.bbg-dot-btn--fresh {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.42);
+}
+
+.bbg-dot-btn--fresh::before {
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.24) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+.bbg-dot-btn--fresh::after {
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.36) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+
+.bbg-dot-btn--fresh:hover:not(:disabled):not([data-loading="true"]),
+.bbg-dot-btn--fresh:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: #fde68a;
+  border-color: rgba(217, 119, 6, 0.65);
+  color: #78350f;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn--fresh,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn--fresh {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn--fresh::before,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn--fresh::before {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.28) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn--fresh::after,
+:root[data-bbg-scheme="dark"] .bbg-dot-btn--fresh::after {
+  background: radial-gradient(circle, rgba(252, 211, 77, 0.5) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn--fresh:hover:not(:disabled):not([data-loading="true"]),
+:root[data-bbg-scheme="dark"] .bbg-dot-btn--fresh:hover:not(:disabled):not([data-loading="true"]),
+:root[data-mantine-color-scheme="dark"] .bbg-dot-btn--fresh:focus-visible:not(:disabled):not([data-loading="true"]),
+:root[data-bbg-scheme="dark"] .bbg-dot-btn--fresh:focus-visible:not(:disabled):not([data-loading="true"]) {
+  background-color: rgba(245, 158, 11, 0.28);
+  border-color: rgba(251, 191, 36, 0.68);
+  color: #fde68a;
+}
+
+/* 语义色调：archived（已归档弱化只读） */
+.bbg-dot-btn--archived {
+  opacity: 0.78;
+}
+
+.bbg-dot-btn--archived:hover:not(:disabled):not([data-loading="true"]),
+.bbg-dot-btn--archived:focus-visible:not(:disabled):not([data-loading="true"]) {
+  opacity: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbg-dot-btn,
+  .bbg-dot-btn::before,
+  .bbg-dot-btn::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .bbg-dot-btn:active,
+  .bbg-dot-btn:hover .bbg-dot-arrow-ico circle,
+  .bbg-dot-btn:focus-visible .bbg-dot-arrow-ico circle,
+  .bbg-dot-btn:active .bbg-dot-arrow-ico circle {
+    transform: none !important;
+  }
+}

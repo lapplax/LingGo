@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, Collapse } from '@mantine/core';
+import { LgBadge as Badge, LgCollapse as Collapse } from './LingGoPrimitives';
 import {
   Brain,
   ChevronDown,

@@ -1,6 +1,6 @@
 {
   "name": "linggo",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "items": {
     "dot-wipe": {
       "type": "ui:effect",
@@ -15,32 +15,18 @@
         }
       ]
     },
-    "ui-base": {
-      "type": "ui:base",
+    "ui-tokens": {
+      "type": "ui:tokens",
       "ownership": "managed",
-      "description": "LingGo UI 极简黑白/极简蓝主题、点阵按钮、点阵箭头与加载动效底座",
+      "description": "框架无关视觉令牌（亮/暗/极简蓝）、点阵按钮、点阵箭头与加载动效（零 Mantine 依赖）",
       "registryDependencies": [
         "dot-wipe"
       ],
-      "dependencies": [
-        "@mantine/core",
-        "@mantine/hooks",
-        "lucide-react"
-      ],
+      "dependencies": [],
       "files": [
         {
-          "source": "ui/styles/globals-custom.css",
-          "target": "src/app/globals-custom.css",
-          "kind": "file"
-        },
-        {
-          "source": "ui/components/AdminThemeProvider.tsx",
-          "target": "src/components/admin/AdminThemeProvider.tsx",
-          "kind": "file"
-        },
-        {
-          "source": "ui/components/AdminThemeToggle.tsx",
-          "target": "src/components/admin/AdminThemeToggle.tsx",
+          "source": "ui/styles/tokens.css",
+          "target": "src/app/tokens.css",
           "kind": "file"
         },
         {
@@ -63,7 +49,57 @@
           "target": "public/images/common/logo-mark.png",
           "kind": "file"
         }
+      ]
+    },
+    "ui-mantine": {
+      "type": "ui:adapter",
+      "ownership": "managed",
+      "description": "Mantine 主题映射层（AdminThemeProvider、AdminThemeToggle、mantine-overrides.css）",
+      "registryDependencies": [
+        "ui-tokens"
       ],
+      "dependencies": [
+        "@mantine/core",
+        "@mantine/hooks",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "source": "ui/styles/mantine-overrides.css",
+          "target": "src/app/mantine-overrides.css",
+          "kind": "file"
+        },
+        {
+          "source": "ui/styles/globals-custom.css",
+          "target": "src/app/globals-custom.css",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminThemeProvider.tsx",
+          "target": "src/components/admin/AdminThemeProvider.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminThemeToggle.tsx",
+          "target": "src/components/admin/AdminThemeToggle.tsx",
+          "kind": "file"
+        }
+      ]
+    },
+    "ui-base": {
+      "type": "ui:base",
+      "ownership": "managed",
+      "description": "LingGo UI Mantine 全量组合包（向后兼容别名：ui-tokens + ui-mantine）",
+      "registryDependencies": [
+        "ui-tokens",
+        "ui-mantine"
+      ],
+      "dependencies": [
+        "@mantine/core",
+        "@mantine/hooks",
+        "lucide-react"
+      ],
+      "files": [],
       "verifyRules": {
         "globalsCssImports": [
           "globals-custom.css"
@@ -95,15 +131,14 @@
     "core": {
       "type": "core",
       "ownership": "managed",
-      "description": "LingGo Agent 运行时内核与专属抽屉 UI 组件",
+      "description": "LingGo Agent 运行时内核与零框架自包含专属抽屉 UI 组件",
       "registryDependencies": [
-        "dot-wipe"
+        "dot-wipe",
+        "ui-tokens"
       ],
       "dependencies": [
         "@earendil-works/pi-agent-core",
         "@earendil-works/pi-ai",
-        "@mantine/core",
-        "@mantine/hooks",
         "lucide-react",
         "sharp",
         "zod"
@@ -269,10 +304,9 @@
     "addon-live-viewport": {
       "type": "addon",
       "ownership": "managed",
-      "description": "16:9 实时直播视口组件与按需 MJPEG 推流工具",
+      "description": "16:9 实时直播视口组件（零 UI 框架依赖）与按需 MJPEG 推流工具",
       "registryDependencies": [],
       "dependencies": [
-        "@mantine/core",
         "lucide-react"
       ],
       "files": [

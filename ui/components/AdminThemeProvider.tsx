@@ -261,14 +261,17 @@ export default function AdminThemeProvider({
       const resolved: AdminSiteThemeKey = saved === 'blue' ? 'blue' : 'mtai';
       setSiteThemeState(resolved);
       document.documentElement.setAttribute('data-admin-theme', resolved);
+      document.documentElement.setAttribute('data-bbg-theme', resolved);
     } catch {
       document.documentElement.setAttribute('data-admin-theme', 'mtai');
+      document.documentElement.setAttribute('data-bbg-theme', 'mtai');
     }
   }, []);
 
   const setSiteTheme = useCallback((next: AdminSiteThemeKey) => {
     setSiteThemeState(next);
     document.documentElement.setAttribute('data-admin-theme', next);
+    document.documentElement.setAttribute('data-bbg-theme', next);
     try {
       window.localStorage.setItem(ADMIN_THEME_STORAGE_KEY, next);
     } catch {

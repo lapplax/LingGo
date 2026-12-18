@@ -11,18 +11,13 @@ import React, {
   useState,
 } from 'react';
 import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Drawer,
-  Group,
-  Modal,
-  ScrollArea,
-  Stack,
-  Text,
-  Tooltip,
-} from '@mantine/core';
+  LgAlert as Alert,
+  LgBadge as Badge,
+  LgButton as Button,
+  LgDrawer,
+  LgIconButton as ActionIcon,
+  LgModal,
+} from './LingGoPrimitives';
 import {
   AlertTriangle,
   FileSpreadsheet,
@@ -1926,41 +1921,27 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
         );
       })()}
 
-      <Drawer
+      <LgDrawer
         opened={opened}
         onClose={() => updateDrawerOpened(false)}
-        keepMounted
-        position="right"
-        size={`${drawerWidth}px`}
-        padding={0}
-        classNames={{
-          content: `bbg-linggo-font-scope bbg-linggo-font-${agentFontSize}`,
-        }}
-        transitionProps={{
-          duration: suppressDrawerTransition ? 0 : 180,
-        }}
-        overlayProps={{
-          transitionProps: {
-            duration: suppressDrawerTransition ? 0 : 150,
-          },
-        }}
-        title={
-          <Group gap="xs" wrap="nowrap">
-            <Tooltip label={showLeftSidebar ? '收起对话列表' : '展开对话列表'}>
-              <ActionIcon
-                size="sm"
-                variant="subtle"
-                color="gray"
-                onClick={toggleSidebarOpen}
-                aria-label={showLeftSidebar ? '收起对话列表' : '展开对话列表'}
-              >
-                {showLeftSidebar ? (
-                  <PanelLeftClose className="h-4 w-4" />
-                ) : (
-                  <PanelLeft className="h-4 w-4" />
-                )}
-              </ActionIcon>
-            </Tooltip>
+        width={drawerWidth}
+        transitionMs={suppressDrawerTransition || isResizingDrawer ? 0 : 180}
+        className={`bbg-linggo-font-scope bbg-linggo-font-${agentFontSize}`}
+        header={
+          <div className="flex flex-nowrap items-center gap-2">
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              title={showLeftSidebar ? '收起对话列表' : '展开对话列表'}
+              onClick={toggleSidebarOpen}
+              aria-label={showLeftSidebar ? '收起对话列表' : '展开对话列表'}
+            >
+              {showLeftSidebar ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeft className="h-4 w-4" />
+              )}
+            </ActionIcon>
             <LingGoMark
               framed
               className={`h-7 w-7 shrink-0 ${theme.iconClass} ${streaming ? 'bbg-linggo-breathe' : ''}`}
@@ -1975,27 +1956,8 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                 {headerSubtitle ?? (scopeName ? `${scopeName} · 智能助手` : '智能对话助手')}
               </div>
             </div>
-          </Group>
+          </div>
         }
-        styles={{
-          content: {
-            position: 'relative',
-            overflow: 'visible',
-            ...(isResizingDrawer ? { transitionDuration: '0ms' } : {}),
-          },
-          header: {
-            padding: '10px 14px',
-            borderBottom: '1px solid var(--bbg-mtai-border, rgba(128,128,128,0.2))',
-            minHeight: 56,
-          },
-          body: {
-            display: 'flex',
-            flexDirection: 'row',
-            height: 'calc(100vh - 56px)',
-            padding: 0,
-            overflow: 'hidden',
-          },
-        }}
       >
         <div
           role="separator"
@@ -2153,7 +2115,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#faf9f5] px-4 py-3 dark:bg-[#111110]">
           {!showLeftSidebar && (
-            <Group justify="space-between" gap="xs" mb="xs" wrap="nowrap">
+            <div className="mb-2 flex flex-nowrap items-center justify-between gap-2">
               <span className="relative inline-flex">
                 <Button
                   size="compact-xs"
@@ -2167,34 +2129,30 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                 </Button>
                 <LingGoDotPerimeterOverlay radius={6} hoverOnly disabled={!dbConfigured} />
               </span>
-              <Tooltip label="设置（模型 · 费用 · 记录）">
-                <ActionIcon
+              <ActionIcon title="设置（模型 · 费用 · 记录）"
                   size="sm"
                   variant="subtle"
-                  color="gray"
                   onClick={() => openSettingsModal(isConfigured ? 'billing' : 'model')}
                   aria-label="设置"
                 >
                   <Settings className="h-3.5 w-3.5" />
                 </ActionIcon>
-              </Tooltip>
-            </Group>
+            </div>
           )}
 
           {!isConfigured && configStatus && (
             <Alert
               color="yellow"
-              variant="light"
-              mb="xs"
+              className="mb-2"
               icon={<AlertTriangle className="h-4 w-4" />}
             >
               <div className="space-y-1.5">
-                <Text size="xs" fw={600}>
+                <div className="text-xs font-semibold">
                   尚未完成 AI 平台配置，暂不可发送消息
-                </Text>
-                <Text size="xs">
+                </div>
+                <div className="text-xs">
                   缺失项：{configStatus.missing.join('、')}。可直接点击下方按钮配置并保存到数据库。
-                </Text>
+                </div>
                 <Button
                   size="compact-xs"
                   color="yellow"
@@ -2212,17 +2170,16 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
           {errorMsg && (
             <Alert
               color="red"
-              variant="light"
-              mb="xs"
+              className="mb-2"
               withCloseButton
               onClose={() => setErrorMsg(null)}
               icon={<AlertTriangle className="h-4 w-4" />}
             >
-              <Text size="xs">{errorMsg}</Text>
+              <div className="text-xs">{errorMsg}</div>
             </Alert>
           )}
 
-          <ScrollArea viewportRef={scrollViewportRef} className="flex-1 pr-2" type="auto" scrollbarSize={5} offsetScrollbars>
+          <div ref={scrollViewportRef} className="bbg-thin-scroll flex-1 overflow-y-auto pr-2">
             <div ref={messageAreaRef} onMouseUp={syncTextSelection}>
               {showChatSkeleton ? (
                 renderChatSkeleton ? (
@@ -2231,7 +2188,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                   <DefaultChatSkeleton />
                 )
               ) : messages.length === 0 && !streaming ? (
-                <Stack gap="sm" py="md" px={4}>
+                <div className="flex flex-col gap-3 px-1 py-4">
                   <div className="relative rounded-2xl bg-white shadow-[0_12px_28px_-14px_rgba(0,0,0,0.08)] transition-transform duration-500 hover:-translate-y-0.5 dark:bg-[#161615] dark:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.75)]">
                     <LingGoDotPerimeterOverlay radius={16} barSelector="[data-dot-bar]" />
                     <div data-dot-bar className="relative z-[1] flex h-10 items-center justify-between px-4">
@@ -2301,9 +2258,9 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                       ))}
                     </div>
                   )}
-                </Stack>
+                </div>
               ) : (
-                <Stack gap="sm" pb="md">
+                <div className="flex flex-col gap-3 pb-4">
                   {(() => {
                     const grouped = buildDisplayMessageGroups(messages, streaming);
                     return grouped.map((item, gIdx) => {
@@ -2478,11 +2435,9 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                             {renderAttachmentChips(true)}
                             <div className="flex w-full items-end justify-end gap-1.5">
                               {msg.id > 0 && activeConvId && !streaming && (
-                                <Tooltip label="撤回并重新编辑" position="left" withArrow>
-                                  <ActionIcon
+                                <ActionIcon title="撤回并重新编辑"
                                     size="xs"
                                     variant="subtle"
-                                    color="gray"
                                     className="mb-1 shrink-0 opacity-45 transition-opacity group-hover:opacity-100 focus:opacity-100"
                                     loading={rewindingMessageId === msg.id}
                                     disabled={
@@ -2493,7 +2448,6 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                                   >
                                     <RotateCcw className="h-3 w-3" />
                                   </ActionIcon>
-                                </Tooltip>
                               )}
                               {userDisplayText && (() => {
                                 const blocks = parseUserQuoteBlocks(userDisplayText);
@@ -2813,10 +2767,10 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                   )}
 
                   <div ref={scrollBottomRef} />
-                </Stack>
+                </div>
               )}
             </div>
-          </ScrollArea>
+          </div>
 
           <div className="mt-2 border-t border-neutral-200 pt-2.5 dark:border-[#2a2a28]">
             {attachments.length > 0 && (
@@ -2955,10 +2909,9 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
               }}
             />
 
-            <Group justify="space-between" align="center" mt="xs">
-              <Group gap="xs">
-                <Tooltip label="上传文件">
-                  <ActionIcon
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ActionIcon title="上传文件"
                     size="md"
                     variant="default"
                     loading={uploadingImage}
@@ -2968,9 +2921,8 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                   >
                     <Plus className="h-4 w-4" />
                   </ActionIcon>
-                </Tooltip>
                 {toolbarLeftExtra}
-              </Group>
+              </div>
 
               {streaming ? (
                 <span key="linggo-stop-btn" className="relative inline-flex">
@@ -3001,10 +2953,10 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                   </Button>
                 </span>
               )}
-            </Group>
+            </div>
           </div>
         </div>
-      </Drawer>
+      </LgDrawer>
 
       {opened && selectionPopover && (
         <div
@@ -3027,14 +2979,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       {renderMediaPreview ? (
         renderMediaPreview(previewMedia, () => setPreviewMedia(null))
       ) : (
-        <Modal
-          opened={Boolean(previewMedia)}
-          onClose={() => setPreviewMedia(null)}
-          centered
-          size="xl"
-          zIndex={400}
-          title={previewMedia?.filename || '媒体预览'}
-        >
+        <LgModal opened={Boolean(previewMedia)} onClose={() => setPreviewMedia(null)} maxWidth={960} zIndex={400} title={previewMedia?.filename || '媒体预览'}>
           {previewMedia &&
             (previewMedia.isVideo ? (
               <video src={previewMedia.url} controls className="max-h-[75vh] w-full rounded-lg" />
@@ -3046,17 +2991,11 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                 className="mx-auto max-h-[75vh] w-auto rounded-lg object-contain"
               />
             ))}
-        </Modal>
+        </LgModal>
       )}
 
-      <Modal
-        opened={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
-        centered
-        size="xl"
-        zIndex={400}
-        title={
-          <Group gap="xs">
+      <LgModal opened={Boolean(previewDoc)} onClose={() => setPreviewDoc(null)} maxWidth={960} zIndex={400} title={
+          <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">
               {previewDoc?.filename || '文档内容预览'}
             </span>
@@ -3070,7 +3009,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                 已截断
               </Badge>
             )}
-          </Group>
+          </div>
         }
       >
         {previewDoc && (
@@ -3078,7 +3017,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
             {previewDoc.extractedText || '（无提取文本）'}
           </pre>
         )}
-      </Modal>
+      </LgModal>
 
       <LingGoSettingsModal
         opened={settingsModalOpen}

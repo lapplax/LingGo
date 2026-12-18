@@ -225,7 +225,7 @@ export default function DemoShowcase() {
                 LingGo
               </Title>
               <Badge variant="light" color="gray" size="sm">
-                v1.5.0
+                v1.6.0
               </Badge>
             </Group>
 
@@ -832,7 +832,7 @@ export default function DemoShowcase() {
                             统一分发版本
                           </Text>
                           <Text fw={700} style={{ fontSize: 22 }}>
-                            v1.5.0
+                            v1.6.0
                           </Text>
                         </Card>
                         <Card withBorder radius="md" p="md">

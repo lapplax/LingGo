@@ -13,7 +13,7 @@
 | `addon-vision-diff` | `addons/vision-diff/` | `image_pixel_diff`（只读） | 设计稿 vs 实际截图逐像素比对、UI 回归验收、生成红底差异图并自动看图分析 | `npm install pixelmatch` |
 | `addon-image-tools` | `addons/image-tools/` | `image_inspect`（只读）<br>`image_crop`（写入） | 让模型主动加载图片看图读尺寸；按像素或百分比精准裁剪图片生成新 PNG | 无（复用核心 `sharp`） |
 | `addon-doc-parser` | `addons/doc-parser/` | `POST /api/linggo/parse-file` | 对话框拖入 `.xlsx` / `.docx` / `.pdf` / `.csv` / `.md` / `.txt` / `.json` 自动提取文本（`parser.ts` 受控，`route.ts` 归宿主 `owned`） | 按需装 `exceljs` / `mammoth` / `unpdf` |
-| `addon-live-viewport` | `addons/live-viewport/` | `LiveViewportCard.tsx`<br>`createMjpegStreamResponse` | 浏览器 16:9 实时直播视口（呼吸绿点 LIVE、分段切换、防闪烁底图、坐标拾取、Lightbox）+ 按需 MJPEG 推流（锁让路） | `@mantine/core`、`lucide-react` |
+| `addon-live-viewport` | `addons/live-viewport/` | `LiveViewportCard.tsx`<br>`createMjpegStreamResponse` | 浏览器 16:9 实时直播视口（呼吸绿点 LIVE、分段切换、防闪烁底图、坐标拾取、Lightbox）+ 按需 MJPEG 推流（锁让路） | `lucide-react`（零 UI 框架依赖） |
 | `addon-vision-hybrid` | `addons/vision-hybrid/` | `vision_ocr.swift`<br>`pixel_match.py` | macOS 本地简繁英 Vision OCR（纯 CPU、热态约 300ms）+ 红点/色彩占比/1px 模板混合定位 | `Pillow`（Python） |
 | `addon-net-observer` | `addons/net-observer/` | `net_observer.py` | 只读被动 TCP 抓包、`/dev/bpf0` 权限检测、点击回包校验与协议映射沉淀 | macOS `tcpdump` |
 | `addon-game-qa-kit` | `addons/game-qa-kit/` | `profile.schema.json`、`state_engine.py`、`case_runner.py`、`gm-commands.example.json` | 标准化手游测试适配器框架（数据驱动状态机、GM 造数驱动接口、四级用例与 `NEEDS_CLARIFY` 留证契约） | Python 3.10+ |

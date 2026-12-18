@@ -1,6 +1,6 @@
 # LingGo 跨框架美术风格与零框架 Core/Addons 解耦方案（v1.6.0 定稿）
 
-> **状态**：方案已确认（待 v1.6.0 实施）  
+> **状态**：已完成落地与验收（v1.6.0）  
 > **前提**：基于 v1.5.0 三层目录（`ui/` + Core + `addons/`）与统一 `registry.json` + 单一 CLI（`scripts/linggo.mjs`）演进，**100% 兼容存量 4 个 Mantine 宿主项目**。
 
 ---

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ActionIcon, Box, Card, Group, Modal, SegmentedControl, Text, Tooltip } from "@mantine/core";
-import { Maximize2, Smartphone } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Maximize2, Smartphone, X } from "lucide-react";
 
 export interface LiveViewportPoint {
   x: number;
@@ -36,7 +36,7 @@ export interface LiveViewportCardProps {
 type StreamPhase = "connecting" | "live" | "fallback" | "manual";
 
 /**
- * 通用真机/画面实时直播视口卡片（沉淀自 game-test + game-test-sg）
+ * 通用真机/画面实时直播视口卡片（零 UI 框架依赖，沉淀自 game-test + game-test-sg）
  * - 呼吸绿点 LIVE / 连接直播中 / 截图模式 低饱和胶囊状态标
  * - 16:9 黑底容器 + 静态底图防闪烁，断流自动降级到静态截图
  * - 单按钮切换直播/截图并记住 localStorage 偏好，内置大图 Lightbox 预览
@@ -59,6 +59,11 @@ export default function LiveViewportCard({
   const [liveOn, setLiveOn] = useState(true);
   const [phase, setPhase] = useState<StreamPhase>("connecting");
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     try {
@@ -80,7 +85,16 @@ export default function LiveViewportCard({
     setPhase("connecting");
   }, [liveOn, streamUrl]);
 
-  const handleModeChange = (val: string) => {
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxOpen]);
+
+  const handleModeChange = (val: "live" | "static") => {
     const next = val === "live";
     setLiveOn(next);
     setPhase(next ? "connecting" : "manual");
@@ -129,42 +143,60 @@ export default function LiveViewportCard({
 
   return (
     <>
-      <Card withBorder padding="md" radius="md">
-        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-          <Group gap="xs" wrap="nowrap">
+      <div className="rounded-lg border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-elevated,#ffffff)] p-4 text-[var(--bbg-text,#171716)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-nowrap items-center gap-2">
             <Smartphone className="h-4 w-4 text-neutral-500" />
-            <Text fw={600} size="sm">
-              {title}
-            </Text>
+            <span className="text-sm font-semibold">{title}</span>
             {badgeEl}
-          </Group>
+          </div>
 
-          <Group gap="xs" wrap="wrap">
-            <SegmentedControl
-              size="xs"
-              value={liveOn ? "live" : "static"}
-              onChange={handleModeChange}
-              data={[
-                { label: "直播", value: "live" },
-                { label: "静态", value: "static" },
-              ]}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="radiogroup"
+              aria-label="画面模式"
+              className="inline-flex items-center rounded-lg border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-subtle,#f6f6f4)] p-0.5"
+            >
+              {(
+                [
+                  { label: "直播", value: "live" },
+                  { label: "静态", value: "static" },
+                ] as const
+              ).map((opt) => {
+                const active = (liveOn ? "live" : "static") === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => handleModeChange(opt.value)}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-all ${
+                      active
+                        ? "bg-[var(--bbg-surface,#ffffff)] text-[var(--bbg-text,#171716)] shadow-xs"
+                        : "text-[var(--bbg-text-muted,#73736e)] hover:text-[var(--bbg-text,#171716)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
             {headerActions}
-            <Tooltip label="放大预览画面">
-              <ActionIcon
-                size="md"
-                variant="default"
-                aria-label="放大预览画面"
-                onClick={() => setLightboxOpen(true)}
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-        </Group>
+            <button
+              type="button"
+              title="放大预览画面"
+              aria-label="放大预览画面"
+              onClick={() => setLightboxOpen(true)}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--bbg-border-strong,#d4d4d1)] bg-[var(--bbg-surface,#ffffff)] text-[var(--bbg-text,#171716)] transition-colors hover:bg-[var(--bbg-surface-subtle,#f6f6f4)]"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
 
         {/* 16:9 固定比例黑底视口 + 静态底图防闪烁 */}
-        <Box
+        <div
           className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200/90 bg-black dark:border-[#2e2e2b]"
           style={{
             backgroundImage: `url("${snapshotUrl}")`,
@@ -201,7 +233,7 @@ export default function LiveViewportCard({
               <span className="absolute left-1/2 top-1/2 block h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400" />
             </div>
           )}
-        </Box>
+        </div>
 
         {/* 对齐 game-test shot-caption 的底部信息与控制栏 */}
         {(captionLeft || captionRight) && (
@@ -218,31 +250,49 @@ export default function LiveViewportCard({
         )}
 
         {footer}
-      </Card>
+      </div>
 
-      <Modal
-        opened={lightboxOpen}
-        onClose={() => setLightboxOpen(false)}
-        title={
-          <Group gap="xs">
-            <Text fw={600} size="sm">
-              {title}
-            </Text>
-            {badgeEl}
-          </Group>
-        }
-        size="xl"
-        centered
-      >
-        <div className="overflow-hidden rounded-lg border border-slate-200/85 bg-black dark:border-[#2e2e2b]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={activeSrc}
-            alt={title}
-            className="block max-h-[78vh] w-full object-contain"
-          />
-        </div>
-      </Modal>
+      {mounted &&
+        lightboxOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[500] flex items-center justify-center p-4"
+          >
+            <div
+              onClick={() => setLightboxOpen(false)}
+              className="fixed inset-0 bg-[var(--bbg-overlay,rgba(0,0,0,0.55))] backdrop-blur-[3px]"
+            />
+            <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-xl border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-elevated,#ffffff)] text-[var(--bbg-text,#171716)] shadow-[var(--bbg-shadow-lg)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--bbg-border,#e5e5e2)] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold">{title}</span>
+                  {badgeEl}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  aria-label="关闭大图预览"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--bbg-text-muted,#73736e)] transition-colors hover:bg-[var(--bbg-surface-hover,rgba(23,23,22,0.06))] hover:text-[var(--bbg-text,#171716)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="p-4">
+                <div className="overflow-hidden rounded-lg border border-slate-200/85 bg-black dark:border-[#2e2e2b]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeSrc}
+                    alt={title}
+                    className="block max-h-[78vh] w-full object-contain"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

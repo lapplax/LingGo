@@ -355,7 +355,7 @@ export function writeUiLock(repoRoot, registry, targetRoot, prevUiLock = null, f
   const verifyPaths = prevUiLock?.verifyPaths || fallbackMeta?.verifyPaths;
   const mode = prevUiLock?.mode || fallbackMeta?.mode;
   const metaCtx = { pathMap, verifyPaths, mode };
-  const { files } = expandItemsFiles(repoRoot, registry, ['dot-wipe', 'ui-base'], metaCtx);
+  const { files } = expandItemsFiles(repoRoot, registry, resolveItems(registry, ['dot-wipe', 'ui-base']), metaCtx);
 
   const sha256 = {};
   const isCustomMode = Boolean(mode && mode !== 'nextjs-ui-shell' && prevUiLock?.sha256);
@@ -828,7 +828,7 @@ export function syncItems({
       uiLockRefreshed = true;
       if (existsSync(join(targetRoot, LOCK_FILENAME))) {
         writeLinggoLock(repoRoot, registry, targetRoot, {
-          itemIds: ['dot-wipe', 'ui-base'],
+          itemIds: resolveItems(registry, ['dot-wipe', 'ui-base']),
           prevState: readCombinedLockState(targetRoot, { preferUiLock: false }),
           removedTargets: removedSet,
         });

@@ -2,22 +2,18 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Modal,
-  NumberInput,
-  PasswordInput,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core';
+  LgAlert as Alert,
+  LgBadge as Badge,
+  LgButton as Button,
+  LgIconButton as ActionIcon,
+  LgModal,
+  LgNumberInput as NumberInput,
+  LgPasswordInput as PasswordInput,
+  LgSegmented as SegmentedControl,
+  LgSelect as Select,
+  LgSwitch as Switch,
+  LgTextInput as TextInput,
+} from './LingGoPrimitives';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -479,28 +475,7 @@ export default function LingGoSettingsModal({
   const currentNavMeta = navItems.find((item) => item.key === activeTab) ?? navItems[0];
 
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      centered
-      size={880}
-      padding={0}
-      radius="lg"
-      withCloseButton={false}
-      zIndex={400}
-      styles={{
-        content: {
-          overflow: 'visible',
-          width: '100%',
-          maxWidth: 880,
-          background: 'transparent',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.35)',
-        },
-        body: {
-          padding: 0,
-        },
-      }}
-    >
+    <LgModal opened={opened} onClose={onClose} maxWidth={880} zIndex={400} bare>
       <div className={`bbg-linggo-font-scope bbg-linggo-font-${agentFontSize} relative w-full max-w-full rounded-xl`}>
         <LingGoDotPerimeterOverlay radius={12} glint={false} />
         <div className="flex h-[620px] max-h-[85vh] w-full flex-col overflow-hidden rounded-xl bg-[var(--bbg-skel-card-bg,#ffffff)] text-neutral-900 sm:flex-row dark:bg-[#161615] dark:text-neutral-100">
@@ -592,8 +567,6 @@ export default function LingGoSettingsModal({
                 </h2>
                 {activeTab === 'model' && configAdminView && (
                   <Badge
-                    size="xs"
-                    variant="light"
                     color={
                       configAdminView.source === 'database'
                         ? 'teal'
@@ -631,7 +604,7 @@ export default function LingGoSettingsModal({
 
           <div className="bbg-thin-scroll flex-1 overflow-y-auto px-5 py-4">
             {activeTab === 'model' && (
-              <Stack gap="sm">
+              <div className="flex flex-col gap-3">
                 {configLoading ? (
                   <div className="flex items-center justify-center gap-2 py-16 text-xs text-neutral-500 dark:text-neutral-400">
                     <Sparkles className="h-4 w-4 animate-pulse text-[var(--bbg-skel-accent)]" />
@@ -642,25 +615,22 @@ export default function LingGoSettingsModal({
                     {configError && (
                       <Alert
                         color="red"
-                        variant="light"
                         icon={<AlertTriangle className="h-4 w-4" />}
                       >
-                        <Text size="xs">{configError}</Text>
+                        <span className="text-xs">{configError}</span>
                       </Alert>
                     )}
                     {configSavedNotice && (
                       <Alert
                         color="teal"
-                        variant="light"
                         icon={<CheckCircle2 className="h-4 w-4" />}
                       >
-                        <Text size="xs">{configSavedNotice}</Text>
+                        <span className="text-xs">{configSavedNotice}</span>
                       </Alert>
                     )}
                     {configTestResult && (
                       <Alert
                         color={configTestResult.ok ? 'teal' : 'red'}
-                        variant="light"
                         icon={
                           configTestResult.ok ? (
                             <CheckCircle2 className="h-4 w-4" />
@@ -669,7 +639,7 @@ export default function LingGoSettingsModal({
                           )
                         }
                       >
-                        <Text size="xs">{configTestResult.message}</Text>
+                        <span className="text-xs">{configTestResult.message}</span>
                       </Alert>
                     )}
 
@@ -680,8 +650,8 @@ export default function LingGoSettingsModal({
                       placeholder="https://ai.example.com/v1"
                       required
                       value={configBaseUrl}
-                      onChange={(e) => setConfigBaseUrl(e.currentTarget.value)}
-                      inputContainer={(children) => (
+                      onChange={setConfigBaseUrl}
+                      wrapInput={(children) => (
                         <div className="relative">
                           {children}
                           <LingGoDotPerimeterOverlay radius={8} hoverOnly />
@@ -703,8 +673,8 @@ export default function LingGoSettingsModal({
                           : '请输入 API Key'
                       }
                       value={configApiKey}
-                      onChange={(e) => setConfigApiKey(e.currentTarget.value)}
-                      inputContainer={(children) => (
+                      onChange={setConfigApiKey}
+                      wrapInput={(children) => (
                         <div className="relative">
                           {children}
                           <LingGoDotPerimeterOverlay radius={8} hoverOnly />
@@ -718,8 +688,8 @@ export default function LingGoSettingsModal({
                       placeholder="例如 deepseek-v4.1-flash / gpt-5 / claude-sonnet-4-5"
                       required
                       value={configModel}
-                      onChange={(e) => setConfigModel(e.currentTarget.value)}
-                      inputContainer={(children) => (
+                      onChange={setConfigModel}
+                      wrapInput={(children) => (
                         <div className="relative">
                           {children}
                           <LingGoDotPerimeterOverlay radius={8} hoverOnly />
@@ -733,15 +703,14 @@ export default function LingGoSettingsModal({
                         label="启用多模态识图"
                         description="开启后可直接理解对话中上传或粘贴的截图与图片"
                         checked={configVisionEnabled}
-                        onChange={(e) => setConfigVisionEnabled(e.currentTarget.checked)}
+                        onChange={setConfigVisionEnabled}
                       />
                     </div>
 
-                    <Group justify="space-between" mt="sm">
+                    <div className="mt-3 flex items-center justify-between gap-2">
                       <span className="relative inline-flex">
                         <Button
-                          size="xs"
-                          variant="default"
+                              variant="default"
                           loading={configTesting}
                           disabled={configSaving || !configBaseUrl.trim() || !configModel.trim()}
                           onClick={() => void handleTestConfig()}
@@ -756,8 +725,7 @@ export default function LingGoSettingsModal({
                       </span>
                       <span className="relative inline-flex">
                         <Button
-                          size="xs"
-                          color={activeAccentColor}
+                              color={activeAccentColor}
                           loading={configSaving}
                           disabled={
                             configTesting ||
@@ -780,18 +748,17 @@ export default function LingGoSettingsModal({
                           }
                         />
                       </span>
-                    </Group>
+                    </div>
                   </>
                 )}
-              </Stack>
+              </div>
             )}
 
             {activeTab === 'billing' && (
-              <Stack gap="md">
+              <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Group gap="xs">
+                  <div className="flex flex-wrap items-center gap-2">
                     <SegmentedControl
-                      size="xs"
                       value={usageDays}
                       onChange={(v) => setUsageDays(v as '7' | '30' | 'all')}
                       data={[
@@ -802,8 +769,7 @@ export default function LingGoSettingsModal({
                     />
                     {showScopeFilter && (
                       <SegmentedControl
-                        size="xs"
-                        value={usageScope}
+                          value={usageScope}
                         onChange={(v) => setUsageScope(v as 'all' | 'site')}
                         data={[
                           { label: '全部站点', value: 'all' },
@@ -814,10 +780,9 @@ export default function LingGoSettingsModal({
                         ]}
                       />
                     )}
-                  </Group>
-                  <Group gap="xs">
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <SegmentedControl
-                      size="xs"
                       value={currencyMode}
                       onChange={(v) => handleChangeCurrency(v as LingGoCurrencyMode)}
                       data={[
@@ -825,8 +790,7 @@ export default function LingGoSettingsModal({
                         { label: '$ USD', value: 'usd' },
                       ]}
                     />
-                    <Tooltip label="刷新统计">
-                      <ActionIcon
+                    <ActionIcon title="刷新统计"
                         size="sm"
                         variant="default"
                         loading={usageLoading}
@@ -835,17 +799,15 @@ export default function LingGoSettingsModal({
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                       </ActionIcon>
-                    </Tooltip>
-                  </Group>
+                  </div>
                 </div>
 
                 {usageError && (
                   <Alert
                     color="red"
-                    variant="light"
                     icon={<AlertTriangle className="h-4 w-4" />}
                   >
-                    <Text size="xs">{usageError}</Text>
+                    <span className="text-xs">{usageError}</span>
                   </Alert>
                 )}
 
@@ -952,21 +914,14 @@ export default function LingGoSettingsModal({
                                   className="flex h-full flex-1 cursor-default items-end"
                                 >
                                   {pt.totalTokens > 0 ? (
-                                    <Tooltip
-                                      withArrow
-                                      label={`${pt.date} · ${pt.runs} 次 · ${formatCompactTokens(
+                                    <div title={`${pt.date} · ${pt.runs} 次 · ${formatCompactTokens(
                                         pt.totalTokens
                                       )} tokens · ${formatCost(
                                         pt.estimatedCostUsd,
                                         currencyMode,
                                         usdToCny
-                                      )}`}
-                                    >
-                                      <div
-                                        style={{ height: `${pct}%` }}
-                                        className="w-full rounded-t-sm bg-[var(--bbg-skel-accent)] opacity-85 transition-all hover:opacity-100"
-                                      />
-                                    </Tooltip>
+                                      )}`} style={{ height: `${pct}%` }}
+                                        className="w-full rounded-t-sm bg-[var(--bbg-skel-accent)] opacity-85 transition-all hover:opacity-100" />
                                   ) : (
                                     <div
                                       style={{ height: `${pct}%` }}
@@ -1040,11 +995,8 @@ export default function LingGoSettingsModal({
                                         usdToCny
                                       )}
                                     </span>
-                                    <Tooltip label="自定义该模型单价">
-                                      <ActionIcon
-                                        size="xs"
-                                        variant="subtle"
-                                        color="gray"
+                                    <ActionIcon title="自定义该模型单价"
+                                                          variant="subtle"
                                         onClick={() => {
                                           if (isEditing) {
                                             setEditingPriceModel(null);
@@ -1058,7 +1010,6 @@ export default function LingGoSettingsModal({
                                       >
                                         <Edit3 className="h-3 w-3" />
                                       </ActionIcon>
-                                    </Tooltip>
                                   </div>
                                 </div>
 
@@ -1076,26 +1027,22 @@ export default function LingGoSettingsModal({
                                 {isEditing && (
                                   <div className="mt-2.5 flex flex-wrap items-end gap-2 border-t border-[var(--bbg-skel-card-border)] pt-2.5">
                                     <NumberInput
-                                      size="xs"
-                                      label="输入单价 ($/1M)"
+                                                      label="输入单价 ($/1M)"
                                       className="w-32"
                                       min={0}
-                                      decimalScale={4}
                                       step={0.05}
                                       value={editInputPrice}
                                       onChange={setEditInputPrice}
                                     />
                                     <NumberInput
-                                      size="xs"
-                                      label="输出单价 ($/1M)"
+                                                      label="输出单价 ($/1M)"
                                       className="w-32"
                                       min={0}
-                                      decimalScale={4}
                                       step={0.1}
                                       value={editOutputPrice}
                                       onChange={setEditOutputPrice}
                                     />
-                                    <Group gap={6}>
+                                    <div className="flex items-center gap-1.5">
                                       <Button
                                         size="compact-xs"
                                         color={activeAccentColor}
@@ -1120,12 +1067,11 @@ export default function LingGoSettingsModal({
                                       <Button
                                         size="compact-xs"
                                         variant="subtle"
-                                        color="gray"
                                         onClick={() => setEditingPriceModel(null)}
                                       >
                                         取消
                                       </Button>
-                                    </Group>
+                                    </div>
                                   </div>
                                 )}
                               </div>
@@ -1136,22 +1082,20 @@ export default function LingGoSettingsModal({
                     </div>
                   </>
                 )}
-              </Stack>
+              </div>
             )}
 
             {activeTab === 'history' && (
-              <Stack gap="sm" className="min-w-0">
+              <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <TextInput
-                    size="xs"
                     className="min-w-[180px] flex-1"
                     placeholder="搜索用户输入、会话标题、模型或回复摘要…"
                     leftSection={<Search className="h-3.5 w-3.5 text-neutral-400" />}
                     value={recordSearch}
-                    onChange={(e) => setRecordSearch(e.currentTarget.value)}
+                    onChange={setRecordSearch}
                   />
                   <Select
-                    size="xs"
                     className="w-44"
                     data={modelFilterOptions}
                     value={recordModelFilter}
@@ -1159,7 +1103,6 @@ export default function LingGoSettingsModal({
                   />
                   {showScopeFilter && (
                     <SegmentedControl
-                      size="xs"
                       value={usageScope}
                       onChange={(v) => setUsageScope(v as 'all' | 'site')}
                       data={[
@@ -1168,8 +1111,7 @@ export default function LingGoSettingsModal({
                       ]}
                     />
                   )}
-                  <Tooltip label="刷新记录">
-                    <ActionIcon
+                  <ActionIcon title="刷新记录"
                       size="sm"
                       variant="default"
                       loading={usageLoading}
@@ -1178,7 +1120,6 @@ export default function LingGoSettingsModal({
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </ActionIcon>
-                  </Tooltip>
                 </div>
 
                 {usageLoading && usageRecords.length === 0 ? (
@@ -1255,9 +1196,7 @@ export default function LingGoSettingsModal({
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               {isInterrupted && (
                                 <Badge
-                                  size="xs"
-                                  variant="light"
-                                  color="red"
+                                                        color="red"
                                   className="shrink-0"
                                   leftSection={<AlertTriangle className="h-2.5 w-2.5" />}
                                 >
@@ -1266,9 +1205,7 @@ export default function LingGoSettingsModal({
                               )}
                               {hasError && (
                                 <Badge
-                                  size="xs"
-                                  variant="light"
-                                  color={isInterrupted ? 'red' : 'orange'}
+                                                        color={isInterrupted ? 'red' : 'orange'}
                                   className="shrink-0"
                                   leftSection={<AlertTriangle className="h-2.5 w-2.5" />}
                                 >
@@ -1323,11 +1260,11 @@ export default function LingGoSettingsModal({
                     })}
                   </div>
                 )}
-              </Stack>
+              </div>
             )}
 
             {activeTab === 'preferences' && (
-              <Stack gap="md">
+              <div className="flex flex-col gap-4">
                 <div>
                   <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
                     助手界面配色
@@ -1382,7 +1319,6 @@ export default function LingGoSettingsModal({
                       </div>
                     </div>
                     <SegmentedControl
-                      size="xs"
                       value={agentFontSize}
                       onChange={(v) => onChangeFontSize(v as LingGoFontSizeKey)}
                       data={[
@@ -1407,7 +1343,6 @@ export default function LingGoSettingsModal({
                       </div>
                     </div>
                     <SegmentedControl
-                      size="xs"
                       value={currencyMode}
                       onChange={(v) => handleChangeCurrency(v as LingGoCurrencyMode)}
                       data={[
@@ -1440,12 +1375,12 @@ export default function LingGoSettingsModal({
                     </Button>
                   </div>
                 </div>
-              </Stack>
+              </div>
             )}
           </div>
         </section>
         </div>
       </div>
-    </Modal>
+    </LgModal>
   );
 }

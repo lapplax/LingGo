@@ -80,3 +80,12 @@
 - 从早期模板迁移时，先对照 templates/adapter/store.ts 及 templates/api/linggo 更新旧名称和参数。旧模板中 getActiveAgentRun、registerActiveAgentRun 等名称不能直接使用。保留接入方的鉴权、API、适配器及业务工具，不允许执行全目录覆盖。
 - 抽屉默认调用 /api/linggo，上传默认 /api/upload，客户端错误上报默认关闭。宿主通过 apiBasePath、uploadUrl 和 errorLogUrl 显式配置。
 - 升级前保存项目的核心、UI、适配器和接口版本。安装后分别执行类型检查、构建、聊天、确认、断开重连、停止与历史读取。任一失败时恢复同一旧版本的上述目录和锁文件并复测。实际接入方升级验证未完成前保留候选标识。
+
+## [1.6.0] - 2026-12-18
+
+### 跨框架美术风格底座与零框架 Core / Addons 解耦
+- **美术风格层独立（零 Mantine 依赖）**：将 `ui/styles/globals-custom.css` 拆分为框架无关视觉令牌与点阵资产 `ui/styles/tokens.css`（同时响应 `data-bbg-scheme="dark"` / `data-mantine-color-scheme="dark"` 与 `data-bbg-theme="blue"` / `data-admin-theme="blue"`）和 Mantine 专属覆写 `ui/styles/mantine-overrides.css`，保留 `globals-custom.css` 为聚合入口以 100% 兼容存量宿主。
+- **Registry 细粒度拆包**：新增零 Mantine 的 `ui-tokens` 与 Mantine 适配层 `ui-mantine`，原 `ui-base` 保留为向后兼容组合包（依赖 `ui-tokens` + `ui-mantine`）。`AdminThemeProvider` / `AdminThemeToggle` 同步写入 `data-bbg-theme` 与 `data-bbg-scheme`。
+- **Agent 套件（Core 抽屉）彻底去 Mantine 化**：新增零框架内部原语 `src/components/linggo/LingGoPrimitives.tsx`，将 `LingGoDrawer`、`LingGoSettingsModal`、`LingGoPendingActionCard`、`LingGoTimelineBlocks` 全部改写为纯 React + `tokens.css` 自包含实现，移除了 `core` 的 `@mantine/core` / `@mantine/hooks` 依赖，任意框架项目均可直接 `add core` 开箱即用。
+- **全部 8 个 Addons 100% 零 UI 框架依赖**：`addons/live-viewport/LiveViewportCard.tsx` 改写为纯 React + 原生 Portal Lightbox 实现，移除 `@mantine/core` 依赖。
+

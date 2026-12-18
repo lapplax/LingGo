@@ -501,3 +501,43 @@ test('6. push-back 与 sync-from-host.mjs 唯一源回流防重复文件复活',
     rmSync(host, { recursive: true, force: true });
   }
 });
+
+test('v1.6.0 零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均不依赖 @mantine/*', () => {
+  const reg = JSON.parse(readFileSync(join(REPO_ROOT, 'registry.json'), 'utf8'));
+  const zeroMantineIds = [
+    'dot-wipe',
+    'ui-tokens',
+    'core',
+    ...Object.keys(reg.items).filter((id) => id.startsWith('addon-')),
+  ];
+  assert.ok(zeroMantineIds.length >= 11, '应至少覆盖 dot-wipe + ui-tokens + core + 8 个 addon');
+
+  const scanFile = (absPath, relLabel) => {
+    if (!/\.(ts|tsx|js|jsx|mjs)$/.test(absPath)) return;
+    const text = readFileSync(absPath, 'utf8');
+    assert.ok(!text.includes('@mantine/'), `${relLabel} 不应引用 @mantine/*`);
+  };
+
+  const walk = (dirPath, prefix) => {
+    for (const ent of readdirSync(dirPath, { withFileTypes: true })) {
+      const full = join(dirPath, ent.name);
+      const rel = `${prefix}/${ent.name}`;
+      if (ent.isDirectory()) walk(full, rel);
+      else scanFile(full, rel);
+    }
+  };
+
+  for (const id of zeroMantineIds) {
+    const item = reg.items[id];
+    assert.ok(item, `缺少 registry item: ${id}`);
+    const deps = item.dependencies || [];
+    for (const d of deps) {
+      assert.ok(!d.startsWith('@mantine/'), `${id} 的 dependencies 不应包含 ${d}`);
+    }
+    for (const f of item.files || []) {
+      const abs = join(REPO_ROOT, f.source);
+      if (f.kind === 'dir') walk(abs, f.source);
+      else scanFile(abs, f.source);
+    }
+  }
+});

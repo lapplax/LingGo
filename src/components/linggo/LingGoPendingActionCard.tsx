@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Badge, Button, Collapse, Group } from '@mantine/core';
+import { LgBadge as Badge, LgButton as Button, LgCollapse as Collapse } from './LingGoPrimitives';
 import { ChevronDown, ChevronUp, ShieldAlert } from 'lucide-react';
 import LingGoDotPerimeterOverlay from './LingGoDotPerimeterOverlay';
 import type {
@@ -71,12 +71,12 @@ export default function LingGoPendingActionCard({
     <div className="relative mt-2 rounded-xl bg-amber-50/90 p-3 text-xs shadow-sm dark:bg-[#2a2112]">
       <LingGoDotPerimeterOverlay radius={12} tone="amber" />
       <div className="flex items-center justify-between gap-2">
-        <Group gap={6}>
+        <div className="flex items-center gap-1.5">
           <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="font-semibold text-neutral-900 dark:text-neutral-100">
             {human.title}
           </span>
-        </Group>
+        </div>
         <Badge size="xs" color={statusInfo.color} variant="light">
           {statusInfo.label}
         </Badge>
@@ -123,7 +123,7 @@ export default function LingGoPendingActionCard({
 
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         {action.status === 'pending' ? (
-          <Group gap="xs">
+          <div className="flex items-center gap-2">
             <Button
               size="compact-xs"
               color="red"
@@ -141,12 +141,12 @@ export default function LingGoPendingActionCard({
             >
               取消
             </Button>
-          </Group>
+          </div>
         ) : (
           <div />
         )}
 
-        <Group gap={8} className="text-[11px] text-neutral-500 dark:text-neutral-400">
+        <div className="flex items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
           {action.status === 'pending' && <span>{formatTime(action.expiresAt)} 前有效</span>}
           <button
             type="button"
@@ -160,7 +160,7 @@ export default function LingGoPendingActionCard({
               <ChevronDown className="h-3 w-3" />
             )}
           </button>
-        </Group>
+        </div>
       </div>
 
       <Collapse expanded={showRawArgs}>
