@@ -1,0 +1,344 @@
+{
+  "name": "linggo",
+  "version": "1.5.0",
+  "items": {
+    "dot-wipe": {
+      "type": "ui:effect",
+      "ownership": "managed",
+      "description": "全屏六边形点阵扫光过场组件（唯一源）",
+      "registryDependencies": [],
+      "files": [
+        {
+          "source": "ui/effects/LingGoDotWipeOverlay.tsx",
+          "target": "src/components/linggo/LingGoDotWipeOverlay.tsx",
+          "kind": "file"
+        }
+      ]
+    },
+    "ui-base": {
+      "type": "ui:base",
+      "ownership": "managed",
+      "description": "LingGo UI 极简黑白/极简蓝主题、点阵按钮、点阵箭头与加载动效底座",
+      "registryDependencies": [
+        "dot-wipe"
+      ],
+      "dependencies": [
+        "@mantine/core",
+        "@mantine/hooks",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "source": "ui/styles/globals-custom.css",
+          "target": "src/app/globals-custom.css",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminThemeProvider.tsx",
+          "target": "src/components/admin/AdminThemeProvider.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminThemeToggle.tsx",
+          "target": "src/components/admin/AdminThemeToggle.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminDotArrowIcon.tsx",
+          "target": "src/components/admin/AdminDotArrowIcon.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/components/AdminDotButton.tsx",
+          "target": "src/components/admin/AdminDotButton.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/effects/DotMatrixLoading.tsx",
+          "target": "src/components/common/DotMatrixLoading.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "ui/assets/logo-mark.png",
+          "target": "public/images/common/logo-mark.png",
+          "kind": "file"
+        }
+      ],
+      "verifyRules": {
+        "globalsCssImports": [
+          "globals-custom.css"
+        ],
+        "layoutContains": [
+          "AdminThemeProvider",
+          "bbg-admin-body"
+        ],
+        "requireRealLingGoDrawer": true
+      }
+    },
+    "ui-controls": {
+      "type": "ui:control",
+      "ownership": "managed",
+      "description": "后台通用表单控件包（DatePicker、DateRangePicker、GroupedSelect、MultiTypeInput、MultiLangTabs、TimezoneTip）",
+      "registryDependencies": [],
+      "dependencies": [
+        "@mantine/core",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "source": "ui/controls",
+          "target": "src/controls",
+          "kind": "dir"
+        }
+      ]
+    },
+    "core": {
+      "type": "core",
+      "ownership": "managed",
+      "description": "LingGo Agent 运行时内核与专属抽屉 UI 组件",
+      "registryDependencies": [
+        "dot-wipe"
+      ],
+      "dependencies": [
+        "@earendil-works/pi-agent-core",
+        "@earendil-works/pi-ai",
+        "@mantine/core",
+        "@mantine/hooks",
+        "lucide-react",
+        "sharp",
+        "zod"
+      ],
+      "files": [
+        {
+          "source": "src/lib/linggo-core",
+          "target": "src/lib/linggo-core",
+          "kind": "dir"
+        },
+        {
+          "source": "src/components/linggo",
+          "target": "src/components/linggo",
+          "kind": "dir"
+        }
+      ]
+    },
+    "core-starter": {
+      "type": "template",
+      "ownership": "owned",
+      "description": "LingGo 宿主接入起步模板（adapter、Next.js API 路由、LingGoMount）",
+      "registryDependencies": [
+        "core"
+      ],
+      "files": [
+        {
+          "source": "templates/adapter",
+          "target": "src/lib/linggo-adapter",
+          "kind": "dir"
+        },
+        {
+          "source": "templates/api/linggo",
+          "target": "src/app/api/linggo",
+          "kind": "dir"
+        },
+        {
+          "source": "templates/app/LingGoMount.tsx",
+          "target": "src/components/LingGoMount.tsx",
+          "kind": "file"
+        }
+      ]
+    },
+    "route-dot-wipe-nextjs": {
+      "type": "template",
+      "ownership": "owned",
+      "description": "Next.js App Router 路由切换点阵扫光封装组件",
+      "registryDependencies": [
+        "dot-wipe"
+      ],
+      "files": [
+        {
+          "source": "templates/route-dot-wipe/nextjs-RouteDotWipe.tsx",
+          "target": "src/components/RouteDotWipe.tsx",
+          "kind": "file"
+        }
+      ]
+    },
+    "route-dot-wipe-react-router": {
+      "type": "template",
+      "ownership": "owned",
+      "description": "React Router 路由切换点阵扫光封装组件",
+      "registryDependencies": [
+        "dot-wipe"
+      ],
+      "dependencies": [
+        "react-router"
+      ],
+      "files": [
+        {
+          "source": "templates/route-dot-wipe/react-router-RouteDotWipe.tsx",
+          "target": "src/components/RouteDotWipe.tsx",
+          "kind": "file"
+        }
+      ]
+    },
+    "prisma-schema": {
+      "type": "template",
+      "ownership": "owned",
+      "description": "LingGo Prisma 数据模型片段（独立片段文件，不覆盖 schema.prisma）",
+      "registryDependencies": [],
+      "files": [
+        {
+          "source": "templates/prisma/linggo.prisma",
+          "target": "prisma/linggo.prisma",
+          "kind": "file"
+        }
+      ]
+    },
+    "addon-image-tools": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "图片尺寸读取与精准裁剪 Agent 工具（image_inspect / image_crop）",
+      "registryDependencies": [],
+      "dependencies": [
+        "sharp"
+      ],
+      "files": [
+        {
+          "source": "addons/image-tools",
+          "target": "src/lib/linggo-adapter/addons/image-tools",
+          "kind": "dir"
+        }
+      ]
+    },
+    "addon-vision-locate": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "基于 sharp 的子图模板匹配定位工具（image_match_slices）",
+      "registryDependencies": [],
+      "dependencies": [
+        "sharp"
+      ],
+      "files": [
+        {
+          "source": "addons/vision-locate",
+          "target": "src/lib/linggo-adapter/addons/vision-locate",
+          "kind": "dir"
+        }
+      ]
+    },
+    "addon-vision-diff": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "像素级 UI 对比与差异图生成工具（image_pixel_diff）",
+      "registryDependencies": [],
+      "dependencies": [
+        "sharp",
+        "pixelmatch"
+      ],
+      "files": [
+        {
+          "source": "addons/vision-diff",
+          "target": "src/lib/linggo-adapter/addons/vision-diff",
+          "kind": "dir"
+        }
+      ]
+    },
+    "addon-doc-parser": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "多格式文档上传解析插件（parser.ts 受控，parse-file/route.ts 归宿主自由定制）",
+      "registryDependencies": [],
+      "optionalDependencies": [
+        "exceljs",
+        "mammoth",
+        "unpdf"
+      ],
+      "files": [
+        {
+          "source": "addons/doc-parser/parser.ts",
+          "target": "src/lib/linggo-adapter/addons/doc-parser/parser.ts",
+          "kind": "file",
+          "ownership": "managed"
+        },
+        {
+          "source": "addons/doc-parser/route.ts",
+          "target": "src/app/api/linggo/parse-file/route.ts",
+          "kind": "file",
+          "ownership": "owned"
+        }
+      ]
+    },
+    "addon-live-viewport": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "16:9 实时直播视口组件与按需 MJPEG 推流工具",
+      "registryDependencies": [],
+      "dependencies": [
+        "@mantine/core",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "source": "addons/live-viewport/LiveViewportCard.tsx",
+          "target": "src/components/common/LiveViewportCard.tsx",
+          "kind": "file"
+        },
+        {
+          "source": "addons/live-viewport/mjpeg-stream.ts",
+          "target": "src/lib/device/mjpeg-stream.ts",
+          "kind": "file"
+        }
+      ]
+    },
+    "addon-vision-hybrid": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "macOS Apple Vision 本地 OCR 与 Pillow 混合视觉定位工具",
+      "registryDependencies": [],
+      "systemDependencies": [
+        "python3",
+        "Pillow",
+        "swiftc (macOS Apple Vision)"
+      ],
+      "files": [
+        {
+          "source": "addons/vision-hybrid",
+          "target": "tools/linggo-addons/vision-hybrid",
+          "kind": "dir"
+        }
+      ]
+    },
+    "addon-net-observer": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "只读被动 TCP 抓包与点击回包校验工具",
+      "registryDependencies": [],
+      "systemDependencies": [
+        "python3",
+        "tcpdump",
+        "/dev/bpf0"
+      ],
+      "files": [
+        {
+          "source": "addons/net-observer",
+          "target": "tools/linggo-addons/net-observer",
+          "kind": "dir"
+        }
+      ]
+    },
+    "addon-game-qa-kit": {
+      "type": "addon",
+      "ownership": "managed",
+      "description": "手游 Agent 测试标准化适配器框架",
+      "registryDependencies": [],
+      "systemDependencies": [
+        "python3 (>=3.10)"
+      ],
+      "files": [
+        {
+          "source": "addons/game-qa-kit",
+          "target": "tools/linggo-addons/game-qa-kit",
+          "kind": "dir"
+        }
+      ]
+    }
+  }
+}

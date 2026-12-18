@@ -1,4 +1,4 @@
-/* LingGo Addon: admin-controls 选中态微动效（尊重 prefers-reduced-motion） */
+/* LingGo UI Controls (ui/controls): 选中态微动效（尊重 prefers-reduced-motion） */
 @keyframes bbg-select-pop {
   0% { transform: scale(0.95); }
   55% { transform: scale(1.03); }

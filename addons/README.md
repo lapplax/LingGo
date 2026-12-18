@@ -1,56 +1,56 @@
 # LingGo Kit 可选附带工具包（Add-ons）
 
-> **重要说明：本目录下的全部 9 个工具包均为「完全可选（Optional）」组件。**
-> - **不需要时**：完全不用复制，也不会影响灵构核心运行，不增加任何额外依赖。
-> - **需要时**：挑你要的那几个拷进目标项目，按对应目录 `README.md` 启用即可，也可以直接按你的业务改造。
+> **重要说明：本目录下的全部 8 个工具与 QA 插件均为「完全可选（Optional）」组件。**
+> - **不需要时**：完全不用安装，也不会影响灵构核心运行，不增加任何额外依赖。
+> - **需要时**：通过 `node scripts/linggo.mjs add addon-<名称> --target <目标项目>` 按需安装（会自动体检并提示缺失依赖）。
+> - 原 `addons/admin-controls/` 已收口为 UI 层标准表单控件包 `ui/controls/`（Item ID：`ui-controls`），请通过 `node scripts/linggo.mjs add ui-controls --target <目标项目>` 接入。
 
-## 一、可选工具包总览
+## 一、可选工具包总览（共 8 个）
 
-| 工具包目录 | 暴露的工具 / 接口 | 适用场景 | 额外依赖 |
-| :--- | :--- | :--- | :--- |
-| `addons/vision-locate/` | `image_match_slices`（只读） | 大图找小图、UI 切图 1px 级坐标定位、相对锚点换算、防重叠批量定位 | 无（复用核心 `sharp`） |
-| `addons/vision-diff/` | `image_pixel_diff`（只读） | 设计稿 vs 实际截图逐像素比对、UI 回归验收、生成红底差异图并自动看图分析 | `npm install pixelmatch` |
-| `addons/image-tools/` | `image_inspect`（只读）<br>`image_crop`（写入） | 让模型主动加载图片看图读尺寸；按像素或百分比精准裁剪图片生成新 PNG | 无（复用核心 `sharp`） |
-| `addons/doc-parser/` | `POST /api/linggo/parse-file` | 对话框拖入 `.xlsx` / `.docx` / `.pdf` / `.csv` / `.md` / `.txt` / `.json` 自动提取文本 | 按需装 `exceljs` / `mammoth` / `unpdf` |
-| `addons/live-viewport/` | `LiveViewportCard.tsx`<br>`createMjpegStreamResponse` | 浏览器 16:9 实时直播视口（呼吸绿点 LIVE、分段切换、防闪烁底图、坐标拾取、Lightbox）+ 按需 MJPEG 推流（锁让路） | 无 |
-| `addons/vision-hybrid/` | `vision_ocr.swift`<br>`pixel_match.py` | macOS 本地简繁英 Vision OCR（纯 CPU、热态约 300ms）+ 红点/色彩占比/1px 模板混合定位 | `Pillow`（Python） |
-| `addons/net-observer/` | `net_observer.py` | 只读被动 TCP 抓包、`/dev/bpf0` 权限检测、点击回包校验与协议映射沉淀 | macOS `tcpdump` |
-| `addons/game-qa-kit/` | `profile.schema.json`、`state_engine.py`、`case_runner.py`、`gm-commands.example.json` | 标准化手游测试适配器框架（数据驱动状态机、GM 造数驱动接口、四级用例与 `NEEDS_CLARIFY` 留证契约） | Python 3.10+ |
-| `addons/admin-controls/` | `DatePicker`、`DateRangePicker`、`GroupedSelect`、`MultiTypeInput`、`MultiLangTabs`、`TimezoneTip`、`controls.css` | 后台通用表单控件（日期/区间多时区选择、多分组防超屏多选、多类型输入、多语言标签与选中微动效） | `@mantine/core`、`lucide-react` |
+| Registry Item | 目录 | 暴露的工具 / 接口 | 适用场景 | 额外依赖 |
+| :--- | :--- | :--- | :--- | :--- |
+| `addon-vision-locate` | `addons/vision-locate/` | `image_match_slices`（只读） | 大图找小图、UI 切图 1px 级坐标定位、相对锚点换算、防重叠批量定位 | 无（复用核心 `sharp`） |
+| `addon-vision-diff` | `addons/vision-diff/` | `image_pixel_diff`（只读） | 设计稿 vs 实际截图逐像素比对、UI 回归验收、生成红底差异图并自动看图分析 | `npm install pixelmatch` |
+| `addon-image-tools` | `addons/image-tools/` | `image_inspect`（只读）<br>`image_crop`（写入） | 让模型主动加载图片看图读尺寸；按像素或百分比精准裁剪图片生成新 PNG | 无（复用核心 `sharp`） |
+| `addon-doc-parser` | `addons/doc-parser/` | `POST /api/linggo/parse-file` | 对话框拖入 `.xlsx` / `.docx` / `.pdf` / `.csv` / `.md` / `.txt` / `.json` 自动提取文本（`parser.ts` 受控，`route.ts` 归宿主 `owned`） | 按需装 `exceljs` / `mammoth` / `unpdf` |
+| `addon-live-viewport` | `addons/live-viewport/` | `LiveViewportCard.tsx`<br>`createMjpegStreamResponse` | 浏览器 16:9 实时直播视口（呼吸绿点 LIVE、分段切换、防闪烁底图、坐标拾取、Lightbox）+ 按需 MJPEG 推流（锁让路） | `@mantine/core`、`lucide-react` |
+| `addon-vision-hybrid` | `addons/vision-hybrid/` | `vision_ocr.swift`<br>`pixel_match.py` | macOS 本地简繁英 Vision OCR（纯 CPU、热态约 300ms）+ 红点/色彩占比/1px 模板混合定位 | `Pillow`（Python） |
+| `addon-net-observer` | `addons/net-observer/` | `net_observer.py` | 只读被动 TCP 抓包、`/dev/bpf0` 权限检测、点击回包校验与协议映射沉淀 | macOS `tcpdump` |
+| `addon-game-qa-kit` | `addons/game-qa-kit/` | `profile.schema.json`、`state_engine.py`、`case_runner.py`、`gm-commands.example.json` | 标准化手游测试适配器框架（数据驱动状态机、GM 造数驱动接口、四级用例与 `NEEDS_CLARIFY` 留证契约） | Python 3.10+ |
 
 ---
 
-## 二、快速接入（按需挑选，挑哪个拷哪个）
+## 二、快速接入（统一 CLI 按需安装）
 
-### 第 1 步：把需要的插件拷进目标项目
+### 第 1 步：一键安装选中的插件
 
 ```bash
-mkdir -p <目标项目>/src/lib/linggo-adapter/addons
+# 按需选择（支持一次安装多个）：
+node scripts/linggo.mjs add addon-vision-locate addon-vision-diff addon-image-tools --target <目标项目>
 
-# 按需选择（不需要的直接跳过）：
-cp -R ./addons/vision-locate <目标项目>/src/lib/linggo-adapter/addons/vision-locate
-cp -R ./addons/vision-diff   <目标项目>/src/lib/linggo-adapter/addons/vision-diff
-cp -R ./addons/image-tools   <目标项目>/src/lib/linggo-adapter/addons/image-tools
+# 如需文档解析（自动落盘受控 parser.ts 与归宿主自由修改的 parse-file/route.ts）：
+node scripts/linggo.mjs add addon-doc-parser --target <目标项目>
 
-# 如需文档解析（额外复制 API 路由）：
-cp -R ./addons/doc-parser/parser.ts <目标项目>/src/lib/linggo-adapter/addons/doc-parser/parser.ts
-mkdir -p <目标项目>/src/app/api/linggo/parse-file
-cp    ./addons/doc-parser/route.ts  <目标项目>/src/app/api/linggo/parse-file/route.ts
+# 如需实时直播视口或本机/手游 QA 工具集：
+node scripts/linggo.mjs add addon-live-viewport --target <目标项目>
+node scripts/linggo.mjs add addon-vision-hybrid addon-net-observer addon-game-qa-kit --target <目标项目>
 ```
 
 ### 第 2 步：安装对应可选依赖（仅装你选中的）
 
+CLI 结束时会自动检测目标 `package.json` 并打印精确安装提示：
+
 ```bash
-# 选了 vision-diff 才装：
+# 选了 addon-vision-diff 才装：
 npm install pixelmatch
 
-# 选了 doc-parser 按你支持的格式装（只解析 txt/md/csv/json 可一个都不装）：
+# 选了 addon-doc-parser 按你支持的格式装（只解析 txt/md/csv/json 可一个都不装）：
 npm install exceljs mammoth unpdf
 ```
 
 ### 第 3 步：在 `src/lib/linggo-adapter/tools.ts` 中注册启用
 
-把你拷贝的插件 factory 导入后，直接展开拼进 `LINGGO_TOOLS` 数组即可：
+把你安装的插件 factory 导入后，直接展开拼进 `LINGGO_TOOLS` 数组即可：
 
 ```ts
 import { createVisionLocateTools } from './addons/vision-locate/tool';

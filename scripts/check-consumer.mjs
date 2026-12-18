@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addItems } from './lib/registry-engine.mjs';
 
 const kit = fileURLToPath(new URL('../', import.meta.url));
 const project = mkdtempSync(join(tmpdir(), 'linggo-check-'));
@@ -39,6 +40,7 @@ try {
   copy('src/lib/linggo-core', 'src/lib/linggo-core');
   typecheck('core', ['src/lib/linggo-core/**/*.ts']);
   copy('src/components/linggo', 'src/components/linggo');
+  addItems({ repoRoot: kit, targetDir: project, itemIds: ['dot-wipe'], noLock: true });
   copy('templates/app/LingGoMount.tsx', 'src/components/LingGoMount.tsx');
   typecheck('UI', ['src/components/**/*.ts', 'src/components/**/*.tsx']);
   copy('templates/adapter', 'src/lib/linggo-adapter');

@@ -1,5 +1,15 @@
 # LingGo Kit 变更记录
 
+## 1.5.0 · 2026-12-18
+
+仓库目录分类收口、统一 `registry.json` + 单一 CLI 分发引擎与展厅全面改版（对既有下游项目零断链）。
+
+- **三层源码目录与唯一源收口**：`ui-shell/` 迁移至 `ui/`（`styles/`、`components/`、`effects/`、`assets/`），`addons/admin-controls/` 迁移至 `ui/controls/`；移除 `src/components/linggo/LingGoDotWipeOverlay.tsx` 重复副本，将 `ui/effects/LingGoDotWipeOverlay.tsx` 收口为 `dot-wipe` 全仓唯一源；`addons/` 聚焦 8 个纯工具与 QA 插件。
+- **统一清单 `registry.json` 与单一 CLI（`scripts/linggo.mjs`）**：登记全部 16 个可分发 Item、拓扑依赖（`ui-base` 与 `core` 共依 `dot-wipe`）、`managed` / `owned` 归属边界（支持如 `addon-doc-parser` 的 `route.ts` 单文件 `owned` 覆写）及依赖体检；提供 `list` / `add` / `sync` / `diff` / `push-back` / `verify` 6 个子命令。
+- **双锁兼容与旧脚本薄封装**：`scripts/install.mjs`、`scripts/sync-ui.mjs` 与 `scripts/sync-from-host.mjs` 全部重构为 `scripts/lib/registry-engine.mjs` 薄封装；支持 `linggo.lock.json` 与 `linggo-ui.lock.json` 继承及共存联动刷新、`kind: "dir"` 整目录备份与孤儿清理、无锁老项目 `--no-lock` 接管，以及自定义 `isCustomMode` 按 `registry.json` 校验修复。
+- **展厅（`demo/`）重构为「左侧目录导航 + 右侧单主题画廊」**：新增概览、基础规范、按钮与交互（`AdminDotButton` 全状态矩阵）、表单控件、动效、AI 助手（Core）与工具插件（8 个 `addon-*`）7 个导航主题，附可一键复制 CLI 命令条并适配桌面与窄屏响应。
+- **文档与测试收口**：同步更新 `README.md`、`addons/README.md`、`addons/live-viewport/README.md`、`ui/controls/README.md` 与 `skills/linggo-ui/SKILL.md`；新增 `scripts/linggo.test.mjs` 6 项单元测试与 `check-consumer.mjs` / `check-upgrade.mjs` 全链路验收。
+
 ## 1.4.5 · 2026-12-18
 
 新增框架无关的受控点阵方向按钮组件 `AdminDotButton`（`ui-shell` 升级至 `1.4.5`），彻底收口返回/前进/入口按钮的混用问题。

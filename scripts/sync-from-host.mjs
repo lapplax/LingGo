@@ -1,15 +1,7 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EngineError, pushBackItems } from './lib/registry-engine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
@@ -34,66 +26,50 @@ if (!existsSync(hostDir)) {
   process.exit(1);
 }
 
-function collectFiles(dir, base = dir) {
-  const out = new Map();
-  if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir)) {
-    if (name === '.DS_Store') continue;
-    const full = join(dir, name);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      for (const [k, v] of collectFiles(full, base)) out.set(k, v);
-    } else if (st.isFile()) {
-      out.set(relative(base, full), full);
+try {
+  const res = pushBackItems({
+    repoRoot: root,
+    targetDir: hostRoot,
+    itemIds: ['core'],
+    apply,
+    scopeDirRel: syncDirRel,
+    deleteRemovedInKit: true,
+  });
+
+  for (const skipped of res.skippedForeign) {
+    if (skipped.changed) {
+      console.log(
+        `ℹ 跳过归属 ${skipped.ownerItemId} 的受控文件：${skipped.target}（唯一源：${skipped.source}；如需回流请改用 node scripts/linggo.mjs push-back --target "${hostRoot}" --items ${skipped.ownerItemId} --apply 或 node scripts/sync-ui.mjs push-back "${hostRoot}" --apply）`
+      );
     }
   }
-  return out;
-}
 
-const hostFiles = collectFiles(hostDir);
-const kitFiles = collectFiles(kitDir);
+  const added = res.added.map((f) => f.target.slice(syncDirRel.length + 1));
+  const modified = res.modified.map((f) => f.target.slice(syncDirRel.length + 1));
+  const removed = res.removed.map((f) => f.target.slice(syncDirRel.length + 1));
 
-const added = [];
-const modified = [];
-const removed = [];
-
-for (const [rel, hostFile] of hostFiles) {
-  const kitFile = kitFiles.get(rel);
-  if (!kitFile) {
-    added.push(rel);
-  } else {
-    const a = readFileSync(hostFile);
-    const b = readFileSync(kitFile);
-    if (!a.equals(b)) modified.push(rel);
+  if (added.length === 0 && modified.length === 0 && removed.length === 0) {
+    console.log(`✓ 无差异：宿主与独立项目的 ${syncDirRel} 已完全一致。`);
+    process.exit(0);
   }
-}
-for (const rel of kitFiles.keys()) {
-  if (!hostFiles.has(rel)) removed.push(rel);
-}
 
-if (added.length === 0 && modified.length === 0 && removed.length === 0) {
-  console.log(`✓ 无差异：宿主与独立项目的 ${syncDirRel} 已完全一致。`);
-  process.exit(0);
-}
+  console.log(`比对范围：${syncDirRel}`);
+  if (added.length) console.log('  + 新增:', added.join(', '));
+  if (modified.length) console.log('  ~ 修改:', modified.join(', '));
+  if (removed.length) console.log('  - 宿主已删除:', removed.join(', '));
 
-console.log(`比对范围：${syncDirRel}`);
-if (added.length) console.log('  + 新增:', added.join(', '));
-if (modified.length) console.log('  ~ 修改:', modified.join(', '));
-if (removed.length) console.log('  - 宿主已删除:', removed.join(', '));
+  if (!apply) {
+    console.log('\n（当前为预览模式，未写入任何文件；确认后加 --apply 执行回流同步）');
+    process.exit(0);
+  }
 
-if (!apply) {
-  console.log('\n（当前为预览模式，未写入任何文件；确认后加 --apply 执行回流同步）');
-  process.exit(0);
+  console.log(
+    `\n✓ 已回流同步 ${added.length + modified.length} 个变更文件（移除 ${removed.length} 个）到 ${kitDir}。`
+  );
+} catch (err) {
+  if (err instanceof EngineError) {
+    console.error(`✗ ${err.message}`);
+    process.exit(err.exitCode || 1);
+  }
+  throw err;
 }
-
-for (const rel of [...added, ...modified]) {
-  const src = hostFiles.get(rel);
-  const dst = join(kitDir, rel);
-  mkdirSync(dirname(dst), { recursive: true });
-  cpSync(src, dst);
-}
-for (const rel of removed) {
-  rmSync(join(kitDir, rel), { force: true });
-}
-
-console.log(`\n✓ 已回流同步 ${added.length + modified.length} 个变更文件（移除 ${removed.length} 个）到 ${kitDir}。`);

@@ -223,7 +223,7 @@ export function resolveAllowedCommands(
     commands.push({
       name: 'test',
       cmd: 'node',
-      args: ['--test', 'scripts/runtime-bridge.test.mjs'],
+      args: ['--test', 'scripts/runtime-bridge.test.mjs', 'scripts/linggo.test.mjs'],
     });
   }
 

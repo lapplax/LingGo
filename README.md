@@ -1,27 +1,37 @@
-# LingGo Kit（灵构 Agent 开箱即用套件）
+# LingGo Kit（灵构 Agent & UI 开箱即用套件）
 
-一套可复制接入 **Next.js App Router** 项目的 AI Agent 完整套件，包含后端多轮工具执行运行时、流式 NDJSON 协议、高危操作二次确认闭环、上下文裁剪/自动压缩、Token 计费统计，以及完整的悬浮侧边栏抽屉与配置弹窗 UI。
+一套面向 **Next.js App Router / React** 项目的源码复制分发套件，收口为 **UI（视觉底座与后台控件） / Core（Agent 运行时与抽屉） / Addons（8 个工具插件） / Templates（起步模板）** 三层结构，由根目录 `registry.json` 统一声明依赖与受控边界，通过单一 CLI `scripts/linggo.mjs` 完成安装、同步、差异比对、回流与校验。
 
 ---
 
-## 本地候选版
+## 本地候选版与验证
 
 使用 Node 22.19 以上版本。在本仓库运行 `node scripts/check-consumer.mjs`，会在临时目录独立安装、编译、构建并以本机模拟模型测试 HTTP 流程，结束后清理。设置 `LINGGO_CHROME` 为 Chrome 可执行文件的绝对路径可附加浏览器打开抽屉检查。模板为单人内存示例，没有生产鉴权，请只在回环地址试用。
 
-在已准备好依赖和路径别名的空白项目中，运行 `node scripts/install.mjs /path/to/project`。仅安装核心与 UI 可附加 `--core-only`。目标已存在时脚本拒绝覆盖。存量项目先在临时目录安装再比对差异。
+在已准备好依赖和路径别名的空白项目中，推荐使用统一 CLI：
 
-## 一、核心分层架构（先看懂这一张表）
+```bash
+node scripts/linggo.mjs list
+node scripts/linggo.mjs add core-starter --target /path/to/project
+```
 
-套件严格采用 **“通用核心层 + 项目适配层”** 分离设计。接入后，你的项目里会形成以下 4 个目录：
+也可继续使用向后兼容的旧入口 `node scripts/install.mjs /path/to/project`（默认等价于 `add core-starter --no-lock`；`--core-only` 仅装核心与抽屉；`--upgrade-core` 升级受控核心并自动备份至 `.linggo-backup/`）。目标已存在时默认拒绝覆盖。
 
-| 目录（目标项目内） | 职责 | 你是否需要修改 | 以后升级套件时会不会覆盖 |
-| :--- | :--- | :--- | :--- |
-| `src/lib/linggo-core/` | 后端 Agent 运行时、流式协议、计费、上下文压缩 | **不要改** | **会直接覆盖** |
-| `src/components/linggo/` | 悬浮按钮、侧边栏抽屉、确认卡片、设置弹窗、样式 | **不要改** | **会直接覆盖** |
-| `src/lib/linggo-adapter/` | 你的业务工具、系统提示词、存储适配器、配置读写 | **自由修改** | **不会覆盖** |
-| `src/app/api/linggo/` | Next.js API 路由与你的登录/权限校验 | **自由修改** | **不会覆盖** |
+---
 
-> **核心铁律**：永远不要把业务工具、数据库查询或权限校验写进 `src/lib/linggo-core/` 或 `src/components/linggo/`。所有业务代码都放在 `src/lib/linggo-adapter/` 或你项目自己的业务目录里，这样以后升级灵构内核时，只需覆盖两个核心目录即可，升级前须按版本说明核对接口。
+## 一、三层架构与受控边界（先看懂这一张表）
+
+套件严格采用 **“受控通用层（`managed`） + 宿主自由改造层（`owned`）”** 分离设计。通过 `registry.json` 声明每个模块的落盘路径与归属权：
+
+| 仓库目录 | 定位 | 下游默认落盘目录 | 归属策略 | 升级时行为 |
+| :--- | :--- | :--- | :--- | :--- |
+| `ui/` | 主题令牌、点阵按钮/箭头、全屏扫光唯一源 `dot-wipe`、后台表单控件 `ui-controls` | `src/app/globals-custom.css`、`src/components/admin/*`、`src/components/common/*`、`src/components/linggo/LingGoDotWipeOverlay.tsx`、`src/controls/*` | **`managed`** | SHA-256 护栏同步；本地改动默认拦停（`--force` 先备份再覆盖） |
+| `src/lib/linggo-core/` | 后端 Agent 运行时、流式 NDJSON、计费、上下文压缩 | `src/lib/linggo-core/` | **`managed`** | 整目录备份后重建（保留同目录其他受控项） |
+| `src/components/linggo/` | 悬浮按钮、侧边栏抽屉、确认卡片、设置弹窗、动态骨架屏 | `src/components/linggo/` | **`managed`** | 整目录备份后重建（与 `dot-wipe` 共存不冲突） |
+| `addons/` | 8 个独立可选工具与 QA 插件 | `src/lib/linggo-adapter/addons/*`、`src/components/common/*`、`tools/linggo-addons/*` | **`managed`**（`doc-parser/route.ts` 覆写为 `owned`） | 按需单独安装与升级 |
+| `templates/` | 宿主接入起步模板（`adapter`、`api/linggo`、`LingGoMount`、`RouteDotWipe`、`prisma`） | `src/lib/linggo-adapter/`、`src/app/api/linggo/`、`src/components/LingGoMount.tsx` 等 | **`owned`** | 拷入后归宿主自由改造，`sync` 永远跳过不覆盖 |
+
+> **核心铁律**：永远不要把业务工具、数据库查询或权限校验写进 `src/lib/linggo-core/`、`src/components/linggo/` 或 `ui/`。所有业务代码都放在 `src/lib/linggo-adapter/`、`src/app/api/linggo/` 或你项目自己的业务目录里，这样后续执行 `linggo.mjs sync` 升级时不会与业务冲突。
 
 ---
 
@@ -29,44 +39,71 @@
 
 ```text
 ./
-├── src/
-│   ├── lib/linggo-core/         # 零业务耦合后端运行时（原样拷入 src/lib/linggo-core）
-│   └── components/linggo/       # 零业务耦合前端 UI 与样式（原样拷入 src/components/linggo）
-├── addons/                    # 【完全可选】通用附带工具包（不用可不拷，详见 addons/README.md）
-│   ├── vision-locate/         # 1px 级子图模板匹配与坐标定位（image_match_slices）
-│   ├── vision-diff/           # 两张图像素级对比与差异图生成（image_pixel_diff）
-│   ├── image-tools/           # 通用看图元数据 + 按像素/百分比裁图（image_inspect / image_crop）
-│   ├── doc-parser/            # Excel / Word / PDF / 文本多格式解析器与路由模板
-│   └── README.md              # 可选工具包详细接入说明
-├── templates/
-│   ├── adapter/                 # 项目适配层起步模板（拷入 src/lib/linggo-adapter）
-│   │   ├── store.ts             # 零数据库内存存储（1 分钟跑通，上线再换 Prisma）
-│   │   ├── config.ts            # LLM 网关配置与自定义模型单价读写
-│   │   └── tools.ts             # 3 个示例工具（read / write / destructive）+ 系统提示词
-│   ├── api/linggo/              # 9 个 Next.js App Router 路由（拷入 src/app/api/linggo）
-│   │   ├── chat/route.ts        # 多轮对话与工具执行主入口（NDJSON 流）
-│   │   ├── config/route.ts      # GET/PUT 模型配置、POST 连通性测试
-│   │   ├── confirm/route.ts     # 高危操作人工确认 / 取消闭环
-│   │   ├── usage/route.ts       # Token 用量、费用账单与模型单价校准
-│   │   └── conversations/       # 会话列表、详情、断线重连流、停止生成、消息回溯
-│   ├── app/LingGoMount.tsx      # 全局挂载组件示例（拷入 src/components/LingGoMount.tsx）
-│   └── prisma/linggo.prisma     # 生产持久化 Prisma 表结构模板
-├── scripts/check-consumer.mjs  # 隔离接入检查
-└── package.deps.json            # 核心必填依赖 & 可选文档解析依赖清单
+├── registry.json                    # 统一分发清单（16 个 Item、拓扑依赖、落盘路径、managed/owned 边界）
+├── package.deps.json                # 核心必填与可选依赖版本参考清单
+├── ui/                              # 【UI 层】视觉底座、点阵动效与通用后台表单控件（全仓唯一源）
+│   ├── styles/globals-custom.css    # 极简黑白 / 极简蓝主题变量与字号/动效样式
+│   ├── components/                  # AdminThemeProvider / AdminThemeToggle / AdminDotArrowIcon / AdminDotButton
+│   ├── effects/                     # DotMatrixLoading / LingGoDotWipeOverlay（dot-wipe 唯一源）
+│   ├── controls/                    # 6 个通用后台表单控件（ui-controls，原 addons/admin-controls）
+│   └── assets/logo-mark.png
+├── src/                             # 【Core 层】零业务耦合 Agent 内核与专属抽屉 UI
+│   ├── lib/linggo-core/             # 后端运行时、流式协议、计费与上下文压缩
+│   └── components/linggo/           # 抽屉、消息流、确认卡片、设置弹窗、动态骨架屏
+├── addons/                          # 【Addons 层】8 个完全可选工具与 QA 插件（详见 addons/README.md）
+│   ├── image-tools/                 # 看图元数据 + 像素/百分比裁图（image_inspect / image_crop）
+│   ├── vision-locate/               # 1px 级子图模板匹配定位（image_match_slices）
+│   ├── vision-diff/                 # 两张图像素级对比与差异图生成（image_pixel_diff）
+│   ├── doc-parser/                  # 多格式文档解析器（parser.ts 受控，route.ts 归宿主 owned）
+│   ├── live-viewport/               # 16:9 实时直播视口 + 按需 MJPEG 推流
+│   ├── vision-hybrid/               # macOS Apple Vision 本地 OCR + Pillow 混合定位
+│   ├── net-observer/                # 只读被动 TCP 抓包与点击回包校验
+│   ├── game-qa-kit/                 # 手游测试标准化状态机与用例契约
+│   └── README.md
+├── templates/                       # 【Templates 层】拷走后归宿主自由改动的起步模板
+│   ├── adapter/                     # store.ts / config.ts / tools.ts
+│   ├── api/linggo/                  # 9 个 Next.js App Router 路由
+│   ├── app/LingGoMount.tsx          # 全局挂载组件示例
+│   ├── route-dot-wipe/              # Next.js / React Router 路由扫光封装模板
+│   └── prisma/linggo.prisma         # 生产持久化 Prisma 表结构片段
+├── scripts/
+│   ├── linggo.mjs                   # 统一 CLI（list / add / sync / diff / push-back / verify）
+│   ├── lib/registry-engine.mjs      # 统一分发引擎（依赖展开、双锁联动、整目录备份回退）
+│   ├── install.mjs                  # 旧版核心安装/升级入口（薄封装，100% 向后兼容）
+│   ├── sync-ui.mjs                  # 旧版 UI 同步/校验入口（薄封装，兼容 linggo-ui.lock.json）
+│   ├── sync-from-host.mjs           # 旧版组件回流入口（自动排除 dot-wipe 防重复文件复活）
+│   ├── check-consumer.mjs           # 独立消费者与插件类型检查
+│   └── check-upgrade.mjs            # 老项目升级与备份回退演练
+└── demo/                            # 交互式全能力展厅（左侧目录导航 + 右侧单主题画廊）
 ```
 
 ---
 
-## 三、5 分钟快速上手（零数据库跑通）
+## 三、5 分钟快速上手（统一 CLI，零数据库跑通）
 
 ### 前置要求
 - Next.js `>= 15`（App Router）、React `>= 19`、Tailwind CSS `>= 4`
 - 目标项目已配置 `tsconfig.json` 路径别名 `@/*` 指向 `src/*`
-- 根布局已包裹 Mantine 的 `<MantineProvider>`（并引入 `@mantine/core/styles.css`）
+- 根布局已包裹 Mantine 的 `<MantineProvider>`（或接入 `ui-base` 中的 `<AdminThemeProvider>`）并引入 `@mantine/core/styles.css`
 
-### 第 1 步：安装核心依赖
+### 第 1 步：使用统一 CLI 安装模块
 
-安装 `package.deps.json` 中 `requiredDependencies` 列出的全部必填包：
+在 LingGo 仓库根目录下执行（把 `<目标项目>` 换成你的实际路径）：
+
+```bash
+# 查看全部 16 个可分发模块
+node scripts/linggo.mjs list
+
+# 一键安装 Agent 起步模板（自动拓扑展开 dot-wipe -> core -> core-starter）
+node scripts/linggo.mjs add core-starter --target <目标项目>
+
+# 按需叠加 UI 底座、后台表单控件或可选插件
+node scripts/linggo.mjs add ui-base --target <目标项目>
+node scripts/linggo.mjs add ui-controls --target <目标项目>
+node scripts/linggo.mjs add addon-doc-parser addon-image-tools --target <目标项目>
+```
+
+CLI 会在安装结束后自动检查目标项目 `package.json`，并打印缺失的 `npm install ...` 安装命令（不会静默修改目标 `package.json`）。核心必填依赖如下（对应 `package.deps.json`）：
 
 ```bash
 npm install @earendil-works/pi-agent-core @earendil-works/pi-ai @mantine/core @mantine/hooks lucide-react sharp zod
@@ -74,24 +111,9 @@ npm install @earendil-works/pi-agent-core @earendil-works/pi-ai @mantine/core @m
 
 > 说明：`sharp` 用于视觉看图与大图自动压缩，因 `pi-runtime.ts` 顶层直接引用，属于必填依赖。
 
-### 第 2 步：复制文件到目标项目
+### 第 2 步：在布局中挂载 `<LingGoMount />`
 
-在 LingGo 仓库根目录下执行（把 `<目标项目>` 换成你的实际路径）：
-
-```bash
-# 1) 核心运行时 & UI（零业务耦合，原样复制）
-cp -R ./src/lib/linggo-core           <目标项目>/src/lib/linggo-core
-cp -R ./src/components/linggo         <目标项目>/src/components/linggo
-
-# 2) 项目适配层 & API 路由模板
-cp -R ./templates/adapter             <目标项目>/src/lib/linggo-adapter
-cp -R ./templates/api/linggo          <目标项目>/src/app/api/linggo
-cp    ./templates/app/LingGoMount.tsx <目标项目>/src/components/LingGoMount.tsx
-```
-
-### 第 3 步：在布局中挂载 `<LingGoMount />`
-
-打开目标项目的 `src/app/layout.tsx`（或后台专属 `layout.tsx`），在 `<MantineProvider>` 内部挂载组件：
+打开目标项目的 `src/app/layout.tsx`（或后台专属 `layout.tsx`），在 `<MantineProvider>` / `<AdminThemeProvider>` 内部挂载组件：
 
 ```tsx
 import LingGoMount from '@/components/LingGoMount';
@@ -110,9 +132,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-> 说明：`LingGoMount.tsx` 内部已经自动 `import '@/components/linggo/linggo.css'`，不需要重复在全局 CSS 中引入。
+> 说明：`LingGoMount.tsx` 内部已经自动 `import '@/components/linggo/linggo.css'`，不需要重复在全局 CSS 中引入。若接入了 `ui-controls`，记得在 `globals.css` 中 `@import "../controls/controls.css";`。
 
-### 第 4 步：配置模型并验证跑通
+### 第 3 步：配置模型并验证跑通
 
 启动目标项目（`npm run dev`），有两种方式配置模型（任选其一，弹窗配置优先级高于环境变量）：
 
@@ -231,7 +253,7 @@ if (!session) {
 
 ### 2. 切换为 Prisma 数据库持久化
 内存版 `store.ts` 在服务重启或 Serverless 冷启动时会清空历史会话。上线持久化只需两步：
-1. 把 `./templates/prisma/linggo.prisma` 中的 4 张表（`LingGoConversation`、`LingGoMessage`、`LingGoPendingAction`、`LingGoKvSetting`）合并进你的 `prisma/schema.prisma`（SQLite 去掉 `@db.Text`），执行 `npx prisma migrate dev`。
+1. 把 `./templates/prisma/linggo.prisma`（或通过 `node scripts/linggo.mjs add prisma-schema --target <目标项目>` 安装）中的 4 张表（`LingGoConversation`、`LingGoMessage`、`LingGoPendingAction`、`LingGoKvSetting`）合并进你的 `prisma/schema.prisma`（SQLite 去掉 `@db.Text`），执行 `npx prisma migrate dev`。
 2. 保持 `src/lib/linggo-adapter/store.ts` 的对外方法名不变，将内部 `Map` / 数组读写替换为 `prisma.lingGo*` 查询（并将方法改为 `async`，同步在 API 路由调用处加上 `await`）。
 
 ### 3. 定制悬浮抽屉外观与上下文
@@ -243,16 +265,37 @@ if (!session) {
 - `uploadUrl`：如果你希望支持对话上传图片/附件，指向你自己的上传接口（需返回 `{ ok: true, url, filename, contentType, size }`）；不需要上传功能时可不传。
 - `pageContext`：把当前页面路由、选中记录 ID 等实时状态传进去，模型就能自动感知“用户正在看哪一页”。
 
-### 4. 可选附带工具包（视觉定位 / 像素对比 / 裁图看图 / 文档解析）
-套件的 `addons/` 目录额外附带了 4 套**完全可选**的通用工具包（`vision-locate`、`vision-diff`、`image-tools`、`doc-parser`）。不需要时可以完全忽略、不拷贝也不装额外依赖；需要哪一套就拷哪一套进 `src/lib/linggo-adapter/addons/`，在 `tools.ts` 中一行展开即可启用。完整安装命令、代码示例与自定义存储回调见 **[`addons/README.md`](./addons/README.md)**。
+### 4. 可选附带工具包（Add-ons）
+套件的 `addons/` 目录额外附带了 **8 套完全可选**的通用工具与 QA 插件（`image-tools`、`vision-locate`、`vision-diff`、`doc-parser`、`live-viewport`、`vision-hybrid`、`net-observer`、`game-qa-kit`）。不需要时可以完全忽略；需要哪一套就用 `node scripts/linggo.mjs add addon-<名称> --target <目标项目>` 单独接入。通用后台表单控件已归入 UI 层的 `ui/controls/`（Item ID：`ui-controls`）。完整安装命令、代码示例与自定义存储回调见 **[`addons/README.md`](./addons/README.md)**。
 
 ---
 
-## 六、版本与升级
+## 六、同步、回流、校验与旧脚本向后兼容
 
-维护者在独立仓库修改核心及 UI。执行 `node scripts/check-consumer.mjs` 检查独立样例。发布前记录版本、变更和旧版接入验证结果。候选版本见 [CHANGELOG](CHANGELOG.md)。
+使用统一 CLI 管理已接入项目的日常生命周期：
 
-存量项目先备份原始版本。升级仅替换核心与 UI，保留各项目的适配器、鉴权和 API 路由。若使用了 1.0 的模板，请先对照本版模板迁移旧接口，验证通过后再切换。新动态路由和配置操作须按接入者的权限模型逐项校验。不要直接把内存示例挂到公网。
+```bash
+# 只读对比宿主与上游差异（自动跳过 owned 文件）
+node scripts/linggo.mjs diff --target <目标项目>
+
+# 安全升级受控文件（遇到本地改动默认退出码 2 拦停；--force 先整目录备份至 .linggo-backup/ 再升级）
+node scripts/linggo.mjs sync --target <目标项目>
+node scripts/linggo.mjs sync --target <目标项目> --force
+
+# 若宿主改了通用 UI/核心并希望回流至本仓库（默认预览，加 --apply 写入唯一源）
+node scripts/linggo.mjs push-back --target <目标项目>
+node scripts/linggo.mjs push-back --target <目标项目> --apply
+
+# 确定性校验（锁文件哈希、CSS 引入、AdminThemeProvider、原版 LingGoDrawer、持久化规范）
+node scripts/linggo.mjs verify --target <目标项目>
+```
+
+**向后兼容说明**：
+- 原 `scripts/install.mjs`、`scripts/sync-ui.mjs` 与 `scripts/sync-from-host.mjs` 均已重构为调用同一引擎的薄封装，历史参数、退出码与 `linggo-ui.lock.json` 格式 100% 保持不变。
+- `linggo.lock.json` 与 `linggo-ui.lock.json` 共存时自动继承 `pathMap`、`verifyPaths`、`mode` 并联动刷新哈希；无锁老项目可通过 `linggo.mjs sync --target <项目> --items core --force --no-lock`（或 `install.mjs <项目> --upgrade-core`）无痛接管升级。
+- 维护者在发版前运行 `node --test scripts/linggo.test.mjs scripts/runtime-bridge.test.mjs`、`node scripts/check-consumer.mjs` 与 `node scripts/check-upgrade.mjs`。候选版本见 [CHANGELOG](CHANGELOG.md)。
+
+---
 
 ## 七、常见问题排查（FAQ）
 

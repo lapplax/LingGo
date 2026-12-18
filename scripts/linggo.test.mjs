@@ -1,0 +1,503 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  EngineError,
+  LOCK_FILENAME,
+  UI_LOCK_FILENAME,
+  addItems,
+  loadRegistry,
+  resolveItems,
+  sha256File,
+  syncItems,
+  verifyTarget,
+} from './lib/registry-engine.mjs';
+
+const realRepoRoot = fileURLToPath(new URL('../', import.meta.url));
+
+function makeTempDir(prefix = 'linggo-test-') {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+function createIsolatedRepo() {
+  const repo = makeTempDir('linggo-mock-repo-');
+  for (const rel of ['registry.json', 'package.deps.json', 'ui', 'src', 'templates', 'addons', 'scripts']) {
+    cpSync(join(realRepoRoot, rel), join(repo, rel), { recursive: true });
+  }
+  return repo;
+}
+
+function runNode(scriptPath, args, cwd = realRepoRoot) {
+  return spawnSync(process.execPath, [scriptPath, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+}
+
+function makeMinimalNextHost(dir, { withDrawer = true, withDbStore = true } = {}) {
+  mkdirSync(join(dir, 'src/app'), { recursive: true });
+  mkdirSync(join(dir, 'src/components'), { recursive: true });
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      name: 'mock-host',
+      private: true,
+      dependencies: {
+        '@mantine/core': '^9.8.2',
+        '@mantine/hooks': '^9.8.2',
+        'lucide-react': '^1.78.0',
+      },
+    }),
+    'utf8'
+  );
+  writeFileSync(join(dir, 'src/app/globals.css'), '@import "./globals-custom.css";\n', 'utf8');
+  writeFileSync(
+    join(dir, 'src/app/layout.tsx'),
+    'export default function Layout({ children }: any) { return <body className="bbg-admin-body"><AdminThemeProvider>{children}</AdminThemeProvider></body>; }\n',
+    'utf8'
+  );
+  if (withDrawer) {
+    writeFileSync(
+      join(dir, 'src/components/LingGoMount.tsx'),
+      'export function LingGoMount() { return <LingGoDrawer />; }\n',
+      'utf8'
+    );
+  }
+  if (withDbStore) {
+    mkdirSync(join(dir, 'src/lib/linggo-adapter'), { recursive: true });
+    writeFileSync(
+      join(dir, 'src/lib/linggo-adapter/store.ts'),
+      'export const linggoStore = { db: "sqlite" };\n',
+      'utf8'
+    );
+  }
+}
+
+test('1. 拓扑依赖解析、16 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
+  const registry = loadRegistry(realRepoRoot);
+  assert.equal(registry.version, '1.5.0');
+  assert.equal(Object.keys(registry.items).length, 16);
+
+  assert.deepEqual(resolveItems(registry, ['core-starter']), ['dot-wipe', 'core', 'core-starter']);
+  assert.deepEqual(resolveItems(registry, ['ui-base']), ['dot-wipe', 'ui-base']);
+  assert.deepEqual(resolveItems(registry, ['addon-doc-parser']), ['addon-doc-parser']);
+  assert.deepEqual(resolveItems(registry, ['route-dot-wipe-nextjs']), [
+    'dot-wipe',
+    'route-dot-wipe-nextjs',
+  ]);
+
+  const listRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['list', '--json']);
+  assert.equal(listRes.status, 0);
+  const parsedList = JSON.parse(listRes.stdout);
+  assert.equal(Object.keys(parsedList.items).length, 16);
+
+  // Verify symlink blocking and ignored files (.DS_Store / __pycache__ / *.pyc)
+  const mockRepo = createIsolatedRepo();
+  const host = makeTempDir('linggo-host-1-');
+  try {
+    mkdirSync(join(mockRepo, 'ui/controls/__pycache__'), { recursive: true });
+    writeFileSync(join(mockRepo, 'ui/controls/.DS_Store'), 'junk', 'utf8');
+    writeFileSync(join(mockRepo, 'ui/controls/__pycache__/x.pyc'), 'pyc', 'utf8');
+    writeFileSync(join(mockRepo, 'ui/controls/orphan.pyc'), 'pyc', 'utf8');
+
+    writeFileSync(join(host, 'package.json'), JSON.stringify({ name: 'h', dependencies: {} }), 'utf8');
+    const addRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'ui-controls', '--target', host],
+      mockRepo
+    );
+    assert.equal(addRes.status, 0, addRes.stderr);
+    assert.equal(existsSync(join(host, 'src/controls/DatePicker.tsx')), true);
+    assert.equal(existsSync(join(host, 'src/controls/.DS_Store')), false);
+    assert.equal(existsSync(join(host, 'src/controls/__pycache__')), false);
+    assert.equal(existsSync(join(host, 'src/controls/orphan.pyc')), false);
+    assert.match(addRes.stdout, /npm install @mantine\/core lucide-react/);
+
+    // Symlink target must be blocked
+    const symTarget = makeTempDir('linggo-sym-');
+    const realFile = join(symTarget, 'secret.txt');
+    writeFileSync(realFile, 'secret', 'utf8');
+    mkdirSync(join(host, 'src/app'), { recursive: true });
+    symlinkSync(realFile, join(host, 'src/app/globals-custom.css'));
+    assert.throws(
+      () => addItems({ repoRoot: mockRepo, targetDir: host, itemIds: ['ui-base'], force: true }),
+      (err) => err instanceof EngineError && /符号链接/.test(err.message)
+    );
+    rmSync(symTarget, { recursive: true, force: true });
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('2. managed 本地修改拦停（退出码 2）与 --force 整目录完整备份及孤儿清理（不误删 dot-wipe）', () => {
+  const mockRepo = createIsolatedRepo();
+  const host = makeTempDir('linggo-host-2-');
+  try {
+    makeMinimalNextHost(host, { withDrawer: false, withDbStore: true });
+
+    // Install core (expands dot-wipe + core)
+    const addRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'core', '--target', host],
+      mockRepo
+    );
+    assert.equal(addRes.status, 0, addRes.stderr);
+    assert.equal(existsSync(join(host, 'src/components/linggo/LingGoDotWipeOverlay.tsx')), true);
+
+    // Local edit to a managed file in core
+    const drawerPath = join(host, 'src/components/linggo/LingGoDrawer.tsx');
+    const originalDrawer = readFileSync(drawerPath, 'utf8');
+    writeFileSync(drawerPath, originalDrawer + '\n// local edit\n', 'utf8');
+
+    // Add an obsolete orphan file in src/components/linggo/
+    const orphanPath = join(host, 'src/components/linggo/LegacyDeadWidget.tsx');
+    writeFileSync(orphanPath, 'export const dead = true;\n', 'utf8');
+
+    // sync without --force must exit with code 2 and leave local edit untouched
+    const blockedRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', host],
+      mockRepo
+    );
+    assert.equal(blockedRes.status, 2);
+    assert.match(blockedRes.stderr, /LingGoDrawer\.tsx/);
+    assert.equal(readFileSync(drawerPath, 'utf8').includes('// local edit'), true);
+
+    // dry-run should not write anything
+    const dryRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', host, '--force', '--dry-run'],
+      mockRepo
+    );
+    assert.equal(dryRes.status, 0);
+    assert.equal(readFileSync(drawerPath, 'utf8').includes('// local edit'), true);
+    assert.equal(existsSync(join(host, '.linggo-backup')), false);
+
+    // sync --force must backup the ENTIRE directory, clean orphan, restore latest core, AND preserve dot-wipe
+    const forceRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', host, '--force'],
+      mockRepo
+    );
+    assert.equal(forceRes.status, 0, forceRes.stderr);
+    assert.equal(readFileSync(drawerPath, 'utf8'), originalDrawer);
+    assert.equal(existsSync(orphanPath), false, '废弃孤儿文件必须被清理');
+    assert.equal(
+      existsSync(join(host, 'src/components/linggo/LingGoDotWipeOverlay.tsx')),
+      true,
+      '同目录下由 dot-wipe 落盘的文件不得误删'
+    );
+
+    const backupStamps = readdirSync(join(host, '.linggo-backup'));
+    assert.equal(backupStamps.length, 1);
+    const bkpDir = join(host, '.linggo-backup', backupStamps[0], 'src/components/linggo');
+    assert.equal(existsSync(join(bkpDir, 'LingGoDrawer.tsx')), true);
+    assert.equal(existsSync(join(bkpDir, 'LingGoMark.tsx')), true, '整目录备份必须包含未改动文件');
+    assert.equal(existsSync(join(bkpDir, 'LegacyDeadWidget.tsx')), true);
+    assert.equal(existsSync(join(bkpDir, 'LingGoDotWipeOverlay.tsx')), true);
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('3. owned 文件永不被 sync 覆盖且 verify 跳过（含 addon-doc-parser 单文件覆写）', () => {
+  const mockRepo = createIsolatedRepo();
+  const host = makeTempDir('linggo-host-3-');
+  try {
+    makeMinimalNextHost(host, { withDrawer: true, withDbStore: true });
+
+    // Install addon-doc-parser + core-starter
+    const addRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'addon-doc-parser', 'core-starter', '--target', host, '--force'],
+      mockRepo
+    );
+    assert.equal(addRes.status, 0, addRes.stderr);
+
+    const parserPath = join(host, 'src/lib/linggo-adapter/addons/doc-parser/parser.ts');
+    const routePath = join(host, 'src/app/api/linggo/parse-file/route.ts');
+    const toolsPath = join(host, 'src/lib/linggo-adapter/tools.ts');
+    const storePath = join(host, 'src/lib/linggo-adapter/store.ts');
+
+    // Host customizes owned files (route.ts and tools.ts)
+    const customRouteContent = '// custom host auth on parse-file route\nexport async function POST() {}\n';
+    const customToolsContent = '// custom business tools\nexport const LINGGO_TOOLS = [];\n';
+    writeFileSync(routePath, customRouteContent, 'utf8');
+    writeFileSync(toolsPath, customToolsContent, 'utf8');
+    const customStoreContent = 'export const linggoStore = { db: "sqlite" };\n';
+    writeFileSync(storePath, customStoreContent, 'utf8');
+
+    // Modify upstream managed parser.ts AND owned route.ts in mockRepo
+    writeFileSync(
+      join(mockRepo, 'addons/doc-parser/parser.ts'),
+      readFileSync(join(mockRepo, 'addons/doc-parser/parser.ts'), 'utf8') + '\n// upstream v2\n',
+      'utf8'
+    );
+    writeFileSync(
+      join(mockRepo, 'addons/doc-parser/route.ts'),
+      '// upstream route changed\n',
+      'utf8'
+    );
+
+    // Remove __linggoKitStore only in host store (already db store) and run sync --force
+    const syncRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', host, '--force'],
+      mockRepo
+    );
+    assert.equal(syncRes.status, 0, syncRes.stderr);
+
+    // managed parser.ts must be updated, while owned route.ts & tools.ts must remain untouched
+    assert.equal(readFileSync(parserPath, 'utf8').includes('// upstream v2'), true);
+    assert.equal(readFileSync(routePath, 'utf8'), customRouteContent);
+    assert.equal(readFileSync(toolsPath, 'utf8'), customToolsContent);
+    assert.equal(readFileSync(storePath, 'utf8'), customStoreContent);
+
+    // verify must pass even though owned files differ from upstream
+    const verifyRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['verify', '--target', host],
+      mockRepo
+    );
+    assert.equal(verifyRes.status, 0, verifyRes.stderr);
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('4. 无锁老项目 --items core --force --no-lock 与 install.mjs --upgrade-core 接管升级', () => {
+  const mockRepo = createIsolatedRepo();
+  const host = makeTempDir('linggo-host-4-');
+  try {
+    // Simulate a legacy consumer installed via old install.mjs (no lockfiles at all)
+    cpSync(join(mockRepo, 'src/lib/linggo-core'), join(host, 'src/lib/linggo-core'), {
+      recursive: true,
+    });
+    cpSync(join(mockRepo, 'src/components/linggo'), join(host, 'src/components/linggo'), {
+      recursive: true,
+    });
+    cpSync(join(mockRepo, 'templates/adapter'), join(host, 'src/lib/linggo-adapter'), {
+      recursive: true,
+    });
+    cpSync(join(mockRepo, 'templates/api/linggo'), join(host, 'src/app/api/linggo'), {
+      recursive: true,
+    });
+    cpSync(join(mockRepo, 'templates/app/LingGoMount.tsx'), join(host, 'src/components/LingGoMount.tsx'));
+
+    // Mutate core file, add legacy dead file, and customize adapter
+    writeFileSync(join(host, 'src/lib/linggo-core/index.ts'), '// old v1.1 core\n', 'utf8');
+    writeFileSync(join(host, 'src/lib/linggo-core/obsolete-old.ts'), '// dead file\n', 'utf8');
+    const customTools = '// consumer custom tool\n';
+    writeFileSync(join(host, 'src/lib/linggo-adapter/tools.ts'), customTools, 'utf8');
+
+    // install.mjs --core-only must refuse silent overwrite
+    const refused = runNode(join(mockRepo, 'scripts/install.mjs'), [host, '--core-only'], mockRepo);
+    assert.notEqual(refused.status, 0);
+
+    // sync without --force on lockless host must fail
+    const syncNoForce = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', host, '--items', 'core'],
+      mockRepo
+    );
+    assert.notEqual(syncNoForce.status, 0);
+
+    // install.mjs --upgrade-core delegates to sync --items core --force --no-lock
+    const upgRes = runNode(join(mockRepo, 'scripts/install.mjs'), [host, '--upgrade-core'], mockRepo);
+    assert.equal(upgRes.status, 0, upgRes.stderr);
+
+    assert.equal(existsSync(join(host, LOCK_FILENAME)), false, '--no-lock 不得新增 linggo.lock.json');
+    assert.equal(existsSync(join(host, UI_LOCK_FILENAME)), false);
+    assert.equal(existsSync(join(host, 'src/lib/linggo-core/obsolete-old.ts')), false);
+    assert.equal(
+      existsSync(join(host, 'src/components/linggo/LingGoDotWipeOverlay.tsx')),
+      true,
+      '升级 core 必须自动补齐 dot-wipe'
+    );
+    assert.equal(readFileSync(join(host, 'src/lib/linggo-adapter/tools.ts'), 'utf8'), customTools);
+    assert.equal(
+      readFileSync(join(host, 'src/lib/linggo-core/index.ts'), 'utf8'),
+      readFileSync(join(mockRepo, 'src/lib/linggo-core/index.ts'), 'utf8')
+    );
+
+    const bkpStamps = readdirSync(join(host, '.linggo-backup'));
+    assert.equal(bkpStamps.length, 1);
+    assert.equal(
+      readFileSync(join(host, '.linggo-backup', bkpStamps[0], 'src/lib/linggo-core/index.ts'), 'utf8'),
+      '// old v1.1 core\n'
+    );
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('5. 双锁共存联动刷新、pathMap 继承与 linggo-ui.lock.json（含 isCustomMode）向后兼容校验', () => {
+  const mockRepo = createIsolatedRepo();
+  const hostStandard = makeTempDir('linggo-host-5a-');
+  const hostCustom = makeTempDir('linggo-host-5b-');
+  try {
+    makeMinimalNextHost(hostStandard, { withDrawer: true, withDbStore: true });
+
+    // 1) Start with legacy sync-ui.mjs init (only linggo-ui.lock.json)
+    const initRes = runNode(join(mockRepo, 'scripts/sync-ui.mjs'), ['init', hostStandard], mockRepo);
+    assert.equal(initRes.status, 0, initRes.stderr);
+    assert.equal(existsSync(join(hostStandard, UI_LOCK_FILENAME)), true);
+    assert.equal(existsSync(join(hostStandard, LOCK_FILENAME)), false);
+
+    // Inject pathMap / verifyPaths into linggo-ui.lock.json to verify inheritance
+    const uiLockBefore = JSON.parse(readFileSync(join(hostStandard, UI_LOCK_FILENAME), 'utf8'));
+    uiLockBefore.verifyPaths = { globalsCss: 'src/app/globals.css', layout: 'src/app/layout.tsx' };
+    writeFileSync(
+      join(hostStandard, UI_LOCK_FILENAME),
+      JSON.stringify(uiLockBefore, null, 2) + '\n',
+      'utf8'
+    );
+
+    // 2) linggo.mjs add ui-controls must inherit ui-base + verifyPaths into linggo.lock.json
+    const addControls = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'ui-controls', '--target', hostStandard],
+      mockRepo
+    );
+    assert.equal(addControls.status, 0, addControls.stderr);
+    const linggoLock1 = JSON.parse(readFileSync(join(hostStandard, LOCK_FILENAME), 'utf8'));
+    assert.deepEqual(linggoLock1.items, ['dot-wipe', 'ui-base', 'ui-controls']);
+    assert.deepEqual(linggoLock1.verifyPaths, uiLockBefore.verifyPaths);
+
+    // 3) Modify upstream dot-wipe in mockRepo and run sync-ui.mjs sync -> must auto-refresh linggo.lock.json too!
+    const wipeSource = join(mockRepo, 'ui/effects/LingGoDotWipeOverlay.tsx');
+    writeFileSync(wipeSource, readFileSync(wipeSource, 'utf8') + '\n// v1.5.1\n', 'utf8');
+    const syncUiRes = runNode(join(mockRepo, 'scripts/sync-ui.mjs'), ['sync', hostStandard], mockRepo);
+    assert.equal(syncUiRes.status, 0, syncUiRes.stderr);
+
+    const expectedHash = sha256File(wipeSource);
+    const uiLockAfter = JSON.parse(readFileSync(join(hostStandard, UI_LOCK_FILENAME), 'utf8'));
+    const linggoLockAfter = JSON.parse(readFileSync(join(hostStandard, LOCK_FILENAME), 'utf8'));
+    assert.equal(uiLockAfter.sha256['src/components/linggo/LingGoDotWipeOverlay.tsx'], expectedHash);
+    assert.equal(linggoLockAfter.sha256['src/components/linggo/LingGoDotWipeOverlay.tsx'], expectedHash);
+
+    // 4) Conversely, dirty local edit + sync-ui.mjs sync --force must backup to .linggo-ui-backup/
+    const btnPath = join(hostStandard, 'src/components/admin/AdminDotButton.tsx');
+    writeFileSync(btnPath, readFileSync(btnPath, 'utf8') + '\n// local tweak\n', 'utf8');
+    const blockedSyncUi = runNode(join(mockRepo, 'scripts/sync-ui.mjs'), ['sync', hostStandard], mockRepo);
+    assert.equal(blockedSyncUi.status, 2);
+
+    const forceSyncUi = runNode(
+      join(mockRepo, 'scripts/sync-ui.mjs'),
+      ['sync', hostStandard, '--force'],
+      mockRepo
+    );
+    assert.equal(forceSyncUi.status, 0, forceSyncUi.stderr);
+    assert.equal(existsSync(join(hostStandard, '.linggo-ui-backup')), true);
+
+    // 5) Custom mode (isCustomMode) verify must match ui/effects/LingGoDotWipeOverlay.tsx via registry.json
+    mkdirSync(join(hostCustom, 'packages/gm-ui'), { recursive: true });
+    const customWipePath = join(hostCustom, 'packages/gm-ui/LingGoDotWipeOverlay.tsx');
+    cpSync(wipeSource, customWipePath);
+    const customHash = sha256File(customWipePath);
+    writeFileSync(
+      join(hostCustom, UI_LOCK_FILENAME),
+      JSON.stringify({
+        name: 'linggo-ui',
+        version: '1.4.5',
+        mode: 'vite-custom-shell',
+        sha256: {
+          'packages/gm-ui/LingGoDotWipeOverlay.tsx': customHash,
+        },
+      }),
+      'utf8'
+    );
+
+    // Exact match passes with 0 warnings
+    const customOk = verifyTarget({ repoRoot: mockRepo, targetDir: hostCustom, preferUiLock: true });
+    assert.equal(customOk.ok, true);
+    assert.equal(customOk.isCustomMode, true);
+    assert.equal(customOk.warnings.length, 0);
+
+    // Outdated custom wipe vs upstream must emit upstream mismatch warning (proving registry lookup works!)
+    writeFileSync(wipeSource, readFileSync(wipeSource, 'utf8') + '\n// newer upstream\n', 'utf8');
+    const customWarn = runNode(join(mockRepo, 'scripts/sync-ui.mjs'), ['verify', hostCustom], mockRepo);
+    assert.equal(customWarn.status, 0);
+    assert.match(customWarn.stdout, /ui\/effects\/LingGoDotWipeOverlay\.tsx/);
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(hostStandard, { recursive: true, force: true });
+    rmSync(hostCustom, { recursive: true, force: true });
+  }
+});
+
+test('6. push-back 与 sync-from-host.mjs 唯一源回流防重复文件复活', () => {
+  const mockRepo = createIsolatedRepo();
+  const host = makeTempDir('linggo-host-6-');
+  try {
+    makeMinimalNextHost(host, { withDrawer: true, withDbStore: true });
+    const addRes = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'core', '--target', host],
+      mockRepo
+    );
+    assert.equal(addRes.status, 0, addRes.stderr);
+
+    // Modify both a core component AND dot-wipe's LingGoDotWipeOverlay.tsx on host
+    const hostDrawer = join(host, 'src/components/linggo/LingGoDrawer.tsx');
+    const hostWipe = join(host, 'src/components/linggo/LingGoDotWipeOverlay.tsx');
+    const hostNewComp = join(host, 'src/components/linggo/HostNewHelper.tsx');
+    writeFileSync(hostDrawer, readFileSync(hostDrawer, 'utf8') + '\n// improved drawer\n', 'utf8');
+    writeFileSync(hostWipe, readFileSync(hostWipe, 'utf8') + '\n// improved wipe\n', 'utf8');
+    writeFileSync(hostNewComp, 'export const helper = 1;\n', 'utf8');
+
+    // sync-from-host.mjs --apply must sync core components, skip dot-wipe with hint, and NEVER resurrect src/components/linggo/LingGoDotWipeOverlay.tsx
+    const sfhRes = runNode(join(mockRepo, 'scripts/sync-from-host.mjs'), [host, '--apply'], mockRepo);
+    assert.equal(sfhRes.status, 0, sfhRes.stderr);
+    assert.match(sfhRes.stdout, /dot-wipe/);
+    assert.equal(
+      existsSync(join(mockRepo, 'src/components/linggo/LingGoDotWipeOverlay.tsx')),
+      false,
+      '禁止在 src/components/linggo/ 下复活重复文件'
+    );
+    assert.equal(
+      readFileSync(join(mockRepo, 'src/components/linggo/LingGoDrawer.tsx'), 'utf8').includes('// improved drawer'),
+      true
+    );
+    assert.equal(existsSync(join(mockRepo, 'src/components/linggo/HostNewHelper.tsx')), true);
+    // ui/effects/LingGoDotWipeOverlay.tsx shouldn't be changed by sync-from-host
+    assert.equal(
+      readFileSync(join(mockRepo, 'ui/effects/LingGoDotWipeOverlay.tsx'), 'utf8').includes('// improved wipe'),
+      false
+    );
+
+    // push-back --items dot-wipe --apply must flow back to ui/effects/LingGoDotWipeOverlay.tsx!
+    const pbWipe = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['push-back', '--target', host, '--items', 'dot-wipe', '--apply'],
+      mockRepo
+    );
+    assert.equal(pbWipe.status, 0, pbWipe.stderr);
+    assert.equal(
+      readFileSync(join(mockRepo, 'ui/effects/LingGoDotWipeOverlay.tsx'), 'utf8').includes('// improved wipe'),
+      true
+    );
+    assert.equal(existsSync(join(mockRepo, 'src/components/linggo/LingGoDotWipeOverlay.tsx')), false);
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
+  }
+});

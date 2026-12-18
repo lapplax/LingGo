@@ -1,0 +1,1321 @@
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, posix, relative } from 'node:path';
+
+export const LOCK_FILENAME = 'linggo.lock.json';
+export const UI_LOCK_FILENAME = 'linggo-ui.lock.json';
+const IGNORED_NAMES = new Set(['.DS_Store', '__pycache__']);
+
+export class EngineError extends Error {
+  constructor(message, exitCode = 1) {
+    super(message);
+    this.name = 'EngineError';
+    this.exitCode = exitCode;
+  }
+}
+
+export function isIgnoredEntry(name) {
+  return IGNORED_NAMES.has(name) || name.endsWith('.pyc');
+}
+
+export function toPosix(p) {
+  return p.replaceAll('\\', '/');
+}
+
+export function validateSafeRelPath(relPath) {
+  if (typeof relPath !== 'string' || !relPath.trim()) {
+    throw new EngineError(`非法空路径：${String(relPath)}`);
+  }
+  const normalized = toPosix(relPath.trim());
+  if (
+    normalized.includes('\0') ||
+    normalized.startsWith('/') ||
+    /^[a-zA-Z]:/.test(normalized)
+  ) {
+    throw new EngineError(`拒绝越界绝对路径：${relPath}`);
+  }
+  const parts = normalized.split('/');
+  if (parts.some((seg) => seg === '' || seg === '.' || seg === '..')) {
+    throw new EngineError(`拒绝路径穿越或空段：${relPath}`);
+  }
+  return normalized;
+}
+
+export function assertNoSymlink(baseDir, relPath) {
+  const safe = validateSafeRelPath(relPath);
+  let cur = baseDir;
+  for (const part of safe.split('/')) {
+    cur = join(cur, part);
+    const st = lstatSync(cur, { throwIfNoEntry: false });
+    if (st?.isSymbolicLink()) {
+      throw new EngineError(`拒绝操作符号链接：${cur}`);
+    }
+  }
+  return safe;
+}
+
+export function sha256File(filePath) {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+export function loadRegistry(repoRoot) {
+  const regPath = join(repoRoot, 'registry.json');
+  if (!existsSync(regPath)) {
+    throw new EngineError(`缺少 registry.json：${regPath}`);
+  }
+  const reg = JSON.parse(readFileSync(regPath, 'utf8'));
+  if (!reg || typeof reg.items !== 'object') {
+    throw new EngineError('registry.json 格式无效：缺少 items 对象');
+  }
+  return reg;
+}
+
+export function resolveItems(registry, requestedIds) {
+  const visited = new Set();
+  const visiting = new Set();
+  const ordered = [];
+
+  function visit(id) {
+    if (visited.has(id)) return;
+    if (visiting.has(id)) {
+      throw new EngineError(`registryDependencies 存在循环依赖：${id}`);
+    }
+    const item = registry.items[id];
+    if (!item) {
+      throw new EngineError(`未知的 Registry Item：${id}`);
+    }
+    visiting.add(id);
+    for (const dep of item.registryDependencies || []) {
+      visit(dep);
+    }
+    visiting.delete(id);
+    visited.add(id);
+    ordered.push(id);
+  }
+
+  for (const id of requestedIds) {
+    visit(id);
+  }
+  return ordered;
+}
+
+export function resolveTargetPath(defaultTarget, lockOrState) {
+  const mapped = lockOrState?.pathMap?.[defaultTarget];
+  return typeof mapped === 'string' && mapped.trim()
+    ? validateSafeRelPath(mapped.trim())
+    : validateSafeRelPath(defaultTarget);
+}
+
+export function collectSourceDirFiles(repoRoot, sourceDirRel) {
+  const safeSourceDir = assertNoSymlink(repoRoot, sourceDirRel);
+  const absDir = join(repoRoot, safeSourceDir);
+  if (!existsSync(absDir)) {
+    throw new EngineError(`缺少上游目录：${safeSourceDir}`);
+  }
+  const out = [];
+  function walk(curDir) {
+    const entries = readdirSync(curDir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    for (const entry of entries) {
+      if (isIgnoredEntry(entry.name)) continue;
+      const full = join(curDir, entry.name);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) {
+        throw new EngineError(`拒绝打包上游符号链接：${full}`);
+      }
+      if (st.isDirectory()) {
+        walk(full);
+      } else if (st.isFile()) {
+        out.push(toPosix(relative(absDir, full)));
+      }
+    }
+  }
+  walk(absDir);
+  return out;
+}
+
+export function collectTargetDirFiles(targetRoot, dirTargetRel) {
+  const safeDir = assertNoSymlink(targetRoot, dirTargetRel);
+  const absDir = join(targetRoot, safeDir);
+  if (!existsSync(absDir)) return [];
+  const out = [];
+  function walk(curDir) {
+    const entries = readdirSync(curDir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    for (const entry of entries) {
+      if (isIgnoredEntry(entry.name)) continue;
+      const full = join(curDir, entry.name);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) {
+        throw new EngineError(`拒绝操作符号链接：${full}`);
+      }
+      if (st.isDirectory()) {
+        walk(full);
+      } else if (st.isFile()) {
+        out.push(toPosix(relative(targetRoot, full)));
+      }
+    }
+  }
+  walk(absDir);
+  return out;
+}
+
+function pruneEmptyDirs(absDir, stopAt) {
+  if (!existsSync(absDir) || absDir === stopAt) return;
+  const entries = readdirSync(absDir);
+  if (entries.length === 0) {
+    rmSync(absDir, { recursive: true, force: true });
+    pruneEmptyDirs(dirname(absDir), stopAt);
+  }
+}
+
+export function expandItemFiles(repoRoot, registry, itemId, lockOrState = null) {
+  const item = registry.items[itemId];
+  if (!item) throw new EngineError(`未知的 Registry Item：${itemId}`);
+  const itemOwnership = item.ownership || 'managed';
+  const files = [];
+  const dirEntries = [];
+
+  for (const spec of item.files || []) {
+    const kind = spec.kind || 'file';
+    const ownership = spec.ownership || itemOwnership;
+    const sourceRel = assertNoSymlink(repoRoot, spec.source);
+
+    if (kind === 'file') {
+      const defaultTarget = validateSafeRelPath(spec.target);
+      const target = resolveTargetPath(defaultTarget, lockOrState);
+      if (!existsSync(join(repoRoot, sourceRel))) {
+        throw new EngineError(`缺少上游文件：${sourceRel}`);
+      }
+      files.push({
+        itemId,
+        source: sourceRel,
+        defaultTarget,
+        target,
+        kind: 'file',
+        ownership,
+        dirTargetRoot: null,
+        sourceDir: null,
+      });
+    } else if (kind === 'dir') {
+      const defaultDirTarget = validateSafeRelPath(spec.target);
+      const dirTargetRoot = resolveTargetPath(defaultDirTarget, lockOrState);
+      const subFiles = collectSourceDirFiles(repoRoot, sourceRel);
+      dirEntries.push({
+        itemId,
+        sourceDir: sourceRel,
+        defaultDirTarget,
+        dirTargetRoot,
+        ownership,
+      });
+      for (const subRel of subFiles) {
+        const defaultSubTarget = posix.join(defaultDirTarget, subRel);
+        const mappedOverride = lockOrState?.pathMap?.[defaultSubTarget];
+        const target =
+          typeof mappedOverride === 'string' && mappedOverride.trim()
+            ? validateSafeRelPath(mappedOverride.trim())
+            : posix.join(dirTargetRoot, subRel);
+        files.push({
+          itemId,
+          source: posix.join(sourceRel, subRel),
+          defaultTarget: defaultSubTarget,
+          target,
+          kind: 'dir',
+          ownership,
+          dirTargetRoot,
+          sourceDir: sourceRel,
+        });
+      }
+    } else {
+      throw new EngineError(`未知的文件类型 kind=${kind}（item=${itemId}）`);
+    }
+  }
+
+  return { files, dirEntries };
+}
+
+export function expandItemsFiles(repoRoot, registry, itemIds, lockOrState = null, { allowTargetCollisions = false } = {}) {
+  const byTarget = new Map();
+  const dirRoots = new Map();
+
+  for (const itemId of itemIds) {
+    const { files, dirEntries } = expandItemFiles(repoRoot, registry, itemId, lockOrState);
+    for (const d of dirEntries) {
+      if (!dirRoots.has(d.dirTargetRoot)) {
+        dirRoots.set(d.dirTargetRoot, d);
+      }
+    }
+    for (const f of files) {
+      const existing = byTarget.get(f.target);
+      if (existing) {
+        if (existing.source !== f.source && !allowTargetCollisions) {
+          throw new EngineError(
+            `目标路径冲突：${f.target} 同时被 ${existing.itemId}(${existing.source}) 与 ${f.itemId}(${f.source}) 声明`
+          );
+        }
+        continue;
+      }
+      byTarget.set(f.target, f);
+    }
+  }
+
+  return {
+    files: Array.from(byTarget.values()),
+    dirRoots,
+  };
+}
+
+export function getRepoGitInfo(repoRoot, fallbackVersion) {
+  try {
+    const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    let tag = fallbackVersion;
+    try {
+      tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    } catch {
+      // fallback
+    }
+    return { commit, tag };
+  } catch {
+    return { commit: 'unknown', tag: fallbackVersion };
+  }
+}
+
+function readJsonIfExists(filePath) {
+  if (!existsSync(filePath)) return null;
+  return JSON.parse(readFileSync(filePath, 'utf8'));
+}
+
+export function readCombinedLockState(targetRoot, { preferUiLock = false } = {}) {
+  const linggoLock = readJsonIfExists(join(targetRoot, LOCK_FILENAME));
+  const uiLock = readJsonIfExists(join(targetRoot, UI_LOCK_FILENAME));
+  const activeLock = preferUiLock ? uiLock || linggoLock : linggoLock || uiLock;
+  if (!activeLock) return null;
+
+  const sourceLockType = preferUiLock
+    ? uiLock
+      ? 'linggo-ui'
+      : 'linggo'
+    : linggoLock
+      ? 'linggo'
+      : 'linggo-ui';
+
+  const items =
+    sourceLockType === 'linggo' && Array.isArray(linggoLock?.items)
+      ? linggoLock.items
+      : ['dot-wipe', 'ui-base'];
+
+  const pathMap = activeLock.pathMap || uiLock?.pathMap || linggoLock?.pathMap || undefined;
+  const verifyPaths =
+    activeLock.verifyPaths || uiLock?.verifyPaths || linggoLock?.verifyPaths || undefined;
+  const mode = activeLock.mode || uiLock?.mode || linggoLock?.mode || undefined;
+  const sha256 = {
+    ...(uiLock?.sha256 || {}),
+    ...(linggoLock?.sha256 || {}),
+    ...(activeLock?.sha256 || {}),
+  };
+
+  return {
+    raw: activeLock,
+    linggoLock,
+    uiLock,
+    sourceLockType,
+    items,
+    pathMap,
+    verifyPaths,
+    mode,
+    sha256,
+  };
+}
+
+export function writeUiLock(repoRoot, registry, targetRoot, prevUiLock = null, fallbackMeta = null) {
+  const { commit, tag } = getRepoGitInfo(repoRoot, registry.version);
+  const pathMap = prevUiLock?.pathMap || fallbackMeta?.pathMap;
+  const verifyPaths = prevUiLock?.verifyPaths || fallbackMeta?.verifyPaths;
+  const mode = prevUiLock?.mode || fallbackMeta?.mode;
+  const metaCtx = { pathMap, verifyPaths, mode };
+  const { files } = expandItemsFiles(repoRoot, registry, ['dot-wipe', 'ui-base'], metaCtx);
+
+  const sha256 = {};
+  const isCustomMode = Boolean(mode && mode !== 'nextjs-ui-shell' && prevUiLock?.sha256);
+  if (isCustomMode) {
+    for (const key of Object.keys(prevUiLock.sha256)) {
+      const dst = join(targetRoot, key);
+      if (existsSync(dst)) {
+        sha256[key] = sha256File(dst);
+      } else if (prevUiLock.sha256[key]) {
+        sha256[key] = prevUiLock.sha256[key];
+      }
+    }
+  }
+  for (const f of files) {
+    if (f.ownership !== 'managed') continue;
+    const dst = join(targetRoot, f.target);
+    if (existsSync(dst)) {
+      sha256[f.target] = sha256File(dst);
+    }
+  }
+
+  const lock = {
+    name: 'linggo-ui',
+    version: registry.version,
+    tag,
+    commit,
+    syncedAt: new Date().toISOString(),
+    ...(mode ? { mode } : {}),
+    ...(pathMap ? { pathMap } : {}),
+    ...(verifyPaths ? { verifyPaths } : {}),
+    sha256,
+  };
+  writeFileSync(join(targetRoot, UI_LOCK_FILENAME), JSON.stringify(lock, null, 2) + '\n', 'utf8');
+  return lock;
+}
+
+export function writeLinggoLock(
+  repoRoot,
+  registry,
+  targetRoot,
+  { itemIds, prevState = null, removedTargets = new Set() }
+) {
+  const { commit, tag } = getRepoGitInfo(repoRoot, registry.version);
+  const pathMap = prevState?.pathMap;
+  const verifyPaths = prevState?.verifyPaths;
+  const mode = prevState?.mode;
+  const metaCtx = { pathMap, verifyPaths, mode };
+
+  const mergedSet = new Set([...(prevState?.items || []), ...itemIds]);
+  const mergedItems = resolveItems(registry, Array.from(mergedSet));
+  const { files } = expandItemsFiles(repoRoot, registry, mergedItems, metaCtx);
+
+  const sha256 = { ...(prevState?.sha256 || {}) };
+  for (const rem of removedTargets) {
+    delete sha256[rem];
+  }
+  for (const f of files) {
+    if (f.ownership !== 'managed') continue;
+    const dst = join(targetRoot, f.target);
+    if (existsSync(dst)) {
+      sha256[f.target] = sha256File(dst);
+    } else {
+      delete sha256[f.target];
+    }
+  }
+
+  const lock = {
+    name: registry.name || 'linggo',
+    version: registry.version,
+    tag,
+    commit,
+    syncedAt: new Date().toISOString(),
+    items: mergedItems,
+    ...(mode ? { mode } : {}),
+    ...(pathMap ? { pathMap } : {}),
+    ...(verifyPaths ? { verifyPaths } : {}),
+    sha256,
+  };
+  writeFileSync(join(targetRoot, LOCK_FILENAME), JSON.stringify(lock, null, 2) + '\n', 'utf8');
+  return lock;
+}
+
+export function inspectHostDependencies(registry, targetRoot, itemIds) {
+  const pkgPath = join(targetRoot, 'package.json');
+  const requiredSet = new Set();
+  const optionalSet = new Set();
+  const systemSet = new Set();
+
+  for (const id of itemIds) {
+    const item = registry.items[id];
+    if (!item) continue;
+    for (const dep of item.dependencies || []) requiredSet.add(dep);
+    for (const dep of item.optionalDependencies || []) optionalSet.add(dep);
+    for (const dep of item.systemDependencies || []) systemSet.add(dep);
+  }
+
+  const systemDependencies = Array.from(systemSet);
+  if (!existsSync(pkgPath)) {
+    return {
+      hasPackageJson: false,
+      missingRequired: [],
+      missingOptional: [],
+      systemDependencies,
+    };
+  }
+
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const installed = {
+    ...(pkg.dependencies || {}),
+    ...(pkg.devDependencies || {}),
+    ...(pkg.peerDependencies || {}),
+  };
+
+  const missingRequired = Array.from(requiredSet).filter((name) => !installed[name]);
+  const missingOptional = Array.from(optionalSet).filter((name) => !installed[name]);
+
+  return {
+    hasPackageJson: true,
+    missingRequired,
+    missingOptional,
+    systemDependencies,
+  };
+}
+
+export function formatDependencyNotes(depCheck) {
+  const lines = [];
+  if (depCheck.missingRequired.length > 0) {
+    lines.push(`缺少必填 npm 依赖，请手动执行：npm install ${depCheck.missingRequired.join(' ')}`);
+  }
+  if (depCheck.missingOptional.length > 0) {
+    lines.push(
+      `可选 npm 依赖（按需安装）：npm install ${depCheck.missingOptional.join(' ')}`
+    );
+  }
+  if (depCheck.systemDependencies.length > 0) {
+    lines.push(`系统/外部依赖要求：${depCheck.systemDependencies.join(', ')}`);
+  }
+  return lines;
+}
+
+export function addItems({
+  repoRoot,
+  targetDir,
+  itemIds,
+  force = false,
+  dryRun = false,
+  noLock = false,
+}) {
+  const targetRoot = realpathSync(targetDir);
+  const registry = loadRegistry(repoRoot);
+  const requestedSet = new Set(itemIds);
+  const resolvedIds = resolveItems(registry, itemIds);
+  const prevState = readCombinedLockState(targetRoot);
+  const { files, dirRoots } = expandItemsFiles(repoRoot, registry, resolvedIds, prevState);
+
+  const prevItemsSet = new Set(prevState?.items || []);
+  const conflicts = [];
+  const plannedWrites = [];
+
+  for (const f of files) {
+    assertNoSymlink(targetRoot, f.target);
+    const dst = join(targetRoot, f.target);
+    if (existsSync(dst)) {
+      const isCleanInstalledTransitiveDep =
+        !noLock &&
+        !requestedSet.has(f.itemId) &&
+        prevItemsSet.has(f.itemId) &&
+        f.ownership === 'managed' &&
+        sha256File(dst) === sha256File(join(repoRoot, f.source));
+      if (isCleanInstalledTransitiveDep) {
+        continue;
+      }
+      if (!force) {
+        conflicts.push(f.target);
+      } else {
+        plannedWrites.push({ ...f, action: 'overwrite' });
+      }
+    } else {
+      plannedWrites.push({ ...f, action: 'create' });
+    }
+  }
+
+  if (conflicts.length > 0 && !force) {
+    throw new EngineError(
+      `目标文件已存在，禁止静默覆盖（加 --force 可先备份再覆盖）：\n  - ${conflicts.join('\n  - ')}`,
+      1
+    );
+  }
+
+  const depCheck = inspectHostDependencies(registry, targetRoot, resolvedIds);
+  if (dryRun) {
+    return {
+      dryRun: true,
+      targetRoot,
+      resolvedIds,
+      plannedWrites,
+      backupDir: null,
+      lockWritten: false,
+      depCheck,
+    };
+  }
+
+  let backupDir = null;
+  const overwrites = plannedWrites.filter((w) => w.action === 'overwrite');
+  if (overwrites.length > 0 && force) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    backupDir = join(targetRoot, '.linggo-backup', stamp);
+    const backedUpDirs = new Set();
+    for (const w of overwrites) {
+      if (w.dirTargetRoot && dirRoots.has(w.dirTargetRoot)) {
+        if (!backedUpDirs.has(w.dirTargetRoot)) {
+          const existingDir = join(targetRoot, w.dirTargetRoot);
+          if (existsSync(existingDir)) {
+            const bkp = join(backupDir, w.dirTargetRoot);
+            mkdirSync(dirname(bkp), { recursive: true });
+            cpSync(existingDir, bkp, { recursive: true });
+          }
+          backedUpDirs.add(w.dirTargetRoot);
+        }
+      }
+    }
+    for (const w of overwrites) {
+      if (w.dirTargetRoot && backedUpDirs.has(w.dirTargetRoot)) continue;
+      const dst = join(targetRoot, w.target);
+      if (existsSync(dst)) {
+        const bkp = join(backupDir, w.target);
+        mkdirSync(dirname(bkp), { recursive: true });
+        cpSync(dst, bkp);
+      }
+    }
+  }
+
+  for (const w of plannedWrites) {
+    const src = join(repoRoot, w.source);
+    const dst = join(targetRoot, w.target);
+    mkdirSync(dirname(dst), { recursive: true });
+    cpSync(src, dst);
+  }
+
+  let lockWritten = false;
+  let uiLockRefreshed = false;
+  if (!noLock) {
+    writeLinggoLock(repoRoot, registry, targetRoot, {
+      itemIds: resolvedIds,
+      prevState,
+    });
+    lockWritten = true;
+    if (
+      existsSync(join(targetRoot, UI_LOCK_FILENAME)) &&
+      (resolvedIds.includes('ui-base') || resolvedIds.includes('dot-wipe'))
+    ) {
+      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+      uiLockRefreshed = true;
+    }
+  }
+
+  return {
+    dryRun: false,
+    targetRoot,
+    resolvedIds,
+    plannedWrites,
+    backupDir,
+    lockWritten,
+    uiLockRefreshed,
+    depCheck,
+  };
+}
+
+export function syncItems({
+  repoRoot,
+  targetDir,
+  itemIds = null,
+  force = false,
+  dryRun = false,
+  noLock = false,
+  backupRootName = '.linggo-backup',
+  lockMode = 'auto',
+}) {
+  const targetRoot = realpathSync(targetDir);
+  const registry = loadRegistry(repoRoot);
+  const preferUiLock = lockMode === 'linggo-ui';
+  const prevState = readCombinedLockState(targetRoot, { preferUiLock });
+
+  let targetItemIds;
+  if (itemIds && itemIds.length > 0) {
+    if (!prevState && !force && lockMode !== 'linggo-ui') {
+      throw new EngineError(
+        '目标项目尚无锁文件（linggo.lock.json / linggo-ui.lock.json）。若要接管升级老项目，请同时传入 --items 与 --force。',
+        1
+      );
+    }
+    targetItemIds = resolveItems(registry, itemIds);
+  } else {
+    if (!prevState) {
+      throw new EngineError(
+        '缺少 linggo.lock.json（或 linggo-ui.lock.json），请先运行 add 或显式指定 --items <item...> --force',
+        1
+      );
+    }
+    targetItemIds = resolveItems(registry, prevState.items);
+  }
+
+  const { files: expandedFiles, dirRoots } = expandItemsFiles(
+    repoRoot,
+    registry,
+    targetItemIds,
+    prevState
+  );
+
+  // Build merged expected set for dirRoots across targetItemIds + any already-installed items
+  const allExpectedItems = resolveItems(
+    registry,
+    Array.from(new Set([...(prevState?.items || []), ...targetItemIds]))
+  );
+  const { files: allExpectedFiles } = expandItemsFiles(
+    repoRoot,
+    registry,
+    allExpectedItems,
+    prevState
+  );
+  const expectedTargetSet = new Set(allExpectedFiles.map((f) => f.target));
+
+  const managedFiles = expandedFiles.filter((f) => f.ownership === 'managed');
+  const skippedOwned = expandedFiles.filter((f) => f.ownership === 'owned').map((f) => f.target);
+
+  const dirtyFiles = [];
+  const toUpdate = [];
+  const orphanFiles = [];
+  const touchedDirRoots = new Set();
+
+  for (const f of managedFiles) {
+    assertNoSymlink(targetRoot, f.target);
+    const src = join(repoRoot, f.source);
+    const dst = join(targetRoot, f.target);
+    const srcHash = sha256File(src);
+
+    if (!existsSync(dst)) {
+      toUpdate.push({ ...f, reason: 'missing' });
+      if (f.dirTargetRoot) touchedDirRoots.add(f.dirTargetRoot);
+      continue;
+    }
+
+    const dstHash = sha256File(dst);
+    if (dstHash === srcHash) continue;
+
+    const lockedHash = prevState?.sha256?.[f.target] ?? prevState?.sha256?.[f.defaultTarget];
+    if (!lockedHash || dstHash !== lockedHash) {
+      dirtyFiles.push(f.target);
+      toUpdate.push({ ...f, reason: 'dirty' });
+    } else {
+      toUpdate.push({ ...f, reason: 'clean-upgrade' });
+    }
+    if (f.dirTargetRoot) touchedDirRoots.add(f.dirTargetRoot);
+  }
+
+  for (const [dirTargetRoot, dirInfo] of dirRoots.entries()) {
+    if (dirInfo.ownership !== 'managed') continue;
+    const diskFiles = collectTargetDirFiles(targetRoot, dirTargetRoot);
+    for (const rel of diskFiles) {
+      if (!expectedTargetSet.has(rel)) {
+        const trackedHash = prevState?.sha256?.[rel];
+        const diskHash = sha256File(join(targetRoot, rel));
+        if (trackedHash && diskHash !== trackedHash) {
+          dirtyFiles.push(rel);
+        }
+        orphanFiles.push({ target: rel, dirTargetRoot, trackedHash, diskHash });
+        touchedDirRoots.add(dirTargetRoot);
+      }
+    }
+  }
+
+  const depCheck = inspectHostDependencies(registry, targetRoot, targetItemIds);
+
+  if (dirtyFiles.length > 0 && !force) {
+    if (dryRun) {
+      return {
+        dryRun: true,
+        blockedByDirty: true,
+        exitCode: 2,
+        targetRoot,
+        targetItemIds,
+        dirtyFiles,
+        toUpdate,
+        orphanFiles,
+        skippedOwned,
+        backupDir: null,
+        depCheck,
+      };
+    }
+    const err = new EngineError(
+      `检测到目标项目对受控文件有本地修改，已拦停同步（防覆盖）：\n  - ${dirtyFiles.join('\n  - ')}`,
+      2
+    );
+    err.dirtyFiles = dirtyFiles;
+    throw err;
+  }
+
+  if (dryRun) {
+    return {
+      dryRun: true,
+      blockedByDirty: false,
+      exitCode: 0,
+      targetRoot,
+      targetItemIds,
+      dirtyFiles,
+      toUpdate,
+      orphanFiles,
+      skippedOwned,
+      backupDir: null,
+      depCheck,
+    };
+  }
+
+  let backupDir = null;
+  const needBackup =
+    force && (dirtyFiles.length > 0 || orphanFiles.length > 0 || touchedDirRoots.size > 0);
+  if (needBackup) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    backupDir = join(targetRoot, backupRootName, stamp);
+    const backedUpDirs = new Set();
+
+    for (const dirTargetRoot of touchedDirRoots) {
+      const existingDir = join(targetRoot, dirTargetRoot);
+      if (existsSync(existingDir)) {
+        const bkp = join(backupDir, dirTargetRoot);
+        mkdirSync(dirname(bkp), { recursive: true });
+        cpSync(existingDir, bkp, { recursive: true });
+        backedUpDirs.add(dirTargetRoot);
+      }
+    }
+
+    for (const rel of dirtyFiles) {
+      const parentDir = Array.from(backedUpDirs).find(
+        (d) => rel === d || rel.startsWith(d + '/')
+      );
+      if (parentDir) continue;
+      const dst = join(targetRoot, rel);
+      if (existsSync(dst)) {
+        const bkp = join(backupDir, rel);
+        mkdirSync(dirname(bkp), { recursive: true });
+        cpSync(dst, bkp);
+      }
+    }
+  }
+
+  const removedSet = new Set();
+  for (const orph of orphanFiles) {
+    const absOrph = join(targetRoot, orph.target);
+    const dirAbs = join(targetRoot, orph.dirTargetRoot);
+    const isCleanTracked = Boolean(orph.trackedHash && orph.diskHash === orph.trackedHash);
+    if (force || isCleanTracked) {
+      rmSync(absOrph, { force: true });
+      pruneEmptyDirs(dirname(absOrph), dirAbs);
+      removedSet.add(orph.target);
+    }
+  }
+
+  for (const item of toUpdate) {
+    const src = join(repoRoot, item.source);
+    const dst = join(targetRoot, item.target);
+    mkdirSync(dirname(dst), { recursive: true });
+    cpSync(src, dst);
+  }
+
+  let lockWritten = false;
+  let uiLockRefreshed = false;
+  if (!noLock) {
+    if (lockMode === 'linggo-ui') {
+      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+      uiLockRefreshed = true;
+      if (existsSync(join(targetRoot, LOCK_FILENAME))) {
+        writeLinggoLock(repoRoot, registry, targetRoot, {
+          itemIds: ['dot-wipe', 'ui-base'],
+          prevState: readCombinedLockState(targetRoot, { preferUiLock: false }),
+          removedTargets: removedSet,
+        });
+        lockWritten = true;
+      }
+    } else {
+      writeLinggoLock(repoRoot, registry, targetRoot, {
+        itemIds: targetItemIds,
+        prevState,
+        removedTargets: removedSet,
+      });
+      lockWritten = true;
+      if (
+        existsSync(join(targetRoot, UI_LOCK_FILENAME)) &&
+        (targetItemIds.includes('ui-base') || targetItemIds.includes('dot-wipe'))
+      ) {
+        writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+        uiLockRefreshed = true;
+      }
+    }
+  }
+
+  return {
+    dryRun: false,
+    blockedByDirty: false,
+    exitCode: 0,
+    targetRoot,
+    targetItemIds,
+    dirtyFiles,
+    toUpdate,
+    orphanFiles: orphanFiles.filter((o) => removedSet.has(o.target)),
+    skippedOwned,
+    backupDir,
+    lockWritten,
+    uiLockRefreshed,
+    depCheck,
+  };
+}
+
+export function diffItems({ repoRoot, targetDir, itemIds = null }) {
+  const targetRoot = realpathSync(targetDir);
+  const registry = loadRegistry(repoRoot);
+  const prevState = readCombinedLockState(targetRoot);
+
+  let targetItemIds;
+  if (itemIds && itemIds.length > 0) {
+    targetItemIds = resolveItems(registry, itemIds);
+  } else if (prevState) {
+    targetItemIds = resolveItems(registry, prevState.items);
+  } else {
+    throw new EngineError('缺少锁文件，请先运行 add 或传入 --items <item...>', 1);
+  }
+
+  const { files, dirRoots } = expandItemsFiles(repoRoot, registry, targetItemIds, prevState);
+  const managedFiles = files.filter((f) => f.ownership === 'managed');
+  const skippedOwned = files.filter((f) => f.ownership === 'owned').map((f) => f.target);
+  const expectedTargetSet = new Set(files.map((f) => f.target));
+
+  const missing = [];
+  const modified = [];
+  const dirty = [];
+  const cleanUpgrade = [];
+  const orphans = [];
+
+  for (const f of managedFiles) {
+    const srcHash = sha256File(join(repoRoot, f.source));
+    const dst = join(targetRoot, f.target);
+    if (!existsSync(dst)) {
+      missing.push(f.target);
+      continue;
+    }
+    const dstHash = sha256File(dst);
+    if (dstHash !== srcHash) {
+      modified.push(f.target);
+      const lockedHash = prevState?.sha256?.[f.target] ?? prevState?.sha256?.[f.defaultTarget];
+      if (!lockedHash || dstHash !== lockedHash) {
+        dirty.push(f.target);
+      } else {
+        cleanUpgrade.push(f.target);
+      }
+    }
+  }
+
+  for (const [dirTargetRoot, dirInfo] of dirRoots.entries()) {
+    if (dirInfo.ownership !== 'managed') continue;
+    for (const rel of collectTargetDirFiles(targetRoot, dirTargetRoot)) {
+      if (!expectedTargetSet.has(rel)) {
+        orphans.push(rel);
+      }
+    }
+  }
+
+  return {
+    targetRoot,
+    targetItemIds,
+    missing,
+    modified,
+    dirty,
+    cleanUpgrade,
+    orphans,
+    skippedOwned,
+  };
+}
+
+export function pushBackItems({
+  repoRoot,
+  targetDir,
+  itemIds = null,
+  apply = false,
+  preferUiLock = false,
+  scopeDirRel = null,
+  deleteRemovedInKit = false,
+}) {
+  const targetRoot = realpathSync(targetDir);
+  const registry = loadRegistry(repoRoot);
+  const prevState = readCombinedLockState(targetRoot, { preferUiLock });
+
+  let targetItemIds;
+  if (itemIds && itemIds.length > 0) {
+    for (const id of itemIds) {
+      if (!registry.items[id]) throw new EngineError(`未知的 Registry Item：${id}`);
+    }
+    targetItemIds = itemIds;
+  } else if (prevState) {
+    targetItemIds = prevState.items;
+  } else {
+    throw new EngineError('缺少锁文件，请传入 --items <item...>', 1);
+  }
+
+  const selectedSet = new Set(targetItemIds);
+  const otherIds = Object.keys(registry.items).filter((id) => !selectedSet.has(id));
+  const otherExpanded = expandItemsFiles(repoRoot, registry, otherIds, prevState, { allowTargetCollisions: true });
+  const claimedByOthers = new Map();
+  for (const f of otherExpanded.files) {
+    claimedByOthers.set(f.target, f);
+  }
+
+  const { files: selectedFiles, dirRoots } = expandItemsFiles(
+    repoRoot,
+    registry,
+    targetItemIds,
+    prevState
+  );
+  const managedFiles = selectedFiles.filter((f) => {
+    if (f.ownership !== 'managed') return false;
+    if (scopeDirRel) {
+      return f.target === scopeDirRel || f.target.startsWith(scopeDirRel + '/');
+    }
+    return true;
+  });
+
+  const modified = [];
+  const added = [];
+  const removed = [];
+  const missingInHost = [];
+  const skippedForeign = [];
+  const expectedInDir = new Set(managedFiles.map((f) => f.target));
+
+  for (const f of managedFiles) {
+    const hostFile = join(targetRoot, f.target);
+    const kitFile = join(repoRoot, f.source);
+    if (!existsSync(hostFile)) {
+      missingInHost.push(f);
+      if (deleteRemovedInKit && f.kind === 'dir') {
+        removed.push(f);
+      }
+      continue;
+    }
+    const hostHash = sha256File(hostFile);
+    const kitHash = existsSync(kitFile) ? sha256File(kitFile) : null;
+    if (hostHash !== kitHash) {
+      modified.push(f);
+    }
+  }
+
+  for (const [dirTargetRoot, dirInfo] of dirRoots.entries()) {
+    if (dirInfo.ownership !== 'managed') continue;
+    if (scopeDirRel && dirTargetRoot !== scopeDirRel) continue;
+    const hostDirFiles = collectTargetDirFiles(targetRoot, dirTargetRoot);
+    for (const rel of hostDirFiles) {
+      if (expectedInDir.has(rel)) continue;
+      const foreign = claimedByOthers.get(rel);
+      if (foreign) {
+        const hostHash = sha256File(join(targetRoot, rel));
+        const foreignKitFile = join(repoRoot, foreign.source);
+        const foreignKitHash = existsSync(foreignKitFile) ? sha256File(foreignKitFile) : null;
+        skippedForeign.push({
+          target: rel,
+          ownerItemId: foreign.itemId,
+          source: foreign.source,
+          changed: hostHash !== foreignKitHash,
+        });
+        continue;
+      }
+      const subRel = rel.slice(dirTargetRoot.length + 1);
+      added.push({
+        itemId: dirInfo.itemId,
+        target: rel,
+        source: posix.join(dirInfo.sourceDir, subRel),
+        kind: 'dir',
+        ownership: 'managed',
+      });
+    }
+  }
+
+  if (apply) {
+    for (const item of [...added, ...modified]) {
+      const hostFile = join(targetRoot, item.target);
+      const kitFile = join(repoRoot, item.source);
+      mkdirSync(dirname(kitFile), { recursive: true });
+      cpSync(hostFile, kitFile);
+    }
+    if (deleteRemovedInKit) {
+      for (const item of removed) {
+        rmSync(join(repoRoot, item.source), { force: true });
+      }
+    }
+  }
+
+  return {
+    targetRoot,
+    targetItemIds,
+    modified,
+    added,
+    removed,
+    missingInHost,
+    skippedForeign,
+    applied: apply,
+  };
+}
+
+function toStringArray(value, fallback) {
+  if (typeof value === 'string' && value.trim()) return [value.trim()];
+  if (Array.isArray(value)) {
+    const cleaned = value.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim());
+    if (cleaned.length > 0) return cleaned;
+  }
+  return fallback;
+}
+
+function findNextAppLayouts(baseDir) {
+  const found = [];
+  const appDir = join(baseDir, 'src/app');
+  if (!existsSync(appDir)) return found;
+  function walk(dir) {
+    for (const name of readdirSync(dir)) {
+      if (name === 'node_modules' || name === '.next') continue;
+      const full = join(dir, name);
+      const st = statSync(full);
+      if (st.isDirectory()) {
+        walk(full);
+      } else if (st.isFile() && /^layout\.(tsx|jsx)$/.test(name)) {
+        found.push(toPosix(full.slice(baseDir.length + 1)));
+      }
+    }
+  }
+  walk(appDir);
+  return found.sort();
+}
+
+function buildRegistryUpstreamResolver(repoRoot, registry, state) {
+  const allIds = Object.keys(registry.items);
+  const { files } = expandItemsFiles(repoRoot, registry, allIds, state, { allowTargetCollisions: true });
+  const managedFiles = files.filter((f) => f.ownership === 'managed');
+
+  const byTarget = new Map();
+  const byDefaultTarget = new Map();
+  const byBasename = new Map();
+
+  for (const f of managedFiles) {
+    byTarget.set(f.target, f);
+    byDefaultTarget.set(f.defaultTarget, f);
+    const base = posix.basename(f.source);
+    if (!byBasename.has(base)) byBasename.set(base, []);
+    byBasename.get(base).push(f);
+  }
+
+  return function findUpstreamForCustomTarget(relTarget) {
+    const norm = toPosix(relTarget);
+    if (byTarget.has(norm)) return byTarget.get(norm).source;
+    if (byDefaultTarget.has(norm)) return byDefaultTarget.get(norm).source;
+
+    const baseName = posix.basename(norm);
+    const legacyComponentCandidate = join(repoRoot, 'src/components/linggo', baseName);
+    if (existsSync(legacyComponentCandidate)) {
+      return posix.join('src/components/linggo', baseName);
+    }
+
+    const candidates = byBasename.get(baseName) || [];
+    if (candidates.length === 1) {
+      return candidates[0].source;
+    }
+    if (candidates.length > 1) {
+      let best = null;
+      let bestScore = 0;
+      const normParts = norm.split('/').reverse();
+      for (const cand of candidates) {
+        const candParts = cand.target.split('/').reverse();
+        let score = 0;
+        while (
+          score < normParts.length &&
+          score < candParts.length &&
+          normParts[score] === candParts[score]
+        ) {
+          score += 1;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      if (best && bestScore >= 2) return best.source;
+    }
+    return null;
+  };
+}
+
+export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock = false }) {
+  const targetRoot = realpathSync(targetDir);
+  const registry = loadRegistry(repoRoot);
+  const state = readCombinedLockState(targetRoot, { preferUiLock });
+  const errors = [];
+  const warnings = [];
+
+  if (!state) {
+    errors.push('缺少 linggo.lock.json / linggo-ui.lock.json（请先运行 add / init / sync）');
+  }
+
+  const lock = state?.raw || null;
+  const isCustomMode = Boolean(
+    lock?.mode && lock.mode !== 'nextjs-ui-shell' && lock?.sha256 && typeof lock.sha256 === 'object'
+  );
+
+  let customCheckedCount = 0;
+  let verifiedItems = [];
+
+  if (isCustomMode) {
+    const resolveUpstream = buildRegistryUpstreamResolver(repoRoot, registry, state);
+    for (const [relTarget, lockedHash] of Object.entries(lock.sha256)) {
+      customCheckedCount += 1;
+      const dst = join(targetRoot, relTarget);
+      if (!existsSync(dst)) {
+        errors.push(`缺少受控 UI 文件：${relTarget}`);
+        continue;
+      }
+      const actualHash = sha256File(dst);
+      if (lockedHash && actualHash !== lockedHash) {
+        warnings.push(`本地已偏离 lockfile 哈希：${relTarget}（若为通用优化请 push-back）`);
+      }
+      const upstreamRel = resolveUpstream(relTarget);
+      if (upstreamRel && existsSync(join(repoRoot, upstreamRel))) {
+        const kitHash = sha256File(join(repoRoot, upstreamRel));
+        if (actualHash !== kitHash) {
+          warnings.push(`与当前 linggo 上游版本不一致：${relTarget}（上游：${upstreamRel}）`);
+        }
+      }
+    }
+  } else if (state) {
+    verifiedItems = itemIds && itemIds.length > 0
+      ? resolveItems(registry, itemIds)
+      : resolveItems(registry, state.items);
+
+    const { files } = expandItemsFiles(repoRoot, registry, verifiedItems, state);
+    const managedFiles = files.filter((f) => f.ownership === 'managed');
+
+    for (const f of managedFiles) {
+      const dst = join(targetRoot, f.target);
+      if (!existsSync(dst)) {
+        errors.push(`缺少受控文件：${f.target}`);
+        continue;
+      }
+      const actualHash = sha256File(dst);
+      const kitHash = sha256File(join(repoRoot, f.source));
+      const lockedHash = state?.sha256?.[f.target] ?? state?.sha256?.[f.defaultTarget];
+      if (lockedHash && actualHash !== lockedHash) {
+        warnings.push(`本地已偏离 lockfile 哈希：${f.target}（若为通用优化请 push-back）`);
+      }
+      if (actualHash !== kitHash) {
+        warnings.push(`与当前 linggo 上游版本不一致：${f.target}`);
+      }
+    }
+
+    if (verifiedItems.includes('ui-base')) {
+      const verifyRules = registry.items['ui-base']?.verifyRules || {};
+      const globalsCssList = toStringArray(state?.verifyPaths?.globalsCss, ['src/app/globals.css']);
+      const existingGlobals = globalsCssList.filter((rel) => existsSync(join(targetRoot, rel)));
+      if (existingGlobals.length === 0) {
+        errors.push(`缺少全局样式入口（已检查：${globalsCssList.join(', ')}）`);
+      } else {
+        for (const rel of existingGlobals) {
+          const css = readFileSync(join(targetRoot, rel), 'utf8');
+          for (const imp of verifyRules.globalsCssImports || []) {
+            if (!css.includes(imp)) errors.push(`${rel} 未引入 ${imp}`);
+          }
+        }
+      }
+
+      let layoutCandidates = toStringArray(state?.verifyPaths?.layout, ['src/app/layout.tsx']);
+      let existingLayouts = layoutCandidates.filter((rel) => existsSync(join(targetRoot, rel)));
+      if (existingLayouts.length === 0 && !state?.verifyPaths?.layout) {
+        const discovered = findNextAppLayouts(targetRoot);
+        if (discovered.length > 0) {
+          layoutCandidates = discovered;
+          existingLayouts = discovered;
+        }
+      }
+      if (existingLayouts.length === 0) {
+        errors.push(`缺少布局入口（已检查：${layoutCandidates.join(', ')}）`);
+      } else {
+        const layoutTexts = existingLayouts.map((rel) => readFileSync(join(targetRoot, rel), 'utf8'));
+        const combinedLayout = layoutTexts.join('\n');
+        for (const token of verifyRules.layoutContains || []) {
+          if (!combinedLayout.includes(token)) {
+            errors.push(`布局入口（${existingLayouts.join(', ')}）缺少 ${token}`);
+          }
+        }
+      }
+    }
+  }
+
+  const verifyRulesDrawer =
+    verifiedItems.includes('ui-base') &&
+    Boolean(registry.items['ui-base']?.verifyRules?.requireRealLingGoDrawer);
+
+  const requireDrawer =
+    typeof state?.verifyPaths?.requireRealLingGoDrawer === 'boolean'
+      ? state.verifyPaths.requireRealLingGoDrawer
+      : isCustomMode
+        ? false
+        : verifyRulesDrawer;
+
+  if (requireDrawer) {
+    const scanDirs = toStringArray(state?.verifyPaths?.drawerScanDirs, ['src']);
+    let foundDrawerMount = false;
+    function walk(dir) {
+      if (!existsSync(dir) || foundDrawerMount) return;
+      for (const name of readdirSync(dir)) {
+        if (name === 'linggo' || name === 'node_modules' || name === '.next' || name === 'dist') {
+          continue;
+        }
+        const full = join(dir, name);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          walk(full);
+        } else if (st.isFile() && /\.(tsx|jsx)$/.test(name)) {
+          const text = readFileSync(full, 'utf8');
+          if (text.includes('<LingGoDrawer')) {
+            foundDrawerMount = true;
+            return;
+          }
+        }
+      }
+    }
+    for (const relDir of scanDirs) {
+      walk(join(targetRoot, relDir));
+      if (foundDrawerMount) break;
+    }
+    if (!foundDrawerMount) {
+      errors.push(
+        `未检测到原版 <LingGoDrawer /> 挂载（已扫描：${scanDirs.join(', ')}；禁止用 Mantine Drawer 手写替代 AI 助手）`
+      );
+    }
+  }
+
+  const adapterStores = toStringArray(state?.verifyPaths?.adapterStore, [
+    'src/lib/linggo-adapter/store.ts',
+  ]);
+  for (const relStore of adapterStores) {
+    const adapterStorePath = join(targetRoot, relStore);
+    if (existsSync(adapterStorePath)) {
+      const storeText = readFileSync(adapterStorePath, 'utf8');
+      if (storeText.includes('__linggoKitStore')) {
+        errors.push(
+          `检测到 ${relStore} 仍在使用内存版 __linggoKitStore（接入 Agent 必须使用数据库持久化，如 MySQL / PostgreSQL / SQLite）`
+        );
+      }
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    targetRoot,
+    errors,
+    warnings,
+    isCustomMode,
+    mode: lock?.mode,
+    customCheckedCount,
+    verifiedItems,
+  };
+}

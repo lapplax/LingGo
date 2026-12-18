@@ -1,6 +1,6 @@
 {
   "name": "linggo-kit",
-  "version": "1.4.5",
+  "version": "1.5.0",
   "description": "开箱即用的 LingGo AI Agent 套件（零业务耦合内核 + React/Mantine 抽屉 UI + Next.js App Router 路由模板）",
   "requiredDependencies": {
     "@earendil-works/pi-agent-core": "^1.8.0",

@@ -1,6 +1,6 @@
 # Live Viewport Addon (`addons/live-viewport`)
 
-面向真机测试、模拟器自动化与实时画面观测场景的可选插件，与普通后台的核心 `ui-shell` 完全解耦。
+面向真机测试、模拟器自动化与实时画面观测场景的可选插件，与普通后台的核心 `ui/` 视觉底座（`ui-base`）完全解耦。
 
 ## 包含文件
 
@@ -17,5 +17,8 @@
 
 ## 快速复用
 
-1. 将 `LiveViewportCard.tsx` 复制到目标项目 `src/components/common/LiveViewportCard.tsx`。
-2. 将 `mjpeg-stream.ts` 复制到 `src/lib/device/mjpeg-stream.ts`，在 `src/app/api/device/stream/route.ts` 中调用 `createMjpegStreamResponse(req.signal, { ... })`。
+1. 执行统一 CLI 一键安装（自动落盘 `src/components/common/LiveViewportCard.tsx` 与 `src/lib/device/mjpeg-stream.ts`）：
+   ```bash
+   node scripts/linggo.mjs add addon-live-viewport --target <目标项目>
+   ```
+2. 在 `src/app/api/device/stream/route.ts` 中调用 `createMjpegStreamResponse(req.signal, { ... })`。
