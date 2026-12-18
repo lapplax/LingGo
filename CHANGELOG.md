@@ -1,5 +1,12 @@
 # LingGo Kit 变更记录
 
+## 1.4.1 · 2026-12-18
+
+新增零业务耦合的通用后台表单控件可选插件包（`addons/admin-controls/`）。
+
+- **通用后台表单控件包（`addons/admin-controls/`）**：新增单时间点选择器 `DatePicker`（日历、时分秒微调、快捷项）、时间范围选择器 `DateRangePicker`（14 组常用预设区间）、零依赖多时区实时换算提示条 `TimezoneTip`、多分组标签页单/多选器 `GroupedSelect`（搜索、全选本组、直填 ID 回车追加与计数角标）、分段切换+文本输入组合查询框 `MultiTypeInput`、多语言标签页表单容器 `MultiLangTabs`（已填圆点提示与必填校验）及配套微动效样式 `controls.css`。
+- **插件总览更新**：`addons/README.md` 同步更新至 9 个按需可选插件；本次未改动 `ui-shell/` 受控壳层文件（保持 `1.4.0`）。
+
 ## 1.4.0 · 2026-12-17
 
 统一收口仓库总版本、`ui-shell` 壳层版本与今日全部新增能力（`v1.4.0` 正式发布，对齐 `ui-shell` `1.4.0`）。
