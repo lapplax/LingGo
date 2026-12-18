@@ -10,3 +10,10 @@ dist/
 
 __pycache__/
 *.pyc
+
+# LingGo Demo showcase runtime artifacts
+demo/node_modules/
+demo/.next/
+demo/.data/
+demo/public/uploads/
+demo/next-env.d.ts

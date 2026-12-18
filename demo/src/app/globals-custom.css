@@ -1,0 +1,1447 @@
+:root {
+  --background: #fcfbf7;
+  --foreground: #171717;
+  --primary-gold: #ffd835;
+  --primary-amber: #f59e0b;
+  /* 默认 mt.ai 极简黑白主题：Mantine 主操作色令牌（亮色：柔和炭灰，避免纯黑按钮过重） */
+  --bbg-mtai-primary-bg: #363633;
+  --bbg-mtai-primary-hover: #242422;
+  --bbg-mtai-primary-fg: #fafafa;
+  --bbg-mtai-light-bg: rgba(23, 23, 22, 0.07);
+  --bbg-mtai-light-hover: rgba(23, 23, 22, 0.13);
+  --bbg-mtai-light-fg: #171716;
+  --bbg-mtai-border: #d4d4d1;
+  /* 骨架屏主题同步令牌（默认 mt.ai 极简黑白 · 亮色） */
+  --bbg-skel-card-bg: rgba(255, 255, 255, 0.92);
+  --bbg-skel-card-border: #e5e5e2;
+  --bbg-skel-sub-bg: rgba(245, 245, 243, 0.82);
+  --bbg-skel-accent: #171716;
+  --bbg-skel-accent-bg: rgba(23, 23, 22, 0.06);
+  --bbg-skel-accent-border: rgba(23, 23, 22, 0.28);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+/* 加入我们职位列表页右侧自定义细轨明黄拖条（还原 4-加入我们---1.jpg 设计稿） */
+.bbg-job-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #ffd31a #eeeeee;
+}
+.bbg-job-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.bbg-job-scroll::-webkit-scrollbar-track {
+  background: #eeeeee;
+  border-radius: 9999px;
+}
+.bbg-job-scroll::-webkit-scrollbar-thumb {
+  background: #ffd31a;
+  border-radius: 9999px;
+}
+.bbg-job-scroll::-webkit-scrollbar-thumb:hover {
+  background: #f5b800;
+}
+
+@keyframes bbg-tab-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-bbg-tab-enter {
+  animation: bbg-tab-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ================= 加入我们：六大岗位卡片微交互动效 ================= */
+@keyframes bbg-gear-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bbg-cube-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+}
+
+@keyframes bbg-palette-rock {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+  70% {
+    transform: rotate(4deg) scale(1.02);
+  }
+}
+
+@keyframes bbg-card-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.bbg-icon-gear-active {
+  animation: bbg-gear-spin 11s linear infinite;
+}
+
+.bbg-icon-cube-active {
+  animation: bbg-cube-float 2.8s ease-in-out infinite;
+}
+
+.bbg-icon-palette-active {
+  animation: bbg-palette-rock 2.6s ease-in-out infinite;
+}
+
+.bbg-card-sheen-sweep {
+  animation: bbg-card-sheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bbg-job-card-active {
+  box-shadow: 0 12px 22px -6px rgba(217, 130, 12, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bbg-tab-enter,
+  .bbg-icon-gear-active,
+  .bbg-icon-cube-active,
+  .bbg-icon-palette-active,
+  .bbg-card-sheen-sweep {
+    animation: none !important;
+  }
+}
+
+/* ================= 后台管理系统 亮色/暗色主题（默认对齐 mt.ai 极简炭黑；极简蓝保留为可选） ================= */
+/* 仅 /admin 引入了 .bbg-admin-body 与 Mantine ColorSchemeScript，严格只作用于后台，不影响前台官网 */
+body.bbg-admin-body {
+  background-color: #fafafa;
+  color: #171716;
+}
+
+body.bbg-admin-body .bg-\[\#fcfbf7\],
+body.bbg-admin-body .bg-\[\#f8fafc\] {
+  background-color: #fafafa !important;
+}
+
+body.bbg-admin-body .bg-\[\#fffdf4\],
+body.bbg-admin-body .bg-\[\#fffdf0\] {
+  background-color: #f5f5f3 !important;
+}
+
+body.bbg-admin-body .bg-\[\#fff8d6\],
+body.bbg-admin-body .bg-\[\#fff3bf\] {
+  background-color: #ecece9 !important;
+}
+
+body.bbg-admin-body .border-\[\#ece6d8\],
+body.bbg-admin-body .border-\[\#e6decb\],
+body.bbg-admin-body .border-\[\#dfd6be\] {
+  border-color: #e5e5e2 !important;
+}
+
+/* 可选主题：极简蓝（亮色） */
+:root[data-admin-theme="blue"] {
+  --mantine-color-blue-0: #eff6ff;
+  --mantine-color-blue-1: #dbeafe;
+  --mantine-color-blue-2: #bfdbfe;
+  --mantine-color-blue-3: #93c5fd;
+  --mantine-color-blue-4: #60a5fa;
+  --mantine-color-blue-5: #3b82f6;
+  --mantine-color-blue-6: #2563eb;
+  --mantine-color-blue-7: #1d4ed8;
+  --mantine-color-blue-8: #1e40af;
+  --mantine-color-blue-9: #1e3a8a;
+  --mantine-color-dark-0: #e2e8f0;
+  --mantine-color-dark-1: #cbd5e1;
+  --mantine-color-dark-2: #94a3b8;
+  --mantine-color-dark-3: #64748b;
+  --mantine-color-dark-4: #334155;
+  --mantine-color-dark-5: #253046;
+  --mantine-color-dark-6: #1a2234;
+  --mantine-color-dark-7: #141a26;
+  --mantine-color-dark-8: #0f131a;
+  --mantine-color-dark-9: #090c12;
+  --bbg-mtai-primary-bg: #2563eb;
+  --bbg-mtai-primary-hover: #1d4ed8;
+  --bbg-mtai-primary-fg: #ffffff;
+  --bbg-mtai-light-bg: rgba(37, 99, 235, 0.1);
+  --bbg-mtai-light-hover: rgba(37, 99, 235, 0.16);
+  --bbg-mtai-light-fg: #1d4ed8;
+  --bbg-mtai-border: rgba(37, 99, 235, 0.35);
+  --bbg-skel-card-bg: rgba(255, 255, 255, 0.92);
+  --bbg-skel-card-border: rgba(226, 232, 240, 0.9);
+  --bbg-skel-sub-bg: rgba(248, 250, 252, 0.85);
+  --bbg-skel-accent: #2563eb;
+  --bbg-skel-accent-bg: rgba(239, 246, 255, 0.9);
+  --bbg-skel-accent-border: rgba(59, 130, 246, 0.4);
+}
+
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#f8fafc\] {
+  background-color: #f8fafc !important;
+}
+
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#fffdf4\],
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#fffdf0\] {
+  background-color: #eff6ff !important;
+}
+
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#fff8d6\],
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .bg-\[\#fff3bf\] {
+  background-color: #dbeafe !important;
+}
+
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .border-\[\#ece6d8\],
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .border-\[\#e6decb\],
+:root[data-admin-theme="blue"]:not([data-mantine-color-scheme="dark"]) body.bbg-admin-body .border-\[\#dfd6be\] {
+  border-color: #e2e8f0 !important;
+}
+
+/* 默认主题（mt.ai 极简黑白 · 暗色） */
+:root[data-mantine-color-scheme="dark"] {
+  --background: #141413;
+  --foreground: #f5f5f3;
+  --bbg-mtai-primary-bg: #f5f5f3;
+  --bbg-mtai-primary-hover: #e2e2de;
+  --bbg-mtai-primary-fg: #141413;
+  --bbg-mtai-light-bg: rgba(255, 255, 255, 0.09);
+  --bbg-mtai-light-hover: rgba(255, 255, 255, 0.15);
+  --bbg-mtai-light-fg: #f5f5f3;
+  --bbg-mtai-border: #3a3a36;
+  --bbg-skel-card-bg: rgba(26, 26, 25, 0.96);
+  --bbg-skel-card-border: #2e2e2b;
+  --bbg-skel-sub-bg: rgba(20, 20, 19, 0.82);
+  --bbg-skel-accent: #f5f5f3;
+  --bbg-skel-accent-bg: rgba(255, 255, 255, 0.08);
+  --bbg-skel-accent-border: rgba(245, 245, 243, 0.35);
+}
+
+:root[data-mantine-color-scheme="dark"] body,
+:root[data-mantine-color-scheme="dark"] main {
+  background-color: #141413 !important;
+  color: #f5f5f3 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] aside {
+  background-color: #1a1a19 !important;
+  border-color: #2e2e2b !important;
+  box-shadow: 2px 0 18px rgba(0, 0, 0, 0.42) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] header[data-dot-wipe-header] {
+  background-color: rgba(26, 26, 25, 0.92) !important;
+  border-color: #2e2e2b !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root {
+  --card-bg: #1a1a19 !important;
+  background-color: #1a1a19 !important;
+  border-color: #2e2e2b !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bg-white {
+  background-color: #1a1a19 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bg-\[\#fcfbf7\],
+:root[data-mantine-color-scheme="dark"] .bg-\[\#f8fafc\] {
+  background-color: #141413 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root .bg-\[\#fcfbf7\],
+:root[data-mantine-color-scheme="dark"] .bg-white .bg-\[\#fcfbf7\],
+:root[data-mantine-color-scheme="dark"] aside .bg-\[\#fcfbf7\],
+:root[data-mantine-color-scheme="dark"] .mantine-Modal-content .bg-\[\#fcfbf7\],
+:root[data-mantine-color-scheme="dark"] .bg-neutral-50,
+:root[data-mantine-color-scheme="dark"] .bg-slate-50,
+:root[data-mantine-color-scheme="dark"] .bg-white\/75 {
+  background-color: #222220 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bg-\[\#fffdf4\],
+:root[data-mantine-color-scheme="dark"] .bg-\[\#fffdf0\],
+:root[data-mantine-color-scheme="dark"] .bg-\[\#fff8d6\],
+:root[data-mantine-color-scheme="dark"] .bg-\[\#fff3bf\] {
+  background-color: #232321 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .border-\[\#ece6d8\],
+:root[data-mantine-color-scheme="dark"] .border-\[\#e6decb\],
+:root[data-mantine-color-scheme="dark"] .border-\[\#dfd6be\],
+:root[data-mantine-color-scheme="dark"] .border-neutral-300,
+:root[data-mantine-color-scheme="dark"] .border-neutral-200,
+:root[data-mantine-color-scheme="dark"] .border-neutral-100,
+:root[data-mantine-color-scheme="dark"] .border-slate-200 {
+  border-color: #2e2e2b !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .text-neutral-950,
+:root[data-mantine-color-scheme="dark"] .text-neutral-900,
+:root[data-mantine-color-scheme="dark"] .text-neutral-800 {
+  color: #f5f5f3 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .text-neutral-700,
+:root[data-mantine-color-scheme="dark"] .text-neutral-600 {
+  color: #d4d4d1 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .text-neutral-500,
+:root[data-mantine-color-scheme="dark"] .text-neutral-400 {
+  color: #a3a39e !important;
+}
+
+/* 后台侧边栏菜单暗色适配（默认 mt.ai 纯黑白高对比） */
+:root[data-mantine-color-scheme="dark"] .bbg-nav-active {
+  background-color: #262624 !important;
+  border-color: #3a3a36 !important;
+  color: #fafafa !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-nav-active svg {
+  color: #f5f5f3 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  color: #fafafa !important;
+}
+
+/* 默认 mt.ai 主题下，消除部分组件残留的硬编码蓝灰底色与蓝字 */
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:bg-\[\#162033\],
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:bg-\[\#141a26\],
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:bg-\[\#1a2234\],
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:bg-\[\#1a2436\] {
+  background-color: #1f1f1d !important;
+}
+
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-\[\#253654\],
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-\[\#253046\],
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-\[\#2b3f66\] {
+  border-color: #2e2e2b !important;
+}
+
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-blue-500\/50,
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-blue-500\/60,
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:border-\[\#3b82f6\]\/60 {
+  border-color: rgba(245, 245, 243, 0.36) !important;
+}
+
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:text-blue-400,
+:root:not([data-admin-theme="blue"])[data-mantine-color-scheme="dark"] .dark\:text-blue-300 {
+  color: #f5f5f3 !important;
+}
+
+/* 表格固定列与悬停行暗色适配 */
+:root[data-mantine-color-scheme="dark"] .mantine-Table-th.sticky,
+:root[data-mantine-color-scheme="dark"] .mantine-Table-td.sticky {
+  background-color: #1a1a19 !important;
+}
+
+:root[data-mantine-color-scheme="dark"] tr.group:hover td.sticky {
+  background-color: #242422 !important;
+}
+
+/* 媒体预览浅底在暗色模式下自动适配深底 */
+:root[data-mantine-color-scheme="dark"] .bbg-preview-light {
+  background-color: #222220 !important;
+  border-color: #2e2e2b !important;
+}
+
+/* 侧边栏底部：主题切换滑块 + 账号退出区 */
+.bbg-sidebar-footer {
+  border-color: #e5e5e2;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-sidebar-footer {
+  border-color: #2e2e2b;
+}
+
+/* 全局 Mantine SegmentedControl 轨道边框与暗色对比增强（避免与 #141413 底色融为一体） */
+.mantine-SegmentedControl-root {
+  border: 1px solid #e5e5e2;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-SegmentedControl-root {
+  background-color: #1c1c1a;
+  border-color: #2e2e2b;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-SegmentedControl-indicator {
+  background-color: #30302d;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 全局 Mantine Tabs 高亮修正（避免极简黑白暗色下选中下划线比底线更暗、像反了一样） */
+.mantine-Tabs-tab {
+  color: #73736e;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.mantine-Tabs-tab:hover {
+  color: #171716;
+}
+.mantine-Tabs-tab[data-active="true"] {
+  color: #171716;
+  font-weight: 600;
+  border-color: #171716;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-Tabs-list::before {
+  border-color: #2e2e2b;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-Tabs-tab {
+  color: #8c8c86;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-Tabs-tab:hover {
+  color: #d4d4d1;
+}
+:root[data-mantine-color-scheme="dark"] .mantine-Tabs-tab[data-active="true"] {
+  color: #f5f5f3;
+  font-weight: 600;
+  border-color: #f5f5f3;
+}
+
+.bbg-theme-track {
+  background-color: #f3f3f0;
+  border: 1px solid #e5e5e2;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-track {
+  background-color: #1c1c1a;
+  border-color: #2e2e2b;
+}
+
+.bbg-theme-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transform: translateX(0);
+  pointer-events: none;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-thumb {
+  background-color: #30302d;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: translateX(calc(100% + 4px));
+}
+
+/* 顶栏通用胶囊滑块主题开关 */
+.bbg-theme-switch {
+  background-color: #ededeb;
+  border: 1px solid #dfdfd9;
+}
+.bbg-theme-switch:hover {
+  border-color: #cfcfc8;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-switch {
+  background-color: #222220;
+  border-color: #343430;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-switch:hover {
+  border-color: #464640;
+}
+
+.bbg-theme-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  transform: translateX(0);
+  pointer-events: none;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-switch-thumb {
+  background-color: #3a3a36;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transform: translateX(24px);
+}
+
+/* 应用中心卡片主入口按钮：克制浅灰底/深炭底，避免亮色模式下整排纯黑条过重 */
+.bbg-hub-enter-btn {
+  background-color: #f2f2ef !important;
+  color: #1f1f1d !important;
+  border: 1px solid #d6d6d0 !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.bbg-hub-enter-btn:hover {
+  background-color: #e6e6e1 !important;
+  border-color: #c5c5be !important;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn {
+  background-color: #2b2b28 !important;
+  color: #f5f5f3 !important;
+  border: 1px solid #42423d !important;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover {
+  background-color: #363632 !important;
+  border-color: #54544e !important;
+}
+
+.bbg-theme-btn {
+  color: #52524e;
+  background-color: transparent;
+}
+.bbg-theme-btn:hover {
+  color: #171716;
+}
+.bbg-theme-btn-light {
+  color: #171716;
+}
+.bbg-theme-btn-light svg {
+  color: #171716;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-theme-btn {
+  color: #a3a39e;
+  background-color: transparent;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-btn:hover {
+  color: #f5f5f3;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-btn-light svg {
+  color: inherit;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-btn-dark {
+  color: #ffffff;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-theme-btn-dark svg {
+  color: #f5f5f3;
+}
+
+.bbg-user-avatar {
+  background-color: #ecece9;
+  color: #171716;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-user-avatar {
+  background-color: #262624;
+  color: #f5f5f3;
+}
+
+.bbg-user-dot {
+  box-shadow: 0 0 0 2px #ffffff;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-user-dot {
+  box-shadow: 0 0 0 2px #1a1a19;
+}
+
+.bbg-user-name {
+  color: #171716;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-user-name {
+  color: #f5f5f3;
+}
+
+.bbg-logout-btn {
+  color: #52524e;
+}
+.bbg-logout-btn:hover {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-logout-btn {
+  color: #a3a39e;
+}
+:root[data-mantine-color-scheme="dark"] .bbg-logout-btn:hover {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+/* ================= 可选主题：极简蓝（data-admin-theme="blue" 暗色覆写） ================= */
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] {
+  --background: #0f131a;
+  --foreground: #f1f5f9;
+  --bbg-mtai-primary-bg: #3b82f6;
+  --bbg-mtai-primary-hover: #2563eb;
+  --bbg-mtai-primary-fg: #ffffff;
+  --bbg-mtai-light-bg: rgba(59, 130, 246, 0.16);
+  --bbg-mtai-light-hover: rgba(59, 130, 246, 0.24);
+  --bbg-mtai-light-fg: #93c5fd;
+  --bbg-mtai-border: rgba(59, 130, 246, 0.4);
+  --bbg-skel-card-bg: rgba(20, 26, 38, 0.95);
+  --bbg-skel-card-border: #253046;
+  --bbg-skel-sub-bg: rgba(15, 19, 26, 0.72);
+  --bbg-skel-accent: #60a5fa;
+  --bbg-skel-accent-bg: rgba(22, 32, 51, 0.9);
+  --bbg-skel-accent-border: rgba(59, 130, 246, 0.45);
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] body,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] main {
+  background-color: #0f131a !important;
+  color: #f1f5f9 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] aside {
+  background-color: #141a26 !important;
+  border-color: #253046 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] header[data-dot-wipe-header] {
+  background-color: rgba(20, 26, 38, 0.92) !important;
+  border-color: #253046 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-app-hub-create {
+  --bbg-mtai-primary-bg: #2563eb;
+  --bbg-mtai-primary-hover: #1d4ed8;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root {
+  --card-bg: #141a26 !important;
+  background-color: #141a26 !important;
+  border-color: #253046 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-white {
+  background-color: #141a26 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#f8fafc\] {
+  background-color: #0f131a !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-white .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] aside .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Modal-content .bg-\[\#fcfbf7\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-neutral-50,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-slate-50,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-white\/75 {
+  background-color: #1a2234 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#fffdf4\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#fffdf0\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#fff8d6\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bg-\[\#fff3bf\] {
+  background-color: #162033 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-\[\#ece6d8\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-\[\#e6decb\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-\[\#dfd6be\],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-neutral-300,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-neutral-200,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-neutral-100,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .border-slate-200 {
+  border-color: #253046 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-nav-active {
+  background-color: #162033 !important;
+  border-color: #253654 !important;
+  color: #eff6ff !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-nav-active svg {
+  color: #60a5fa !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-nav-item:hover {
+  background-color: rgba(59, 130, 246, 0.08) !important;
+  color: #f8fafc !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Table-th.sticky,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Table-td.sticky {
+  background-color: #141a26 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] tr.group:hover td.sticky {
+  background-color: #1a2436 !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-preview-light {
+  background-color: #1a2234 !important;
+  border-color: #253046 !important;
+}
+
+:root[data-admin-theme="blue"] .bbg-sidebar-footer {
+  border-color: #e2e8f0;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-sidebar-footer {
+  border-color: #253046;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-SegmentedControl-root {
+  background-color: #141a26;
+  border-color: #253046;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-SegmentedControl-indicator {
+  background-color: #253654;
+}
+
+:root[data-admin-theme="blue"] .mantine-Tabs-tab[data-active="true"] {
+  color: #2563eb;
+  border-color: #2563eb;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Tabs-list::before {
+  border-color: #253046;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Tabs-tab {
+  color: #94a3b8;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Tabs-tab[data-active="true"] {
+  color: #60a5fa;
+  border-color: #60a5fa;
+}
+
+:root[data-admin-theme="blue"] .bbg-theme-track,
+:root[data-admin-theme="blue"] .bbg-theme-switch {
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-theme-track,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-theme-switch {
+  background-color: #1a2234;
+  border-color: #253046;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-theme-thumb,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-theme-switch-thumb {
+  background-color: #253654;
+}
+:root[data-admin-theme="blue"] .bbg-hub-enter-btn {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+:root[data-admin-theme="blue"] .bbg-hub-enter-btn:hover {
+  background-color: #dbeafe !important;
+  border-color: #93c5fd !important;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn {
+  background-color: rgba(37, 99, 235, 0.18) !important;
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.42) !important;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover {
+  background-color: rgba(37, 99, 235, 0.28) !important;
+  border-color: rgba(96, 165, 250, 0.55) !important;
+}
+
+:root[data-admin-theme="blue"] .bbg-theme-btn-light svg {
+  color: #2563eb;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-theme-btn-dark svg {
+  color: #60a5fa;
+}
+
+:root[data-admin-theme="blue"] .bbg-user-avatar {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-user-avatar {
+  background-color: #162033;
+  color: #60a5fa;
+}
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-user-dot {
+  box-shadow: 0 0 0 2px #141a26;
+}
+
+/* 画布编辑器外围工作台衬底（跟随管理后台浅/深色主题，类似 Figma / PS 透明网格衬底） */
+.bbg-canvas-workbench {
+  background-color: #f3f3f0;
+  background-image:
+    linear-gradient(45deg, rgba(115, 115, 110, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(115, 115, 110, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(115, 115, 110, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(115, 115, 110, 0.12) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-canvas-workbench {
+  background-color: #141413;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%);
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-canvas-workbench {
+  background-color: #0f131a;
+}
+
+/* 画布未上传底图时的画板自身底纹（默认跟随后台浅/深色主题） */
+.bbg-stage-empty {
+  background-color: #fafafa;
+  background-image:
+    linear-gradient(to right, rgba(115, 115, 110, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(115, 115, 110, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-stage-empty {
+  background-color: #181816;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-stage-empty {
+  background-color: #131926;
+  background-image:
+    linear-gradient(to right, rgba(96, 165, 250, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 点阵加载占位与应用中心扫光 */
+@keyframes bbg-skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.bbg-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.bbg-skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    100deg,
+    transparent 18%,
+    rgba(0, 0, 0, 0.04) 46%,
+    rgba(0, 0, 0, 0.07) 50%,
+    rgba(0, 0, 0, 0.04) 54%,
+    transparent 82%
+  );
+  animation: bbg-skeleton-sweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-skeleton-shimmer::after {
+  background: linear-gradient(
+    100deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.05) 46%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.05) 54%,
+    transparent 82%
+  );
+}
+
+.bbg-dot-slot {
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.11) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  background-position: center;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-slot {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1.4px);
+}
+
+.bbg-dot-led {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3px 3px;
+  animation: bbg-dot-led-blink 1.1s steps(2, end) infinite;
+}
+
+.bbg-dot-bar {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.bbg-dot-bar--sm {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.bbg-dot-bar i {
+  display: block;
+  height: 9px;
+  background: radial-gradient(circle, rgba(23, 23, 23, 0.2) 1px, transparent 1.3px) 0 0 / 3px 3px;
+  transition: background-image 120ms ease;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-dot-bar i {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 1px, transparent 1.3px) 0 0 / 3px 3px;
+}
+
+.bbg-dot-bar i.is-on {
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) 0 0 / 3px 3px;
+}
+
+@keyframes bbg-dot-led-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes bbg-content-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bbg-content-enter {
+  animation: bbg-content-enter 180ms ease-out both;
+}
+
+/* ================= 应用中心：初次新建（待初始化）应用卡片高亮样式 ================= */
+.bbg-hub-card-fresh {
+  border-style: solid dashed dashed dashed !important;
+  border-top-width: 3px !important;
+  border-color: rgba(217, 119, 6, 0.48) !important;
+  border-top-color: rgba(245, 158, 11, 0.82) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(254, 243, 199, 0.42) 0%,
+    rgba(255, 255, 255, 0.98) 56%
+  ) !important;
+}
+
+.bbg-hub-card-fresh:hover {
+  border-color: rgba(217, 119, 6, 0.82) !important;
+  border-top-color: rgba(217, 119, 6, 0.95) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh {
+  border-style: solid dashed dashed dashed !important;
+  border-top-width: 3px !important;
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  border-top-color: rgba(245, 158, 11, 0.88) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(245, 158, 11, 0.14) 0%,
+    #1a1a19 58%
+  ) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh:hover {
+  border-color: rgba(251, 191, 36, 0.85) !important;
+  border-top-color: rgba(251, 191, 36, 0.96) !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh {
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  border-top-color: rgba(245, 158, 11, 0.9) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(245, 158, 11, 0.15) 0%,
+    #141a26 58%
+  ) !important;
+}
+
+.bbg-hub-card-just-created {
+  border-top-color: rgba(245, 158, 11, 0.95) !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.bbg-hub-enter-btn-fresh {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid rgba(217, 119, 6, 0.42) !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.bbg-hub-enter-btn-fresh:hover {
+  background-color: #fde68a !important;
+  border-color: rgba(217, 119, 6, 0.65) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn-fresh {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn-fresh:hover {
+  background-color: rgba(245, 158, 11, 0.28) !important;
+  border-color: rgba(251, 191, 36, 0.68) !important;
+}
+
+/* ================= 后台 Mantine 统一交互动效精调 ================= */
+body.bbg-admin-body .mantine-Button-root,
+body.bbg-admin-body .mantine-ActionIcon-root {
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.bbg-admin-body .mantine-Button-root:active:not(:disabled):not([data-disabled="true"]),
+body.bbg-admin-body .mantine-ActionIcon-root:active:not(:disabled):not([data-disabled="true"]) {
+  transform: scale(0.975);
+}
+
+body.bbg-admin-body .mantine-Modal-content {
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-mantine-color-scheme="dark"] body.bbg-admin-body .mantine-Modal-content {
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.62);
+}
+
+body.bbg-admin-body .mantine-Menu-dropdown,
+body.bbg-admin-body .mantine-Select-dropdown,
+body.bbg-admin-body .mantine-Popover-dropdown {
+  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-mantine-color-scheme="dark"] body.bbg-admin-body .mantine-Menu-dropdown,
+:root[data-mantine-color-scheme="dark"] body.bbg-admin-body .mantine-Select-dropdown,
+:root[data-mantine-color-scheme="dark"] body.bbg-admin-body .mantine-Popover-dropdown {
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.58);
+}
+
+body.bbg-admin-body .mantine-Menu-item,
+body.bbg-admin-body .mantine-Select-option {
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.bbg-admin-body .mantine-Accordion-chevron {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ================= 参考 TRUE-JPEG 的点阵返回按钮整体动效 ================= */
+@keyframes bbg-back-scan-rtl {
+  0% {
+    opacity: 0.95;
+    -webkit-mask-position: 180% 0;
+    mask-position: 180% 0;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-position: -110% 0;
+    mask-position: -110% 0;
+  }
+}
+
+.bbg-back-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #f4f4f1;
+  border-color: #e0e0da;
+  color: #1c1c1a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease,
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bbg-back-btn::before,
+.bbg-back-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* 左侧常驻细腻点阵底纹，hover 时向右平滑铺开 */
+.bbg-back-btn::before {
+  width: 44%;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, #000, transparent);
+  mask: linear-gradient(90deg, #000, transparent);
+  opacity: 0.55;
+  transition:
+    width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+
+/* hover 时从右向左轻扫一次点阵高光，呼应“返回”方向感 */
+.bbg-back-btn::after {
+  right: 0;
+  opacity: 0;
+  will-change: opacity;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
+}
+
+.bbg-back-btn:hover,
+.bbg-back-btn:focus-visible {
+  background-color: #ecece7;
+  border-color: #c8c8c0;
+  box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.22);
+}
+
+.bbg-back-btn:hover::before,
+.bbg-back-btn:focus-visible::before {
+  width: 100%;
+  opacity: 0.82;
+}
+
+.bbg-back-btn:hover::after,
+.bbg-back-btn:focus-visible::after {
+  animation: bbg-back-scan-rtl 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+.bbg-back-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition-duration: 120ms;
+}
+
+.bbg-back-btn:focus-visible {
+  outline: 2px solid var(--bbg-mtai-border);
+  outline-offset: 2px;
+}
+
+/* 暗色默认（mt.ai 极简黑白） */
+:root[data-mantine-color-scheme="dark"] .bbg-back-btn {
+  background-color: #1f1f1d;
+  border-color: #30302d;
+  color: #ececea;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-back-btn::before {
+  background: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  opacity: 0.45;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-back-btn::after {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-back-btn:hover,
+:root[data-mantine-color-scheme="dark"] .bbg-back-btn:focus-visible {
+  background-color: #272724;
+  border-color: #464640;
+  color: #ffffff;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* 可选主题：极简蓝（亮色 / 暗色） */
+:root[data-admin-theme="blue"] .bbg-back-btn {
+  background-color: rgba(239, 246, 255, 0.82);
+  border-color: rgba(191, 219, 254, 0.9);
+  color: #1d4ed8;
+}
+
+:root[data-admin-theme="blue"] .bbg-back-btn::before {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.2) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"] .bbg-back-btn::after {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.34) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"] .bbg-back-btn:hover,
+:root[data-admin-theme="blue"] .bbg-back-btn:focus-visible {
+  background-color: rgba(219, 234, 254, 0.92);
+  border-color: rgba(147, 197, 253, 0.95);
+  box-shadow: 0 8px 18px -12px rgba(37, 99, 235, 0.35);
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-back-btn {
+  background-color: #162033;
+  border-color: #253654;
+  color: #60a5fa;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-back-btn::before {
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.26) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-back-btn::after {
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.48) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-back-btn:hover,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-back-btn:focus-visible {
+  background-color: #1c2940;
+  border-color: #35507d;
+  color: #93c5fd;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.72);
+}
+
+.bbg-dot-arrow-ico {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.bbg-dot-arrow-ico circle {
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d, 0) * 22ms),
+    opacity 0.3s ease;
+}
+
+.bbg-back-label {
+  display: inline-block;
+  position: relative;
+  z-index: 2;
+}
+
+.bbg-back-btn:hover .bbg-dot-arrow-ico--left circle,
+.bbg-back-btn:focus-visible .bbg-dot-arrow-ico--left circle {
+  transform: translateX(-3px);
+}
+
+.bbg-back-btn:active .bbg-dot-arrow-ico--left circle {
+  transform: translateX(-5px);
+  transition-duration: 0.15s;
+  transition-delay: 0s;
+}
+
+/* ================= 应用中心入口按钮（进入管理 / 开始搭建 / 进入只读工作台）正向点阵动效 ================= */
+@keyframes bbg-enter-scan-ltr {
+  0% {
+    opacity: 0.95;
+    -webkit-mask-position: -110% 0;
+    mask-position: -110% 0;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-position: 180% 0;
+    mask-position: 180% 0;
+  }
+}
+
+.bbg-enter-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease,
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bbg-enter-btn .mantine-Button-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.bbg-enter-btn::before,
+.bbg-enter-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* 右侧常驻细腻点阵底纹，hover 时向左平滑铺开 */
+.bbg-enter-btn::before {
+  width: 44%;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000);
+  mask: linear-gradient(90deg, transparent, #000);
+  opacity: 0.52;
+  transition:
+    width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+
+/* hover 时从左向右轻扫一次点阵高光，呼应“进入”方向感 */
+.bbg-enter-btn::after {
+  left: 0;
+  opacity: 0;
+  will-change: opacity;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) right 0 top 0 / 5px 5px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
+}
+
+.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
+.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.24);
+}
+
+.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::before,
+.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::before {
+  width: 100%;
+  opacity: 0.82;
+}
+
+.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::after,
+.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::after {
+  animation: bbg-enter-scan-ltr 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
+.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
+  transform: translateX(3px);
+}
+
+.bbg-enter-btn:active:not(:disabled):not([data-loading="true"]) {
+  transform: translateY(1px) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition-duration: 120ms;
+}
+
+.bbg-enter-btn:active:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
+  transform: translateX(5px);
+  transition-duration: 0.15s;
+  transition-delay: 0s;
+}
+
+/* 暗色默认（mt.ai 极简黑白） */
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn::before {
+  background: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+  opacity: 0.44;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn::after {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 1.15px, transparent 1.45px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* 待初始化站点（琥珀暖金点阵） */
+.bbg-enter-btn.bbg-hub-enter-btn-fresh::before {
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.24) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+}
+
+.bbg-enter-btn.bbg-hub-enter-btn-fresh::after {
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.36) 1.1px, transparent 1.4px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn.bbg-hub-enter-btn-fresh::before {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.28) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-enter-btn.bbg-hub-enter-btn-fresh::after {
+  background: radial-gradient(circle, rgba(252, 211, 77, 0.5) 1.15px, transparent 1.45px) right 0 top 0 / 5px 5px;
+}
+
+/* 可选主题：极简蓝（常规入口点阵） */
+:root[data-admin-theme="blue"] .bbg-enter-btn.bbg-hub-enter-btn::before {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.2) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"] .bbg-enter-btn.bbg-hub-enter-btn::after {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.34) 1.1px, transparent 1.4px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-enter-btn.bbg-hub-enter-btn::before {
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.26) 0.9px, transparent 1.25px) right 0 top 0 / 5px 5px;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-enter-btn.bbg-hub-enter-btn::after {
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.48) 1.15px, transparent 1.45px) right 0 top 0 / 5px 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbg-dot-led,
+  .bbg-content-enter,
+  .bbg-skeleton-shimmer::after,
+  .bbg-back-btn,
+  .bbg-back-btn::before,
+  .bbg-back-btn::after,
+  .bbg-enter-btn,
+  .bbg-enter-btn::before,
+  .bbg-enter-btn::after,
+  .bbg-enter-btn .mantine-Button-label,
+  .bbg-dot-arrow-ico circle,
+  .bbg-back-label,
+  body.bbg-admin-body .mantine-Button-root,
+  body.bbg-admin-body .mantine-ActionIcon-root,
+  body.bbg-admin-body .mantine-Menu-item,
+  body.bbg-admin-body .mantine-Select-option,
+  body.bbg-admin-body .mantine-Accordion-chevron {
+    animation: none;
+    transition: none;
+  }
+  .bbg-back-btn:hover,
+  .bbg-back-btn:focus-visible,
+  .bbg-back-btn:active,
+  .bbg-enter-btn:hover,
+  .bbg-enter-btn:focus-visible,
+  .bbg-enter-btn:active,
+  .bbg-back-btn:hover .bbg-dot-arrow-ico--left circle,
+  .bbg-back-btn:focus-visible .bbg-dot-arrow-ico--left circle,
+  .bbg-back-btn:active .bbg-dot-arrow-ico--left circle,
+  .bbg-back-btn:hover .bbg-back-label,
+  .bbg-back-btn:focus-visible .bbg-back-label,
+  .bbg-back-btn:active .bbg-back-label,
+  .bbg-enter-btn:hover .bbg-dot-arrow-ico--right circle,
+  .bbg-enter-btn:focus-visible .bbg-dot-arrow-ico--right circle,
+  .bbg-enter-btn:active .bbg-dot-arrow-ico--right circle,
+  .bbg-enter-btn:hover .mantine-Button-label,
+  .bbg-enter-btn:focus-visible .mantine-Button-label,
+  .bbg-enter-btn:active .mantine-Button-label {
+    transform: none !important;
+  }
+  body.bbg-admin-body .mantine-Button-root:active,
+  body.bbg-admin-body .mantine-ActionIcon-root:active {
+    transform: none;
+  }
+}

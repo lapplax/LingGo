@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@mantine/core/styles.css";
+@import "./globals-custom.css";
+@import "../components/linggo/linggo.css";
+@import "../controls/controls.css";

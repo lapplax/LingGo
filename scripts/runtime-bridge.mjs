@@ -227,6 +227,30 @@ export function resolveAllowedCommands(
     });
   }
 
+  if (payload.demo_install) {
+    commands.push({
+      name: 'demo_install',
+      cmd: 'npm',
+      args: ['--prefix', 'demo', 'install', '--no-audit', '--no-fund'],
+    });
+  }
+
+  if (payload.demo_typecheck) {
+    commands.push({
+      name: 'demo_typecheck',
+      cmd: 'npm',
+      args: ['--prefix', 'demo', 'run', 'typecheck'],
+    });
+  }
+
+  if (payload.demo_build) {
+    commands.push({
+      name: 'demo_build',
+      cmd: 'npm',
+      args: ['--prefix', 'demo', 'run', 'build'],
+    });
+  }
+
   if (payload.check_consumer || payload.build || payload.verify) {
     commands.push({
       name: 'check_consumer',
@@ -363,6 +387,8 @@ export function createRuntimeBridge(options = {}) {
   const reloadFile = path.join(runtimeDir, 'RELOAD');
   const resultFile = path.join(runtimeDir, 'reload-result.json');
   const devMode = Boolean(options.devMode);
+  const demoMode = Boolean(options.demoMode);
+  const supervisedMode = devMode || demoMode;
   const getBranch = options.getBranch || getCurrentGitBranch;
   const runCommand =
     options.runCommand ||
@@ -396,14 +422,19 @@ export function createRuntimeBridge(options = {}) {
         updated_at: now.toISOString(),
         updated_local: now.toLocaleString('zh-CN', { hour12: false }),
         pid: process.pid,
-        mode: devMode ? 'dev' : 'watch-only',
+        mode: demoMode ? 'demo' : devMode ? 'dev' : 'watch-only',
         version: getGitVersion(repoRoot),
         branch: getBranch(repoRoot) || 'unknown',
         allowed_hosts: Object.keys(loadAllowedHosts(repoRoot, options.allowedHosts)),
-        services: devMode
+        services: supervisedMode
           ? [
               { name: 'runtime-bridge', pid: process.pid, running: true },
-              { name: 'example-next-dev', pid: childProc?.pid ?? null, running: childRunning },
+              {
+                name: demoMode ? 'demo-next-dev' : 'example-next-dev',
+                pid: childProc?.pid ?? null,
+                running: childRunning,
+                ...(demoMode ? { port: 3210 } : {}),
+              },
             ]
           : [{ name: 'runtime-bridge', pid: process.pid, running: true }],
         recent_logs: [...recentLogs],
@@ -426,12 +457,15 @@ export function createRuntimeBridge(options = {}) {
   };
 
   const startChild = () => {
-    if (!devMode || shuttingDown) return;
-    const exampleDir = path.join(repoRoot, 'examples', 'nextjs');
+    if (!supervisedMode || shuttingDown) return;
+    const targetDir = demoMode
+      ? path.join(repoRoot, 'demo')
+      : path.join(repoRoot, 'examples', 'nextjs');
+    const serviceLabel = demoMode ? 'demo-next-dev' : 'example-next-dev';
     const env = { ...process.env, PATH: buildEnrichedPath() };
-    pushLog('Starting examples/nextjs dev...');
+    pushLog(`Starting ${serviceLabel} (${demoMode ? 'demo port 3210' : 'examples/nextjs'})...`);
     const proc = spawn('npm', ['run', 'dev'], {
-      cwd: exampleDir,
+      cwd: targetDir,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -454,7 +488,7 @@ export function createRuntimeBridge(options = {}) {
     });
 
     proc.on('exit', (code, signal) => {
-      pushLog(`example-next-dev exited (code=${code}, signal=${signal})`);
+      pushLog(`${serviceLabel} exited (code=${code}, signal=${signal})`);
       if (childProc === proc) childProc = null;
       writeStatus();
       if (!shuttingDown) {
@@ -511,6 +545,9 @@ export function createRuntimeBridge(options = {}) {
       payload.sync_ui === undefined &&
       payload.host_status === undefined &&
       payload.host_inspect === undefined &&
+      payload.demo_install === undefined &&
+      payload.demo_typecheck === undefined &&
+      payload.demo_build === undefined &&
       payload.restart === undefined
     ) {
       payload.check_consumer = true;
@@ -567,7 +604,7 @@ export function createRuntimeBridge(options = {}) {
       pushLog(`Check "${item.name}" passed.`);
     }
 
-    const shouldRestart = Boolean(payload.restart) && allOk && devMode;
+    const shouldRestart = Boolean(payload.restart) && allOk && supervisedMode;
     const result = {
       ok: allOk,
       at: new Date().toISOString(),
@@ -603,7 +640,7 @@ export function createRuntimeBridge(options = {}) {
   const runLoop = () => {
     fs.mkdirSync(runtimeDir, { recursive: true });
     pushLog(`Runtime bridge started (mode=${devMode ? 'dev' : 'watch-only'}, pid=${process.pid})`);
-    if (devMode) {
+    if (supervisedMode) {
       startChild();
     }
     writeStatus();
@@ -647,6 +684,7 @@ const isDirectEntry =
 
 if (isDirectEntry) {
   const devMode = process.argv.includes('--dev');
-  const bridge = createRuntimeBridge({ devMode });
+  const demoMode = process.argv.includes('--demo');
+  const bridge = createRuntimeBridge({ devMode, demoMode });
   bridge.runLoop();
 }

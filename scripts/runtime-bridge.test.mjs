@@ -255,3 +255,50 @@ test('handleReloadTrigger runs whitelisted read-only host_inspect and blocks tra
     fs.rmSync(hostRoot, { recursive: true, force: true });
   }
 });
+
+test('handleReloadTrigger runs demo_install, demo_typecheck, and demo_build actions in demo mode', () => {
+  const repoRoot = makeTempRepo();
+  try {
+    const calls = [];
+    let restarted = 0;
+    const bridge = createRuntimeBridge({
+      repoRoot,
+      demoMode: true,
+      getBranch: () => 'main',
+      runCommand: (cmd, args) => {
+        calls.push({ cmd, args });
+        return { status: 0, stdout: 'ok', stderr: '' };
+      },
+    });
+    fs.mkdirSync(bridge.runtimeDir, { recursive: true });
+    const status = bridge.writeStatus();
+    assert.equal(status.mode, 'demo');
+    assert.equal(status.services[1].name, 'demo-next-dev');
+    assert.equal(status.services[1].port, 3210);
+
+    fs.writeFileSync(
+      bridge.reloadFile,
+      JSON.stringify({
+        demo_install: true,
+        demo_typecheck: true,
+        demo_build: true,
+        restart: true,
+        reason: 'demo-ci-test',
+      }),
+      'utf8'
+    );
+    const res = bridge.handleReloadTrigger(() => {
+      restarted += 1;
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.restarting, true);
+    assert.equal(restarted, 1);
+    assert.deepEqual(calls, [
+      { cmd: 'npm', args: ['--prefix', 'demo', 'install', '--no-audit', '--no-fund'] },
+      { cmd: 'npm', args: ['--prefix', 'demo', 'run', 'typecheck'] },
+      { cmd: 'npm', args: ['--prefix', 'demo', 'run', 'build'] },
+    ]);
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
