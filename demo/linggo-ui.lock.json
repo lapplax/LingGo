@@ -1,17 +1,17 @@
 {
   "name": "linggo-ui",
-  "version": "1.4.5",
-  "tag": "v1.4.4",
-  "commit": "88d04aa69227b608109d1f84c21e8ef25e4c5f59",
-  "syncedAt": "2026-12-18T06:49:53.898Z",
+  "version": "1.5.0",
+  "tag": "v1.4.5",
+  "commit": "3a3a3b94a78f16b4d8862e09c9d77a36be87775d",
+  "syncedAt": "2026-12-18T09:16:38.085Z",
   "sha256": {
+    "src/components/linggo/LingGoDotWipeOverlay.tsx": "57fd5f6ba0494b4d0d2cf05c44e21ff15d51692e8d0db3753ce665ece341fe2f",
     "src/app/globals-custom.css": "4f950a4e149c0df88c564f2d09172ef9522f8cb3bbe3639ed1dbe5c59a804736",
     "src/components/admin/AdminThemeProvider.tsx": "e69cf976d175c2a0813d6b36a7d3be1907232219e717f5ccf07033f1b46970eb",
     "src/components/admin/AdminThemeToggle.tsx": "449b0f7557471b8af43856a0d6cd8fa31382bd8f62e7cd60cfd6a63cb4ee6277",
     "src/components/admin/AdminDotArrowIcon.tsx": "46be2ff22f933ef80f984162141ca3ee27ad315c00b31f500d95b1d5f4e0bd28",
     "src/components/admin/AdminDotButton.tsx": "011285c826e271252bc6dd2383f8f4ffbbd2aa4798469d2c8f91e1d9d71ddc4b",
     "src/components/common/DotMatrixLoading.tsx": "e438b51ae4520f596c11b85690289207b43c06aab3650cb90e8398e448690d5d",
-    "src/components/linggo/LingGoDotWipeOverlay.tsx": "57fd5f6ba0494b4d0d2cf05c44e21ff15d51692e8d0db3753ce665ece341fe2f",
     "public/images/common/logo-mark.png": "57f85ab6498ce858298a29665e7b477efda63d41b416764093538c7e9c3d6911"
   }
 }

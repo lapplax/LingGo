@@ -1,0 +1,33 @@
+{
+  "name": "linggo",
+  "version": "1.5.0",
+  "tag": "v1.4.5",
+  "commit": "3a3a3b94a78f16b4d8862e09c9d77a36be87775d",
+  "syncedAt": "2026-12-18T09:19:58.246Z",
+  "items": [
+    "dot-wipe",
+    "ui-base",
+    "ui-controls"
+  ],
+  "sha256": {
+    "src/components/linggo/LingGoDotWipeOverlay.tsx": "57fd5f6ba0494b4d0d2cf05c44e21ff15d51692e8d0db3753ce665ece341fe2f",
+    "src/app/globals-custom.css": "4f950a4e149c0df88c564f2d09172ef9522f8cb3bbe3639ed1dbe5c59a804736",
+    "src/components/admin/AdminThemeProvider.tsx": "e69cf976d175c2a0813d6b36a7d3be1907232219e717f5ccf07033f1b46970eb",
+    "src/components/admin/AdminThemeToggle.tsx": "449b0f7557471b8af43856a0d6cd8fa31382bd8f62e7cd60cfd6a63cb4ee6277",
+    "src/components/admin/AdminDotArrowIcon.tsx": "46be2ff22f933ef80f984162141ca3ee27ad315c00b31f500d95b1d5f4e0bd28",
+    "src/components/admin/AdminDotButton.tsx": "011285c826e271252bc6dd2383f8f4ffbbd2aa4798469d2c8f91e1d9d71ddc4b",
+    "src/components/common/DotMatrixLoading.tsx": "e438b51ae4520f596c11b85690289207b43c06aab3650cb90e8398e448690d5d",
+    "public/images/common/logo-mark.png": "57f85ab6498ce858298a29665e7b477efda63d41b416764093538c7e9c3d6911",
+    "src/controls/controls.css": "f1f276db5bfd00eaffa8f937c9a440ee7f2b89a49ada542dad6b2b99cc9c9921",
+    "src/controls/DateCalendar.tsx": "513e758fb6f7ffa769e1f0c40a260d54d37c2d438cb9d2efc8dcbbe7415efd0b",
+    "src/controls/DatePicker.tsx": "2b535587c578a07839d73cd974536de6387312e262d8d53c0083adda7f81373a",
+    "src/controls/datePresets.ts": "b7e844fa92a317ff21d47e9988f9d4adf39843797bd1bf62e62776f4354995db",
+    "src/controls/DateRangePicker.tsx": "5001259cbfd3fa11a66efb35e810dd518bd9f50907957b2325c0235210f7b28a",
+    "src/controls/GroupedSelect.tsx": "a336035b5809e75a1965f4a9f77d9422b8565e54538f5b75a3c8de8829ccb480",
+    "src/controls/index.ts": "5795416df8e6b60cfff0e28558f07e3fd416419ba0697fde9055d23e8f42db52",
+    "src/controls/MultiLangTabs.tsx": "8601853bc1a9f98deeb9ea83104c8f1d48881883537d6a7f3bad092fc63ba8be",
+    "src/controls/MultiTypeInput.tsx": "61f1a47a7517467708422786c46405b78f862375164b1f958bfb88328b0e0005",
+    "src/controls/README.md": "7a57c4e50f19662d8a494464e77305dcc47375a7b933d0c35962a4b26f547ff1",
+    "src/controls/TimezoneTip.tsx": "63191c59dd1107db9ed5024d8c7c6cf0adc3e26c8566e6ba21c06c191ea77356"
+  }
+}

@@ -1,6 +1,6 @@
-# Admin Controls Addon (`addons/admin-controls`)
+# Admin Controls (`ui/controls`)
 
-面向运营后台、数据查询与多区服管理场景的可选前端表单控件包，与业务数据源完全解耦（零业务依赖），可直接配合 Mantine + Tailwind v4 与 LingGo 极简主题变量使用。
+面向运营后台、数据查询与多区服管理场景的通用前端表单控件包（Registry Item：`ui-controls`），与业务数据源完全解耦（零业务依赖），可直接配合 Mantine + Tailwind v4 与 LingGo 极简主题变量使用。
 
 ## 包含文件
 
@@ -15,8 +15,19 @@
 - `controls.css`：控件选中态回弹、勾选弹出、角标缩放与触发器落位微动效（尊重 `prefers-reduced-motion`）
 - `index.ts`：统一导出入口
 
-## 快速复用
+## 快速接入
 
-1. 将本目录（`*.ts`、`*.tsx`、`controls.css`）复制到目标项目的通用控件目录（例如 `src/controls/`），并在入口样式中引入 `controls.css`。
-2. 业务项目在外层编写薄封装（如注入服务器列表、区服时区等元数据）传入 `tabs` / `options` / `zones`，保持 `controls/` 目录本身零业务耦合。
-3. 如需与本仓库保持版本同步，可使用锁文件（如 `linggo-addons.lock.json`）校验文件 SHA-256 哈希。
+1. 在 LingGo 仓库根目录执行统一 CLI 安装至目标项目 `src/controls/`：
+   ```bash
+   node scripts/linggo.mjs add ui-controls --target <项目路径>
+   ```
+   并在全局入口 CSS（如 `src/app/globals.css`）中引入 `controls.css`：
+   ```css
+   @import "../controls/controls.css";
+   ```
+2. 业务项目在外层编写薄封装（如注入服务器列表、区服时区等元数据）传入 `tabs` / `options` / `zones`，保持 `src/controls/` 目录本身零业务耦合。
+3. 后续通过统一锁文件 `linggo.lock.json` 升级与校验：
+   ```bash
+   node scripts/linggo.mjs sync --target <项目路径>
+   node scripts/linggo.mjs verify --target <项目路径>
+   ```
