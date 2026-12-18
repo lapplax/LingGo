@@ -1,5 +1,12 @@
 # LingGo Kit 变更记录
 
+## 1.4.5 · 2026-12-18
+
+新增框架无关的受控点阵方向按钮组件 `AdminDotButton`（`ui-shell` 升级至 `1.4.5`），彻底收口返回/前进/入口按钮的混用问题。
+
+- **新增受控组件 `AdminDotButton`（`ui-shell/components/admin/AdminDotButton.tsx`）**：不依赖 Mantine 私有类名，统一支持 `direction="left|right|none"`、`tone="default|fresh|archived"`、`size="sm|md"`、`fullWidth` 与 `loading`，自动适配亮/暗/极简蓝全主题与 `prefers-reduced-motion`。
+- **框架无关样式底座（`.bbg-dot-btn`）**：保证左向返回与右向进入按钮在高度、圆角、底色、边框与点阵扫光上像素级一致，同时保留原有 `.bbg-back-btn` / `.bbg-enter-btn` 规则向后兼容历史接入方。
+
 ## 1.4.4 · 2026-12-18
 
 统一 `ui-shell` 应用中心入口按钮常驻底色与点阵底纹，修复 Mantine v9 `<Button>` 伪元素覆盖问题（`ui-shell` 升级至 `1.4.4`）。

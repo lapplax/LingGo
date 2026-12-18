@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { ColorSchemeScript } from '@mantine/core';
 import AdminThemeProvider from '@/components/admin/AdminThemeProvider';
-import { LingGoDotWipeOverlay } from '@/components/linggo/effects';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -21,7 +20,6 @@ export default function RootLayout({
       </head>
       <body className="bbg-admin-body antialiased">
         <AdminThemeProvider>
-          <LingGoDotWipeOverlay triggerKey={0} />
           {children}
         </AdminThemeProvider>
       </body>

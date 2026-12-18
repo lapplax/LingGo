@@ -7,8 +7,14 @@ import {
   Button,
   Card,
   Container,
+  Accordion,
   Group,
+  Menu,
+  Modal,
+  SegmentedControl,
+  Select,
   SimpleGrid,
+  Tooltip,
   Stack,
   Switch,
   Table,
@@ -25,6 +31,7 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
+import AdminDotButton from '@/components/admin/AdminDotButton';
 import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
 import AdminControlsPlayground from '@/components/AdminControlsPlayground';
 import AddonsWorkbench from '@/components/AddonsWorkbench';
@@ -63,10 +70,17 @@ interface DemoStatusResponse {
 const OPEN_LINGGO_EVENT = 'linggo-showcase:open';
 
 export default function DemoShowcase() {
+  const [bootKey, setBootKey] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<string>('ui-shell');
   const [skeletonLoading, setSkeletonLoading] = useState(false);
   const [perimeterActive, setPerimeterActive] = useState(true);
   const [switchChecked, setSwitchChecked] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [motionMode, setMotionMode] = useState('standard');
+  useEffect(() => {
+    const t = window.setTimeout(() => setBootKey(1), 40);
+    return () => window.clearTimeout(t);
+  }, []);
   const [status, setStatus] = useState<DemoStatusResponse | null>(null);
   const [savingNote, setSavingNote] = useState(false);
 
@@ -131,7 +145,7 @@ export default function DemoShowcase() {
                     LingGo 全能力交互展厅
                   </Title>
                   <Badge variant="light" color="blue">
-                    v1.4.3
+                    v1.4.5
                   </Badge>
                 </Group>
                 <Text size="xs" c="dimmed">
@@ -180,78 +194,122 @@ export default function DemoShowcase() {
             </Tabs.Tab>
           </Tabs.List>
 
+          <LingGoDotTransitionShell
+            transitionKey={`${bootKey}:${activeTab}:${skeletonLoading ? "on" : "off"}`}
+            durationMs={900}
+            syncLabel="正在同步展厅内容…"
+            showSyncPill
+          >
           {/* 1. 视觉与受控壳层 */}
           <Tabs.Panel value="ui-shell">
-            <Stack gap="lg">
-              <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                <Card withBorder radius="md" p="lg">
-                  <Group justify="space-between" mb="xs">
-                    <Title order={2}>应用中心：已初始化应用</Title>
-                    <Badge color="teal" variant="light">
-                      运行中
-                    </Badge>
+            <Stack gap="md">
+              <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+                <Card withBorder radius="md" p="lg" style={{ display: 'flex', flexDirection: 'column' }}>
+                  <Group justify="space-between" mb={6}>
+                    <Title order={2}>已初始化应用</Title>
+                    <Badge color="teal" variant="light">运行中</Badge>
                   </Group>
-                  <Text c="dimmed" mb="md">
-                    标准应用卡片样式，入口按钮采用受控类名 bbg-hub-enter-btn，点击顶栏开关可实时切换亮/暗与黑白/极简蓝主题。
-                  </Text>
-                  <Group justify="space-between" align="center">
-                    <Switch
-                      label="暗黑模式对比度开关验证"
-                      checked={switchChecked}
-                      onChange={(e) => setSwitchChecked(e.currentTarget.checked)}
-                    />
-                    <Button variant="light" className="bbg-hub-enter-btn">
-                      进入工作台
-                    </Button>
+                  <Text c="dimmed" mb="lg" style={{ flex: 1 }}>标准卡片与正向点阵扫光入口。</Text>
+                  <Group justify="flex-end">
+                    <AdminDotButton direction="right">进入管理</AdminDotButton>
                   </Group>
                 </Card>
 
-                <Card withBorder radius="md" p="lg" className="bbg-hub-card-fresh">
-                  <Group justify="space-between" mb="xs">
-                    <Title order={2}>应用中心：待初始化应用</Title>
-                    <Badge color="yellow" variant="light">
-                      待初始化
-                    </Badge>
+                <Card withBorder radius="md" p="lg" className="bbg-hub-card-fresh" style={{ display: 'flex', flexDirection: 'column' }}>
+                  <Group justify="space-between" mb={6}>
+                    <Title order={2}>待初始化应用</Title>
+                    <Badge color="yellow" variant="light">待初始化</Badge>
                   </Group>
-                  <Text c="dimmed" mb="md">
-                    最新沉淀的待初始化卡片高亮样式（bbg-hub-card-fresh），琥珀色顶部实线+虚线边框与专属入口按钮，自动适配亮/暗/蓝三套主题。
-                  </Text>
+                  <Text c="dimmed" mb="lg" style={{ flex: 1 }}>琥珀色顶部实线与虚线高亮卡片。</Text>
                   <Group justify="flex-end">
-                    <Button variant="light" className="bbg-hub-enter-btn-fresh">
-                      立即初始化
-                    </Button>
+                    <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
+                  </Group>
+                </Card>
+
+                <Card withBorder radius="md" p="lg" style={{ display: 'flex', flexDirection: 'column', opacity: 0.92 }}>
+                  <Group justify="space-between" mb={6}>
+                    <Title order={2}>已归档应用</Title>
+                    <Badge color="gray" variant="light">只读</Badge>
+                  </Group>
+                  <Text c="dimmed" mb="lg" style={{ flex: 1 }}>只读弱化态卡片与入口按钮。</Text>
+                  <Group justify="flex-end">
+                    <AdminDotButton direction="right" tone="archived">进入只读工作台</AdminDotButton>
                   </Group>
                 </Card>
               </SimpleGrid>
 
-              <Card withBorder radius="md" p="lg">
-                <Title order={2} mb="sm">
-                  中文后台字号阶梯与图标对比度
-                </Title>
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-                  <Stack gap="xs">
-                    <Text fw={600}>AdminThemeProvider 统一字号阶梯</Text>
-                    <Text>正文 / 表格 / 表单 / 按钮统一保持 13px~14px，不再满屏压成 10px/11px。</Text>
-                    <Text size="xs" c="dimmed">
-                      辅助说明与次级标签兜底 12px，保证高密度后台同样清晰耐看。
-                    </Text>
-                  </Stack>
+              <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+                <Card withBorder radius="md" p="lg">
+                  <Group justify="space-between" mb={6}>
+                    <Title order={2}>点阵方向按钮</Title>
+                    <Badge color="blue" variant="light">框架无关</Badge>
+                  </Group>
+                  <Text c="dimmed" mb="md">左右两种扫光方向与 9 点阵 SVG 箭头（悬停与按压可对比效果）。</Text>
+                  <Group gap="sm" align="center" wrap="wrap">
+                    <AdminDotButton direction="left">返回</AdminDotButton>
+                    <AdminDotButton direction="right">前进</AdminDotButton>
+                    <AdminDotButton direction="right" size="sm">紧凑尺寸</AdminDotButton>
+                  </Group>
+                </Card>
 
-                  <Stack gap="xs">
-                    <Text fw={600}>LingGoMark 图标反色对比度</Text>
-                    <Group gap="sm">
-                      <Button variant="default" leftSection={<LingGoMark className="h-4 w-4" />}>
-                        默认浅底按钮
-                      </Button>
-                      <Button color="dark" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>
-                        反色实心按钮（tone=current）
-                      </Button>
-                      <Button color="blue" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>
-                        主题主按钮
-                      </Button>
+                <Card withBorder radius="md" p="lg">
+                  <Group justify="space-between" mb={6}>
+                    <Title order={2}>Mantine 统一交互手感</Title>
+                    <Badge variant="default">统一缓动</Badge>
+                  </Group>
+                  <Stack gap="sm">
+                    <SegmentedControl
+                      fullWidth
+                      value={motionMode}
+                      onChange={setMotionMode}
+                      data={[
+                        { label: '标准模式', value: 'standard' },
+                        { label: '高频操作', value: 'dense' },
+                        { label: '只读预览', value: 'readonly' },
+                      ]}
+                    />
+                    <Group gap="xs" wrap="wrap">
+                      <Select placeholder="下拉菜单" style={{ flex: 1, minWidth: 140 }} data={['亮色极简黑白', '暗色极简黑白', '亮色极简蓝', '暗色极简蓝']} />
+                      <Menu shadow="md" width={160}>
+                        <Menu.Target><Button variant="default">展开菜单</Button></Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item>同步受控壳层</Menu.Item>
+                          <Menu.Item>校验锁文件哈希</Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                      <Tooltip label="统一缓动与弹层阴影">
+                        <Button variant="light" onClick={() => setModalOpen(true)}>弹窗预览</Button>
+                      </Tooltip>
                     </Group>
+                    <Accordion variant="separated">
+                      <Accordion.Item value="item-1">
+                        <Accordion.Control>手风琴展开过渡</Accordion.Control>
+                        <Accordion.Panel>统一使用受控主题的缓动曲线，自动适配亮 / 暗 / 蓝三套主题。</Accordion.Panel>
+                      </Accordion.Item>
+                    </Accordion>
                   </Stack>
-                </SimpleGrid>
+                  <Modal opened={modalOpen} onClose={() => setModalOpen(false)} title="统一弹窗过渡预览" centered>
+                    <Text c="dimmed" mb="md">该弹窗与原后台共用同一套过渡曲线与阴影层级。</Text>
+                    <Group justify="flex-end"><Button variant="default" onClick={() => setModalOpen(false)}>关闭</Button></Group>
+                  </Modal>
+                </Card>
+              </SimpleGrid>
+
+              <Card withBorder radius="md" p="lg">
+                <Group justify="space-between" align="center" wrap="wrap" gap="md">
+                  <Stack gap={4}>
+                    <Group gap="md" align="center" wrap="wrap">
+                      <Text fw={600}>中文后台字号阶梯与对比度</Text>
+                      <Switch label="对比度开关" checked={switchChecked} onChange={(e) => setSwitchChecked(e.currentTarget.checked)} />
+                    </Group>
+                    <Text size="xs" c="dimmed">正文与表单统一 13px~14px，辅助说明兜底 12px。</Text>
+                  </Stack>
+                  <Group gap="xs" wrap="wrap">
+                    <Button variant="default" leftSection={<LingGoMark className="h-4 w-4" />}>默认浅底</Button>
+                    <Button color="dark" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>反色实心</Button>
+                    <Button color="blue" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>主题主按钮</Button>
+                  </Group>
+                </Group>
               </Card>
             </Stack>
           </Tabs.Panel>
@@ -288,14 +346,13 @@ export default function DemoShowcase() {
                   />
                 </Group>
 
-                <LingGoDotTransitionShell transitionKey={skeletonLoading ? "skeleton-on" : "skeleton-off"} durationMs={1800} syncLabel="正在同步展厅实时数据…" showSyncPill={skeletonLoading}>
                   <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb="md">
                     <Card withBorder radius="md" p="md">
                       <Text size="xs" c="dimmed">
                         受控 UI 版本
                       </Text>
                       <Text fw={700} style={{ fontSize: 22 }}>
-                        v1.4.3
+                        v1.4.5
                       </Text>
                     </Card>
                     <Card withBorder radius="md" p="md">
@@ -345,7 +402,6 @@ export default function DemoShowcase() {
                       </Table.Tr>
                     </Table.Tbody>
                   </Table>
-                </LingGoDotTransitionShell>
               </Card>
 
               <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
@@ -482,6 +538,7 @@ export default function DemoShowcase() {
           <Tabs.Panel value="addons">
             <AddonsWorkbench />
           </Tabs.Panel>
+          </LingGoDotTransitionShell>
         </Tabs>
       </Container>
 
