@@ -1,4 +1,4 @@
-import { renderLiveFrameJpeg } from '../live-snapshot/route';
+import { renderLiveFrameJpeg } from '@/lib/demo-live-frame';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

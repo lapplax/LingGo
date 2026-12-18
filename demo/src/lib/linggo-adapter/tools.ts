@@ -132,6 +132,5 @@ export function buildSystemPrompt(pageContext?: Record<string, unknown>): string
     ctxText,
   ]
     .filter(Boolean)
-    .join('
-');
+    .join('\n');
 }

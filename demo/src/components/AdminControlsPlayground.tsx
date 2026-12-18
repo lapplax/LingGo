@@ -21,7 +21,7 @@ import {
   MultiLangTabs,
   MultiTypeInput,
   TimezoneTip,
-  formatDateTime,
+  formatLocalDateTime,
   validateMultiLangValues,
   type GroupedSelectOption,
   type GroupedSelectTab,
@@ -61,9 +61,9 @@ export default function AdminControlsPlayground() {
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
   const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
 
-  const [singleDate, setSingleDate] = useState<string>(formatDateTime(now));
-  const [rangeStart, setRangeStart] = useState<string>(formatDateTime(startOfDay));
-  const [rangeEnd, setRangeEnd] = useState<string>(formatDateTime(endOfDay));
+  const [singleDate, setSingleDate] = useState<string>(formatLocalDateTime(now));
+  const [rangeStart, setRangeStart] = useState<string>(formatLocalDateTime(startOfDay));
+  const [rangeEnd, setRangeEnd] = useState<string>(formatLocalDateTime(endOfDay));
   const [singleGroupVal, setSingleGroupVal] = useState<string>('1001');
   const [multiGroupVal, setMultiGroupVal] = useState<string[]>(['1001', '2001']);
   const [searchValue, setSearchValue] = useState<Record<string, string> | undefined>({

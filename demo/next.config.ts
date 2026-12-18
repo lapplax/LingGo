@@ -1,11 +1,13 @@
 import type { NextConfig } from 'next';
 
+const OPTIONAL_DOC_PACKAGES = ['exceljs', 'mammoth', 'unpdf'];
+
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['sharp', 'pixelmatch'],
+  serverExternalPackages: ['sharp', 'pixelmatch', ...OPTIONAL_DOC_PACKAGES],
   webpack: (config, { isServer }) => {
     if (isServer) {
       const prev = Array.isArray(config.externals) ? config.externals : config.externals ? [config.externals] : [];
-      config.externals = [...prev, 'node:sqlite'];
+      config.externals = [...prev, 'node:sqlite', ...OPTIONAL_DOC_PACKAGES];
     }
     return config;
   },

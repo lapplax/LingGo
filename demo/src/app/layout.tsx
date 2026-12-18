@@ -21,7 +21,7 @@ export default function RootLayout({
       </head>
       <body className="bbg-admin-body antialiased">
         <AdminThemeProvider>
-          <LingGoDotWipeOverlay />
+          <LingGoDotWipeOverlay triggerKey={0} />
           {children}
         </AdminThemeProvider>
       </body>

@@ -124,14 +124,14 @@ export default function DemoShowcase() {
         <Container size="xl" py="sm">
           <Group justify="space-between" wrap="wrap" gap="sm">
             <Group gap="sm">
-              <LingGoMark size={26} />
+              <LingGoMark className="h-[26px] w-[26px]" />
               <div>
                 <Group gap="xs">
                   <Title order={2} style={{ fontSize: 18, lineHeight: 1.2 }}>
                     LingGo 全能力交互展厅
                   </Title>
                   <Badge variant="light" color="blue">
-                    v1.4.1
+                    v1.4.3
                   </Badge>
                 </Group>
                 <Text size="xs" c="dimmed">
@@ -145,7 +145,7 @@ export default function DemoShowcase() {
               <Button
                 color="blue"
                 variant="filled"
-                leftSection={<LingGoMark size={16} tone="current" />}
+                leftSection={<LingGoMark className="h-4 w-4" tone="current" />}
                 onClick={handleOpenDrawer}
               >
                 打开灵构助手
@@ -240,13 +240,13 @@ export default function DemoShowcase() {
                   <Stack gap="xs">
                     <Text fw={600}>LingGoMark 图标反色对比度</Text>
                     <Group gap="sm">
-                      <Button variant="default" leftSection={<LingGoMark size={16} />}>
+                      <Button variant="default" leftSection={<LingGoMark className="h-4 w-4" />}>
                         默认浅底按钮
                       </Button>
-                      <Button color="dark" variant="filled" leftSection={<LingGoMark size={16} tone="current" />}>
+                      <Button color="dark" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>
                         反色实心按钮（tone=current）
                       </Button>
-                      <Button color="blue" variant="filled" leftSection={<LingGoMark size={16} tone="current" />}>
+                      <Button color="blue" variant="filled" leftSection={<LingGoMark className="h-4 w-4" tone="current" />}>
                         主题主按钮
                       </Button>
                     </Group>
@@ -288,7 +288,7 @@ export default function DemoShowcase() {
                   />
                 </Group>
 
-                <LingGoDotTransitionShell loading={skeletonLoading} label="正在同步展厅实时数据…">
+                <LingGoDotTransitionShell transitionKey={skeletonLoading ? "skeleton-on" : "skeleton-off"} durationMs={1800} syncLabel="正在同步展厅实时数据…" showSyncPill={skeletonLoading}>
                   <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb="md">
                     <Card withBorder radius="md" p="md">
                       <Text size="xs" c="dimmed">
