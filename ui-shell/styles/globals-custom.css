@@ -494,23 +494,27 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
 
 /* 应用中心卡片主入口按钮：克制浅灰底/深炭底，避免亮色模式下整排纯黑条过重 */
 .bbg-hub-enter-btn {
-  background-color: #f2f2ef !important;
-  color: #1f1f1d !important;
-  border: 1px solid #d6d6d0 !important;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  background-color: #f4f4f1 !important;
+  color: #1c1c1a !important;
+  border: 1px solid #e0e0da !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.bbg-hub-enter-btn:hover {
-  background-color: #e6e6e1 !important;
-  border-color: #c5c5be !important;
+.bbg-hub-enter-btn:hover,
+.bbg-hub-enter-btn:focus-visible {
+  background-color: #ecece7 !important;
+  border-color: #c8c8c0 !important;
 }
 :root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn {
-  background-color: #2b2b28 !important;
-  color: #f5f5f3 !important;
-  border: 1px solid #42423d !important;
+  background-color: #1f1f1d !important;
+  color: #ececea !important;
+  border: 1px solid #30302d !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
-:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover {
-  background-color: #363632 !important;
-  border-color: #54544e !important;
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover,
+:root[data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:focus-visible {
+  background-color: #272724 !important;
+  border-color: #464640 !important;
+  color: #ffffff !important;
 }
 
 .bbg-theme-btn {
@@ -738,22 +742,25 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   background-color: #253654;
 }
 :root[data-admin-theme="blue"] .bbg-hub-enter-btn {
-  background-color: #eff6ff !important;
+  background-color: rgba(239, 246, 255, 0.82) !important;
   color: #1d4ed8 !important;
-  border-color: #bfdbfe !important;
+  border-color: rgba(191, 219, 254, 0.9) !important;
 }
-:root[data-admin-theme="blue"] .bbg-hub-enter-btn:hover {
-  background-color: #dbeafe !important;
-  border-color: #93c5fd !important;
+:root[data-admin-theme="blue"] .bbg-hub-enter-btn:hover,
+:root[data-admin-theme="blue"] .bbg-hub-enter-btn:focus-visible {
+  background-color: rgba(219, 234, 254, 0.92) !important;
+  border-color: rgba(147, 197, 253, 0.95) !important;
 }
 :root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn {
-  background-color: rgba(37, 99, 235, 0.18) !important;
-  color: #93c5fd !important;
-  border-color: rgba(59, 130, 246, 0.42) !important;
+  background-color: #162033 !important;
+  color: #60a5fa !important;
+  border-color: #253654 !important;
 }
-:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover {
-  background-color: rgba(37, 99, 235, 0.28) !important;
-  border-color: rgba(96, 165, 250, 0.55) !important;
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:hover,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-hub-enter-btn:focus-visible {
+  background-color: #1c2940 !important;
+  border-color: #35507d !important;
+  color: #93c5fd !important;
 }
 
 :root[data-admin-theme="blue"] .bbg-theme-btn-light svg {
@@ -1265,10 +1272,12 @@ body.bbg-admin-body .mantine-Accordion-chevron {
   }
 }
 
+.mantine-Button-root.bbg-enter-btn,
 .bbg-enter-btn {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  cursor: pointer;
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1277,35 +1286,34 @@ body.bbg-admin-body .mantine-Accordion-chevron {
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.mantine-Button-root.bbg-enter-btn .mantine-Button-inner,
 .bbg-enter-btn .mantine-Button-inner {
   position: relative;
   z-index: 2;
 }
 
+.mantine-Button-root.bbg-enter-btn::before,
+.mantine-Button-root.bbg-enter-btn::after,
 .bbg-enter-btn::before,
 .bbg-enter-btn::after {
   content: '';
   position: absolute;
-  inset: 0 0 0 auto;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  left: auto;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
-  /* 清除 Mantine v9 Button 自带 ::before 的 filter: blur(12px)，防止 5x5 点阵被糊平 */
-  border-radius: 0 !important;
   filter: none !important;
-  transform: none;
+  border-radius: inherit;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
-/* 右侧常驻细腻点阵底纹，hover 时向左平滑铺开 */
+/* 右侧常驻细腻点阵底纹，hover 时向左平滑铺开（高权重覆盖 Mantine Button::before 的 inset/blur/transition） */
+.mantine-Button-root.bbg-enter-btn::before,
 .bbg-enter-btn::before {
+  left: auto;
+  right: 0;
   width: 44%;
-  background-image: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px);
-  background-size: 5px 5px;
-  background-position: right top;
-  background-repeat: repeat;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.14) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
   -webkit-mask: linear-gradient(90deg, transparent, #000);
   mask: linear-gradient(90deg, transparent, #000);
   opacity: 0.55;
@@ -1315,42 +1323,53 @@ body.bbg-admin-body .mantine-Accordion-chevron {
 }
 
 /* hover 时从左向右轻扫一次点阵高光，呼应“进入”方向感 */
+.mantine-Button-root.bbg-enter-btn::after,
 .bbg-enter-btn::after {
   left: 0;
   opacity: 0;
   will-change: opacity;
-  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) right 0 top 0 / 5px 5px;
+  background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
   -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
   mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
 }
 
+.mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
+.mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]),
 .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
 .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
   box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.24);
 }
 
+.mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::before,
+.mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::before,
 .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::before,
 .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::before {
   width: 100%;
   opacity: 0.82;
 }
 
+.mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::after,
+.mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::after,
 .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::after,
 .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::after {
   animation: bbg-enter-scan-ltr 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
 }
 
+.mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
+.mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
 .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
 .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
   transform: translateX(3px);
 }
 
+.mantine-Button-root.bbg-enter-btn:active:not(:disabled):not([data-loading="true"]),
 .bbg-enter-btn:active:not(:disabled):not([data-loading="true"]) {
   transform: translateY(1px) !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   transition-duration: 120ms;
 }
 
+.mantine-Button-root.bbg-enter-btn:active:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle,
 .bbg-enter-btn:active:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--right circle {
   transform: translateX(5px);
   transition-duration: 0.15s;
@@ -1358,18 +1377,25 @@ body.bbg-admin-body .mantine-Accordion-chevron {
 }
 
 /* 暗色默认（mt.ai 极简黑白） */
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn::before,
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn::before {
-  background-image: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px);
-  background-size: 5px 5px;
-  background-position: right top;
-  background-repeat: repeat;
-  opacity: 0.45;
+  background: radial-gradient(circle, rgba(245, 245, 243, 0.2) 0.9px, transparent 1.25px) 0 0 / 5px 5px;
+  opacity: 0.48;
 }
 
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"])::before,
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"])::before {
+  width: 100%;
+  opacity: 0.82;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn::after,
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn::after {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 1.15px, transparent 1.45px) right 0 top 0 / 5px 5px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 1.15px, transparent 1.45px) 0 0 / 5px 5px;
 }
 
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
+:root[data-mantine-color-scheme="dark"] .mantine-Button-root.bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]),
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn:hover:not(:disabled):not([data-loading="true"]),
 :root[data-mantine-color-scheme="dark"] .bbg-enter-btn:focus-visible:not(:disabled):not([data-loading="true"]) {
   box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.72);

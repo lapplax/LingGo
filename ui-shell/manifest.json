@@ -1,6 +1,6 @@
 {
   "name": "linggo-ui",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "BBGame 灵构 UI（mt.ai 极简黑白/极简蓝主题、弹性胶囊滑块开关、六边形点阵扫屏动效、点阵方向箭头与返回/入口按钮微动效、应用中心待初始化卡片样式、原版 LingGoDrawer 壳层规范）",
   "managedFiles": [
     {

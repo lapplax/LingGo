@@ -1,5 +1,12 @@
 # LingGo Kit 变更记录
 
+## 1.4.4 · 2026-12-18
+
+统一 `ui-shell` 应用中心入口按钮常驻底色与点阵底纹，修复 Mantine v9 `<Button>` 伪元素覆盖问题（`ui-shell` 升级至 `1.4.4`）。
+
+- **统一常驻底色与边框**：`.bbg-hub-enter-btn` 暗色/亮色/极简蓝底色、边框与悬停态全面对齐 `.bbg-back-btn` 哑光质感。
+- **修复 Mantine `Button::before` 模糊与权重覆盖**：显式重置 Mantine 内置 `filter: blur(12px)` 与 `inset: -1px`，提升 `.mantine-Button-root.bbg-enter-btn` 选择器权重并补齐 `cursor: pointer`，确保右侧常驻点阵底纹、悬停展开、扫光与箭头动效完整生效。
+
 ## 1.4.3 · 2026-12-18
 
 修复 `ui-shell` 点阵扫光按钮（`.bbg-back-btn` / `.bbg-enter-btn`）悬停与点击时的文字发糊问题（`ui-shell` 升级至 `1.4.3`）。
