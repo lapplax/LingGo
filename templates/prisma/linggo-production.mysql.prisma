@@ -1,0 +1,131 @@
+// LingGo v1.7 生产版 Prisma 模型片段（MySQL InnoDB，兼容 MySQL 5.7 / 8.0 / 8.4 / 9.x）
+// 说明：
+// 1. 所有参与联合唯一索引的字符串列均显式限制 VARCHAR(64) / VARCHAR(128)。
+// 2. Prisma schema 不直接支持字段级 COLLATE 与 STORED 生成列，
+//    请配合 templates/prisma/migrations/0001_linggo_v17_mysql.sql 中的自定义 SQL 迁移一起应用，
+//    为身份与去重列显式声明 COLLATE utf8mb4_bin，并创建 activeBizOpKey 存储生成列与唯一索引。
+// 3. LingGoRun 与 LingGoToolExecution 的 conversationId 仅保留普通索引、不建 InnoDB 外键，
+//    确保删除会话或撤回时不会级联删除用量和工具执行审计记录。
+
+model LingGoConversation {
+  id          Int      @id @default(autoincrement())
+  scopeId     String   @db.VarChar(64)
+  ownerSub    String   @db.VarChar(128)
+  title       String   @default("新对话") @db.VarChar(191)
+  lastPath    String   @default("/") @db.VarChar(255)
+  activeRunId String?  @db.VarChar(64)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  messages       LingGoMessage[]
+  pendingActions LingGoPendingAction[]
+
+  @@index([scopeId, ownerSub, updatedAt, id], map: "idx_linggo_conv_scope_owner_page")
+}
+
+model LingGoMessage {
+  id                Int      @id @default(autoincrement())
+  conversationId    Int
+  runId             String?  @db.VarChar(64)
+  role              String   @db.VarChar(16) // user | assistant | tool
+  content           String   @db.LongText
+  callId            String?  @db.VarChar(128)
+  functionCallsJson String?  @db.LongText
+  toolEventsJson    String?  @db.LongText
+  attachmentsJson   String?  @db.LongText
+  runStatsJson      String?  @db.Text
+  createdAt         DateTime @default(now()) @db.DateTime(3)
+
+  conversation   LingGoConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  pendingActions LingGoPendingAction[]
+
+  @@index([conversationId, id], map: "idx_linggo_msg_conv_id")
+  @@index([runId], map: "idx_linggo_msg_run_id")
+}
+
+model LingGoPendingAction {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  messageId      Int
+  callId         String   @db.VarChar(128)
+  ownerSub       String   @db.VarChar(128)
+  scopeId        String   @db.VarChar(64)
+  operationId    String   @db.VarChar(128)
+  toolName       String   @db.VarChar(128)
+  toolVersion    String   @default("1") @db.VarChar(64)
+  targetRef      String?  @db.VarChar(255)
+  targetVersion  String?  @db.VarChar(128)
+  toolTitle      String   @db.VarChar(191)
+  argsJson       String   @db.LongText
+  previewJson    String?  @db.LongText
+  status         String   @default("pending") @db.VarChar(32) // pending | executing | confirmed | cancelled | expired | failed | interrupted
+  resultSummary  String?  @db.Text
+  errorMessage   String?  @db.Text
+  expiresAt      DateTime @db.DateTime(3)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @db.DateTime(3)
+
+  conversation LingGoConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      LingGoMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, callId], map: "uq_linggo_pa_msg_call")
+  @@index([conversationId, status], map: "idx_linggo_pa_conv_status")
+  @@index([scopeId, ownerSub, status], map: "idx_linggo_pa_scope_owner_status")
+  @@index([operationId], map: "idx_linggo_pa_op_id")
+}
+
+model LingGoKvSetting {
+  scopeId    String   @db.VarChar(64)
+  settingKey String   @db.VarChar(128)
+  value      String   @db.LongText
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt @db.DateTime(3)
+
+  @@id([scopeId, settingKey])
+}
+
+model LingGoRun {
+  id                  Int       @id @default(autoincrement())
+  runId               String    @unique(map: "uq_linggo_run_run_id") @db.VarChar(64)
+  clientRequestId     String    @db.VarChar(128)
+  ownerSub            String    @db.VarChar(128)
+  scopeId             String    @db.VarChar(64)
+  conversationId      Int
+  requestFingerprint  String    @db.VarChar(64)
+  status              String    @db.VarChar(32) // running | completed | failed | aborted | interrupted
+  model               String?   @db.VarChar(128)
+  usageJson           String?   @db.Text
+  pricingSnapshotJson String?   @db.Text
+  startedAt           DateTime  @default(now()) @db.DateTime(3)
+  finishedAt          DateTime? @db.DateTime(3)
+  createdAt           DateTime  @default(now()) @db.DateTime(3)
+  updatedAt           DateTime  @updatedAt @db.DateTime(3)
+
+  @@unique([ownerSub, scopeId, clientRequestId], map: "uq_linggo_run_owner_scope_req")
+  @@index([conversationId, id], map: "idx_linggo_run_conv_id")
+  @@index([scopeId, startedAt], map: "idx_linggo_run_scope_started")
+}
+
+model LingGoToolExecution {
+  id             Int      @id @default(autoincrement())
+  operationId    String   @unique(map: "uq_linggo_tool_exec_op_id") @db.VarChar(128)
+  runId          String?  @db.VarChar(64)
+  toolCallId     String?  @db.VarChar(128)
+  ownerSub       String   @db.VarChar(128)
+  scopeId        String   @db.VarChar(64)
+  conversationId Int
+  toolName       String   @db.VarChar(128)
+  targetRef      String?  @db.VarChar(255)
+  bizOpKey       String   @db.VarChar(128)
+  status         String   @db.VarChar(32) // running | succeeded | failed | interrupted
+  receiptId      String?  @db.VarChar(128)
+  sanitizedError String?  @db.Text
+  requestId      String   @db.VarChar(128)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @db.DateTime(3)
+
+  // 注意：activeBizOpKey 为 MySQL STORED 生成列，由 SQL 迁移托管，Prisma 不直接写入该列。
+  @@index([conversationId, id], map: "idx_linggo_tool_exec_conv_id")
+  @@index([scopeId, ownerSub, createdAt], map: "idx_linggo_tool_exec_scope_owner")
+  @@index([status, updatedAt], map: "idx_linggo_tool_exec_status")
+}

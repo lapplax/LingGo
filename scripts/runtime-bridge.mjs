@@ -223,7 +223,7 @@ export function resolveAllowedCommands(
     commands.push({
       name: 'test',
       cmd: 'node',
-      args: ['--test', 'scripts/runtime-bridge.test.mjs', 'scripts/linggo.test.mjs', 'scripts/linggo-mcp.test.mjs'],
+      args: ['--test', 'scripts/runtime-bridge.test.mjs', 'scripts/linggo.test.mjs', 'scripts/linggo-mcp.test.mjs', 'scripts/linggo-server.test.mjs'],
     });
   }
 
@@ -240,6 +240,61 @@ export function resolveAllowedCommands(
       name: 'demo_typecheck',
       cmd: 'npm',
       args: ['--prefix', 'demo', 'run', 'typecheck'],
+    });
+  }
+
+  if (payload.prod_install) {
+    commands.push({
+      name: 'prod_install',
+      cmd: 'npm',
+      args: ['--prefix', 'examples/nextjs-production', 'install', '--no-audit', '--no-fund'],
+    });
+  }
+
+  if (payload.prod_typecheck) {
+    commands.push({
+      name: 'prod_typecheck',
+      cmd: 'npm',
+      args: ['--prefix', 'examples/nextjs-production', 'run', 'typecheck'],
+    });
+  }
+
+  if (payload.prod_build) {
+    commands.push({
+      name: 'prod_build',
+      cmd: 'npm',
+      args: ['--prefix', 'examples/nextjs-production', 'run', 'build'],
+    });
+  }
+
+  if (payload.check_production) {
+    commands.push({
+      name: 'check_production',
+      cmd: 'node',
+      args: ['scripts/check-production.mjs'],
+    });
+  }
+
+  if (payload.mysql_probe) {
+    commands.push({
+      name: 'mysql_probe',
+      cmd: 'node',
+      args: [
+        '-e',
+        [
+          "const fs = require('node:fs');",
+          "const { spawnSync } = require('node:child_process');",
+          "const composePath = '/Users/jaymini/Code/bbg/bbg-official-2026/docker-compose.yml';",
+          "if (fs.existsSync(composePath)) {",
+          "  const txt = fs.readFileSync(composePath, 'utf8');",
+          "  const m = txt.match(/image:\s*.*mysql.*/i);",
+          "  console.log('official_mysql_image:', m ? m[0].trim() : 'not_found');",
+          "}",
+          "const ps = spawnSync('docker', ['ps', '--format', '{{.Names}}\t{{.Image}}\t{{.Ports}}'], { encoding: 'utf8' });",
+          "console.log('docker_ps_rc:', ps.status);",
+          "console.log((ps.stdout || ps.stderr || '').trim());",
+        ].join(' '),
+      ],
     });
   }
 
@@ -548,6 +603,11 @@ export function createRuntimeBridge(options = {}) {
       payload.demo_install === undefined &&
       payload.demo_typecheck === undefined &&
       payload.demo_build === undefined &&
+      payload.prod_install === undefined &&
+      payload.prod_typecheck === undefined &&
+      payload.prod_build === undefined &&
+      payload.check_production === undefined &&
+      payload.mysql_probe === undefined &&
       payload.restart === undefined
     ) {
       payload.check_consumer = true;

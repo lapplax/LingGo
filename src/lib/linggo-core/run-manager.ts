@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { AgentStreamEvent } from './types';
+import { parseScopeIdOrThrow } from './scope';
 
 export type AgentRunStatus = 'running' | 'completed' | 'error' | 'aborted';
 
@@ -17,7 +18,7 @@ export interface ActiveAgentRun {
   runId: string;
   conversationId: number;
   ownerSub: string;
-  siteId: number;
+  siteId: string;
   userMessageId: number;
   startedAt: number;
   status: AgentRunStatus;
@@ -44,20 +45,22 @@ function getRunMap(): Map<number, ActiveAgentRun> {
 export function getActiveRun(
   conversationId: number,
   ownerSub: string,
-  siteId: number,
+  siteId: number | string,
   options?: { includeRecentlyFinished?: boolean }
 ): ActiveAgentRun | null {
   const run = getRunMap().get(conversationId);
   if (!run) return null;
-  if (run.ownerSub !== ownerSub || run.siteId !== siteId) return null;
+  const normalizedScope = parseScopeIdOrThrow(siteId);
+  if (run.ownerSub !== ownerSub || run.siteId !== normalizedScope) return null;
   if (!options?.includeRecentlyFinished && run.status !== 'running') return null;
   return run;
 }
 
 export function createActiveRun(params: {
+  runId?: string;
   conversationId: number;
   ownerSub: string;
-  siteId: number;
+  siteId: number | string;
   userMessageId: number;
 }): ActiveAgentRun {
   const map = getRunMap();
@@ -67,10 +70,10 @@ export function createActiveRun(params: {
   }
 
   const run: ActiveAgentRun = {
-    runId: `run_${crypto.randomBytes(8).toString('hex')}`,
+    runId: params.runId || `run_${crypto.randomBytes(8).toString('hex')}`,
     conversationId: params.conversationId,
     ownerSub: params.ownerSub,
-    siteId: params.siteId,
+    siteId: parseScopeIdOrThrow(params.siteId),
     userMessageId: params.userMessageId,
     startedAt: Date.now(),
     status: 'running',
@@ -178,7 +181,7 @@ export function finishRun(run: ActiveAgentRun, status: Exclude<AgentRunStatus, '
 export function abortActiveRun(
   conversationId: number,
   ownerSub: string,
-  siteId: number
+  siteId: number | string
 ): boolean {
   const run = getActiveRun(conversationId, ownerSub, siteId);
   if (!run) return false;
