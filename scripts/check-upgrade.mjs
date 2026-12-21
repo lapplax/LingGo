@@ -74,12 +74,13 @@ function hashTree(relDirs) {
 }
 
 function extractLegacyCoreFromTag(tagName) {
+  const historyRepo = process.env.LINGGO_HISTORY_REPO || kit;
   const legacyStage = mkdtempSync(join(tmpdir(), 'linggo-legacy-ref-'));
   try {
-    const commit = execFileSync('git', ['-C', kit, 'rev-parse', '--verify', `${tagName}^{commit}`], {
+    const commit = execFileSync('git', ['-C', historyRepo, 'rev-parse', '--verify', `${tagName}^{commit}`], {
       encoding: 'utf8',
     }).trim();
-    const tar = execFileSync('git', ['-C', kit, 'archive', '--format=tar', commit, 'src/lib/linggo-core', 'src/components/linggo']);
+    const tar = execFileSync('git', ['-C', historyRepo, 'archive', '--format=tar', commit, 'src/lib/linggo-core', 'src/components/linggo']);
     execFileSync('tar', ['-xf', '-', '-C', legacyStage], { input: tar });
     return { legacyStage, commit };
   } catch (err) {
@@ -274,6 +275,7 @@ try {
   runNpm('run', 'typecheck');
   runNpm('run', 'build');
 
+  const sourceBefore = hashTree(['src', 'public']);
   const consumerOwnedBefore = hashTree([
     'src/lib/linggo-adapter',
     'src/app/api/linggo',
@@ -317,11 +319,10 @@ try {
   const backupRoot = join(project, '.linggo-backup');
   const backupDirs = readdirSync(backupRoot).sort();
   assert.ok(backupDirs.length >= 1, '升级必须生成旧版备份目录以支持回退');
-  const backupDir = join(backupRoot, backupDirs.at(-1));
-  rmSync(join(project, 'src/lib/linggo-core'), { recursive: true, force: true });
-  rmSync(join(project, 'src/components/linggo'), { recursive: true, force: true });
-  cpSync(join(backupDir, 'src/lib/linggo-core'), join(project, 'src/lib/linggo-core'), { recursive: true });
-  cpSync(join(backupDir, 'src/components/linggo'), join(project, 'src/components/linggo'), { recursive: true });
+  execFileSync(process.execPath, [
+    join(kit, 'scripts/install.mjs'), project, '--rollback-core', backupDirs.at(-1),
+  ], { stdio: 'inherit' });
+  assert.deepEqual(hashTree(['src', 'public']), sourceBefore, '回退后src 和 public 文件清单与内容应与升级前一致');
 
   const consumerOwnedAfterRollback = hashTree([
     'src/lib/linggo-adapter',

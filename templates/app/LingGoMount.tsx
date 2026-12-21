@@ -5,7 +5,7 @@ import { LingGoDrawer } from '@/components/linggo';
 import '@/components/linggo/linggo.css';
 
 /**
- * 极简挂载组件：直接放进你的 Next.js app/layout.tsx（需位于 MantineProvider 内部）即可生效。
+ * 极简挂载组件：直接放进你的 Next.js app/layout.tsx即可生效。
  */
 export default function LingGoMount() {
   return (

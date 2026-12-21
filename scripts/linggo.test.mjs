@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -87,13 +87,15 @@ function makeMinimalNextHost(dir, { withDrawer = true, withDbStore = true } = {}
   }
 }
 
-test('1. 拓扑依赖解析、16 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
+test('1. 拓扑依赖解析、18 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
   const registry = loadRegistry(realRepoRoot);
-  assert.equal(registry.version, '1.5.0');
-  assert.equal(Object.keys(registry.items).length, 16);
+  const deps = JSON.parse(readFileSync(join(realRepoRoot, 'package.deps.json'), 'utf8'));
+  assert.equal(registry.version, deps.version);
+  assert.match(registry.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(Object.keys(registry.items).length, 18);
 
-  assert.deepEqual(resolveItems(registry, ['core-starter']), ['dot-wipe', 'core', 'core-starter']);
-  assert.deepEqual(resolveItems(registry, ['ui-base']), ['dot-wipe', 'ui-base']);
+  assert.deepEqual(resolveItems(registry, ['core-starter']), ['dot-wipe', 'ui-tokens', 'core', 'core-starter']);
+  assert.deepEqual(resolveItems(registry, ['ui-base']), ['dot-wipe', 'ui-tokens', 'ui-mantine', 'ui-base']);
   assert.deepEqual(resolveItems(registry, ['addon-doc-parser']), ['addon-doc-parser']);
   assert.deepEqual(resolveItems(registry, ['route-dot-wipe-nextjs']), [
     'dot-wipe',
@@ -103,7 +105,7 @@ test('1. 拓扑依赖解析、16 个 Item 声明、过滤规则、安全拦截�
   const listRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['list', '--json']);
   assert.equal(listRes.status, 0);
   const parsedList = JSON.parse(listRes.stdout);
-  assert.equal(Object.keys(parsedList.items).length, 16);
+  assert.equal(Object.keys(parsedList.items).length, 18);
 
   // Verify symlink blocking and ignored files (.DS_Store / __pycache__ / *.pyc)
   const mockRepo = createIsolatedRepo();
@@ -150,7 +152,7 @@ test('2. managed 本地修改拦停（退出码 2）与 --force 整目录完整�
   try {
     makeMinimalNextHost(host, { withDrawer: false, withDbStore: true });
 
-    // Install core (expands dot-wipe + core)
+    // Install core (expands dot-wipe + ui-tokens + core)
     const addRes = runNode(
       join(mockRepo, 'scripts/linggo.mjs'),
       ['add', 'core', '--target', host],
@@ -214,6 +216,76 @@ test('2. managed 本地修改拦停（退出码 2）与 --force 整目录完整�
     rmSync(mockRepo, { recursive: true, force: true });
     rmSync(host, { recursive: true, force: true });
   }
+});
+
+test('局部同步和追加安装不能把其他模块的本地修改写成干净基线', (t) => {
+  const host = makeTempDir();
+  t.after(() => rmSync(host, { recursive: true, force: true }));
+  const opts = { repoRoot: realRepoRoot, targetDir: host };
+  addItems({ ...opts, itemIds: ['core-starter', 'addon-image-tools'] });
+  const rel = 'src/lib/linggo-core/config.ts';
+  const edited = join(host, rel);
+  const originalHash = sha256File(edited);
+  writeFileSync(edited, '// 本地未提交改动\n');
+  const check = () => {
+    const lock = JSON.parse(readFileSync(join(host, LOCK_FILENAME), 'utf8'));
+    assert.equal(lock.sha256[rel], originalHash);
+    assert.throws(() => syncItems({ ...opts, itemIds: ['core'] }),
+      (err) => err.exitCode === 2 && err.dirtyFiles.includes(rel));
+    assert.equal(readFileSync(edited, 'utf8'), '// 本地未提交改动\n');
+  };
+  check();
+  syncItems({ ...opts, itemIds: ['addon-image-tools'] });
+  check();
+  addItems({ ...opts, itemIds: ['ui-controls'] });
+  check();
+});
+
+test('双锁下同步共享依赖不得接受其他 UI 文件或非 UI 模块的本地修改', (t) => {
+  const host = makeTempDir();
+  t.after(() => rmSync(host, { recursive: true, force: true }));
+  const opts = { repoRoot: realRepoRoot, targetDir: host };
+  const init = runNode(join(realRepoRoot, 'scripts/sync-ui.mjs'), ['init', host]);
+  assert.equal(init.status, 0, init.stderr);
+  addItems({ ...opts, itemIds: ['ui-controls'] });
+  const rel = 'src/components/admin/AdminThemeToggle.tsx';
+  const originalHash = sha256File(join(host, rel));
+  writeFileSync(join(host, rel), '// 修改主题\n');
+  syncItems({ ...opts, itemIds: ['dot-wipe'] });
+  for (const key of [LOCK_FILENAME, UI_LOCK_FILENAME]) {
+    assert.equal(JSON.parse(readFileSync(join(host, key), 'utf8')).sha256[rel], originalHash);
+  }
+  const ui = { ...opts, itemIds: ['ui-base'], lockMode: 'linggo-ui' };
+  assert.throws(() => syncItems(ui), { exitCode: 2 });
+  writeFileSync(join(host, 'src/controls/index.ts'), '// 修改控件\n');
+  syncItems({ ...ui, force: true });
+  assert.throws(() => syncItems({ ...opts, itemIds: ['ui-controls'] }), { exitCode: 2 });
+});
+
+test('清理已下架文件时两个锁都移除旧记录，宿主随后重建的文件不会再被删除', (t) => {
+  const host = makeTempDir();
+  t.after(() => rmSync(host, { recursive: true, force: true }));
+  const opts = { repoRoot: realRepoRoot, targetDir: host, itemIds: ['ui-controls'] };
+  const init = runNode(join(realRepoRoot, 'scripts/sync-ui.mjs'), ['init', host]);
+  assert.equal(init.status, 0, init.stderr);
+  addItems(opts);
+  const rel = 'src/controls/Retired.ts';
+  const file = join(host, rel);
+  writeFileSync(file, '// 曾经受控\n');
+  for (const name of [LOCK_FILENAME, UI_LOCK_FILENAME]) {
+    const path = join(host, name);
+    const lock = JSON.parse(readFileSync(path, 'utf8'));
+    lock.sha256[rel] = sha256File(file);
+    writeFileSync(path, JSON.stringify(lock));
+  }
+  syncItems(opts);
+  assert.equal(existsSync(file), false);
+  for (const name of [LOCK_FILENAME, UI_LOCK_FILENAME]) {
+    assert.equal(JSON.parse(readFileSync(join(host, name), 'utf8')).sha256[rel], undefined);
+  }
+  writeFileSync(file, '// 曾经受控\n');
+  syncItems(opts);
+  assert.equal(existsSync(file), true);
 });
 
 test('3. owned 文件永不被 sync 覆盖且 verify 跳过（含 addon-doc-parser 单文件覆写）', () => {
@@ -307,6 +379,10 @@ test('4. 无锁老项目 --items core --force --no-lock 与 install.mjs --upgrad
     const customTools = '// consumer custom tool\n';
     writeFileSync(join(host, 'src/lib/linggo-adapter/tools.ts'), customTools, 'utf8');
 
+    const existingTokens = join(host, 'src/app/tokens.css');
+    mkdirSync(dirname(existingTokens), { recursive: true });
+    writeFileSync(existingTokens, '/* old theme */');
+
     // install.mjs --core-only must refuse silent overwrite
     const refused = runNode(join(mockRepo, 'scripts/install.mjs'), [host, '--core-only'], mockRepo);
     assert.notEqual(refused.status, 0);
@@ -343,6 +419,29 @@ test('4. 无锁老项目 --items core --force --no-lock 与 install.mjs --upgrad
       readFileSync(join(host, '.linggo-backup', bkpStamps[0], 'src/lib/linggo-core/index.ts'), 'utf8'),
       '// old v1.1 core\n'
     );
+
+    const rollback = () => runNode(join(mockRepo, 'scripts/install.mjs'),
+      [host, '--rollback-core', bkpStamps[0]], mockRepo);
+    const loading = join(host, 'src/components/common/DotMatrixLoading.tsx');
+    const upgraded = readFileSync(loading);
+    const corePath = join(host, 'src/lib/linggo-core/index.ts');
+    const upgradedCoreHash = sha256File(corePath);
+    writeFileSync(loading, '// 升级后用户又修改了文件\n');
+    const blocked = rollback();
+    assert.equal(blocked.status, 2, blocked.stderr);
+    assert.equal(sha256File(corePath), upgradedCoreHash, '回退冲突应在写入前拦停');
+    assert.equal(readFileSync(loading, 'utf8'), '// 升级后用户又修改了文件\n');
+    writeFileSync(loading, upgraded);
+    const restored = rollback();
+    assert.equal(restored.status, 0, restored.stderr);
+    assert.equal(existsSync(loading), false);
+    assert.equal(readFileSync(existingTokens, 'utf8'), '/* old theme */');
+    const repeated = rollback();
+    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.match(repeated.stdout, /恢复文件数： 0/);
+    assert.equal(readFileSync(corePath, 'utf8'), '// old v1.1 core\n');
+    assert.equal(readFileSync(join(host, 'src/lib/linggo-core/obsolete-old.ts'), 'utf8'), '// dead file\n');
+    assert.equal(readFileSync(join(host, 'src/lib/linggo-adapter/tools.ts'), 'utf8'), customTools);
   } finally {
     rmSync(mockRepo, { recursive: true, force: true });
     rmSync(host, { recursive: true, force: true });
@@ -362,6 +461,8 @@ test('5. 双锁共存联动刷新、pathMap 继承与 linggo-ui.lock.json（含 
     assert.equal(existsSync(join(hostStandard, UI_LOCK_FILENAME)), true);
     assert.equal(existsSync(join(hostStandard, LOCK_FILENAME)), false);
 
+    assert.ok(existsSync(join(hostStandard, 'src/app/tokens.css')));
+    assert.ok(existsSync(join(hostStandard, 'src/components/admin/AdminThemeProvider.tsx')));
     // Inject pathMap / verifyPaths into linggo-ui.lock.json to verify inheritance
     const uiLockBefore = JSON.parse(readFileSync(join(hostStandard, UI_LOCK_FILENAME), 'utf8'));
     uiLockBefore.verifyPaths = { globalsCss: 'src/app/globals.css', layout: 'src/app/layout.tsx' };
@@ -379,7 +480,7 @@ test('5. 双锁共存联动刷新、pathMap 继承与 linggo-ui.lock.json（含 
     );
     assert.equal(addControls.status, 0, addControls.stderr);
     const linggoLock1 = JSON.parse(readFileSync(join(hostStandard, LOCK_FILENAME), 'utf8'));
-    assert.deepEqual(linggoLock1.items, ['dot-wipe', 'ui-base', 'ui-controls']);
+    assert.deepEqual(linggoLock1.items, ['dot-wipe', 'ui-tokens', 'ui-mantine', 'ui-base', 'ui-controls']);
     assert.deepEqual(linggoLock1.verifyPaths, uiLockBefore.verifyPaths);
 
     // 3) Modify upstream dot-wipe in mockRepo and run sync-ui.mjs sync -> must auto-refresh linggo.lock.json too!
@@ -502,8 +603,8 @@ test('6. push-back 与 sync-from-host.mjs 唯一源回流防重复文件复活',
   }
 });
 
-test('v1.6.0 零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均不依赖 @mantine/*', () => {
-  const reg = JSON.parse(readFileSync(join(REPO_ROOT, 'registry.json'), 'utf8'));
+test('零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均不依赖 @mantine/*', () => {
+  const reg = JSON.parse(readFileSync(join(realRepoRoot, 'registry.json'), 'utf8'));
   const zeroMantineIds = [
     'dot-wipe',
     'ui-tokens',
@@ -535,11 +636,9 @@ test('v1.6.0 零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均�
       assert.ok(!d.startsWith('@mantine/'), `${id} 的 dependencies 不应包含 ${d}`);
     }
     for (const f of item.files || []) {
-      const abs = join(REPO_ROOT, f.source);
+      const abs = join(realRepoRoot, f.source);
       if (f.kind === 'dir') walk(abs, f.source);
       else scanFile(abs, f.source);
     }
   }
 });
-
-import './linggo-mcp.test.mjs';

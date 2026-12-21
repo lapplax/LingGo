@@ -288,13 +288,14 @@ export function getRepoGitInfo(repoRoot, fallbackVersion) {
     }).trim();
     let tag = fallbackVersion;
     try {
-      tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+      const exactTag = execFileSync('git', ['tag', '--points-at', 'HEAD', '--list', 'v' + fallbackVersion], {
         cwd: repoRoot,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       }).trim();
+      if (exactTag) tag = exactTag;
     } catch {
-      // fallback
+      // 源码归档可能没有标签，保留清单版本。
     }
     return { commit, tag };
   } catch {
@@ -349,33 +350,25 @@ export function readCombinedLockState(targetRoot, { preferUiLock = false } = {})
   };
 }
 
-export function writeUiLock(repoRoot, registry, targetRoot, prevUiLock = null, fallbackMeta = null) {
+// 只记录本次已核对的上游内容。读取宿主其他文件会把未提交的改动误认成升级基线。
+function updateHashes(repoRoot, previous, checkedFiles, removedTargets = []) {
+  const hashes = { ...previous };
+  for (const target of removedTargets) delete hashes[target];
+  for (const file of checkedFiles) {
+    if (file.ownership === 'managed') hashes[file.target] = sha256File(join(repoRoot, file.source));
+  }
+  return hashes;
+}
+
+export function writeUiLock(repoRoot, registry, targetRoot, prevUiLock, fallbackMeta, checkedFiles, removedTargets) {
   const { commit, tag } = getRepoGitInfo(repoRoot, registry.version);
   const pathMap = prevUiLock?.pathMap || fallbackMeta?.pathMap;
   const verifyPaths = prevUiLock?.verifyPaths || fallbackMeta?.verifyPaths;
   const mode = prevUiLock?.mode || fallbackMeta?.mode;
-  const metaCtx = { pathMap, verifyPaths, mode };
-  const { files } = expandItemsFiles(repoRoot, registry, resolveItems(registry, ['dot-wipe', 'ui-base']), metaCtx);
-
-  const sha256 = {};
-  const isCustomMode = Boolean(mode && mode !== 'nextjs-ui-shell' && prevUiLock?.sha256);
-  if (isCustomMode) {
-    for (const key of Object.keys(prevUiLock.sha256)) {
-      const dst = join(targetRoot, key);
-      if (existsSync(dst)) {
-        sha256[key] = sha256File(dst);
-      } else if (prevUiLock.sha256[key]) {
-        sha256[key] = prevUiLock.sha256[key];
-      }
-    }
-  }
-  for (const f of files) {
-    if (f.ownership !== 'managed') continue;
-    const dst = join(targetRoot, f.target);
-    if (existsSync(dst)) {
-      sha256[f.target] = sha256File(dst);
-    }
-  }
+  const uiItems = new Set(resolveItems(registry, ['ui-base']));
+  const sha256 = updateHashes(
+    repoRoot, prevUiLock?.sha256, checkedFiles.filter(f => uiItems.has(f.itemId)), removedTargets
+  );
 
   const lock = {
     name: 'linggo-ui',
@@ -396,31 +389,15 @@ export function writeLinggoLock(
   repoRoot,
   registry,
   targetRoot,
-  { itemIds, prevState = null, removedTargets = new Set() }
+  { itemIds, checkedFiles, prevState = null, removedTargets }
 ) {
   const { commit, tag } = getRepoGitInfo(repoRoot, registry.version);
   const pathMap = prevState?.pathMap;
   const verifyPaths = prevState?.verifyPaths;
   const mode = prevState?.mode;
-  const metaCtx = { pathMap, verifyPaths, mode };
-
   const mergedSet = new Set([...(prevState?.items || []), ...itemIds]);
   const mergedItems = resolveItems(registry, Array.from(mergedSet));
-  const { files } = expandItemsFiles(repoRoot, registry, mergedItems, metaCtx);
-
-  const sha256 = { ...(prevState?.sha256 || {}) };
-  for (const rem of removedTargets) {
-    delete sha256[rem];
-  }
-  for (const f of files) {
-    if (f.ownership !== 'managed') continue;
-    const dst = join(targetRoot, f.target);
-    if (existsSync(dst)) {
-      sha256[f.target] = sha256File(dst);
-    } else {
-      delete sha256[f.target];
-    }
-  }
+  const sha256 = updateHashes(repoRoot, prevState?.sha256, checkedFiles, removedTargets);
 
   const lock = {
     name: registry.name || 'linggo',
@@ -511,7 +488,7 @@ export function addItems({
   const prevState = readCombinedLockState(targetRoot);
   const { files, dirRoots } = expandItemsFiles(repoRoot, registry, resolvedIds, prevState);
 
-  const prevItemsSet = new Set(prevState?.items || []);
+  const prevItemsSet = new Set(resolveItems(registry, prevState?.items || []));
   const conflicts = [];
   const plannedWrites = [];
 
@@ -600,6 +577,7 @@ export function addItems({
   if (!noLock) {
     writeLinggoLock(repoRoot, registry, targetRoot, {
       itemIds: resolvedIds,
+      checkedFiles: files,
       prevState,
     });
     lockWritten = true;
@@ -607,7 +585,7 @@ export function addItems({
       existsSync(join(targetRoot, UI_LOCK_FILENAME)) &&
       (resolvedIds.includes('ui-base') || resolvedIds.includes('dot-wipe'))
     ) {
-      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState, files);
       uiLockRefreshed = true;
     }
   }
@@ -770,11 +748,13 @@ export function syncItems({
   }
 
   let backupDir = null;
-  const needBackup =
-    force && (dirtyFiles.length > 0 || orphanFiles.length > 0 || touchedDirRoots.size > 0);
+  const needBackup = force && (toUpdate.length > 0 || orphanFiles.length > 0);
   if (needBackup) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    assertNoSymlink(targetRoot, backupRootName);
+    mkdirSync(join(targetRoot, backupRootName), { recursive: true });
     backupDir = join(targetRoot, backupRootName, stamp);
+    mkdirSync(backupDir);
     const backedUpDirs = new Set();
 
     for (const dirTargetRoot of touchedDirRoots) {
@@ -787,7 +767,7 @@ export function syncItems({
       }
     }
 
-    for (const rel of dirtyFiles) {
+    for (const { target: rel } of toUpdate) {
       const parentDir = Array.from(backedUpDirs).find(
         (d) => rel === d || rel.startsWith(d + '/')
       );
@@ -798,6 +778,19 @@ export function syncItems({
         mkdirSync(dirname(bkp), { recursive: true });
         cpSync(dst, bkp);
       }
+    }
+
+    // 旧项目升级还会跨目录新增 ui-tokens 等文件，只有目录快照无法还原这些变化。
+    if (noLock && itemIds?.length === 1 && itemIds[0] === 'core') {
+      const changes = [
+        ...toUpdate.map(({ target, source, reason }) => ({
+          target,
+          before: reason === 'missing' ? null : sha256File(join(backupDir, target)),
+          after: sha256File(join(repoRoot, source)),
+        })),
+        ...orphanFiles.map(({ target, diskHash }) => ({ target, before: diskHash, after: null })),
+      ];
+      writeFileSync(join(backupDir, 'core-upgrade.json'), JSON.stringify({ changes }, null, 2) + '\n');
     }
   }
 
@@ -824,11 +817,12 @@ export function syncItems({
   let uiLockRefreshed = false;
   if (!noLock) {
     if (lockMode === 'linggo-ui') {
-      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+      writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState, managedFiles, removedSet);
       uiLockRefreshed = true;
       if (existsSync(join(targetRoot, LOCK_FILENAME))) {
         writeLinggoLock(repoRoot, registry, targetRoot, {
-          itemIds: resolveItems(registry, ['dot-wipe', 'ui-base']),
+          itemIds: targetItemIds,
+          checkedFiles: managedFiles,
           prevState: readCombinedLockState(targetRoot, { preferUiLock: false }),
           removedTargets: removedSet,
         });
@@ -837,15 +831,17 @@ export function syncItems({
     } else {
       writeLinggoLock(repoRoot, registry, targetRoot, {
         itemIds: targetItemIds,
+        checkedFiles: managedFiles,
         prevState,
         removedTargets: removedSet,
       });
       lockWritten = true;
       if (
         existsSync(join(targetRoot, UI_LOCK_FILENAME)) &&
-        (targetItemIds.includes('ui-base') || targetItemIds.includes('dot-wipe'))
+        (targetItemIds.includes('dot-wipe') ||
+          [...removedSet].some(target => prevState?.uiLock?.sha256?.[target]))
       ) {
-        writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState);
+        writeUiLock(repoRoot, registry, targetRoot, prevState?.uiLock, prevState, managedFiles, removedSet);
         uiLockRefreshed = true;
       }
     }
@@ -866,6 +862,54 @@ export function syncItems({
     uiLockRefreshed,
     depCheck,
   };
+}
+
+export function rollbackCore({ repoRoot, targetDir, stamp }) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(stamp)) {
+    throw new EngineError('请指定 .linggo-backup 下的备份时间戳目录名');
+  }
+  const root = realpathSync(targetDir);
+  const manifest = assertNoSymlink(root, '.linggo-backup/' + stamp + '/core-upgrade.json');
+  const backup = dirname(join(root, manifest));
+  const record = readJsonIfExists(join(root, manifest));
+  if (!Array.isArray(record?.changes) || !record.changes.length) {
+    throw new EngineError('未找到有效的核心升级清单，无法自动回退旧格式备份');
+  }
+  const registry = loadRegistry(repoRoot);
+  const { files, dirRoots } = expandItemsFiles(
+    repoRoot, registry, resolveItems(registry, ['core']), readCombinedLockState(root)
+  );
+  const managed = new Set(files.filter(f => f.ownership === 'managed').map(f => f.target));
+  const seen = new Set();
+  const plan = [];
+  // 先校验整份清单和备份。已还原的文件跳过，允许中断后重试。
+  for (const { target, before, after } of record.changes) {
+    const rel = assertNoSymlink(root, target);
+    const canRestoreOrphan = after === null && before !== null &&
+      [...dirRoots.keys()].some(dir => rel.startsWith(dir + '/'));
+    if (seen.has(rel) || (!managed.has(rel) && !canRestoreOrphan)) {
+      throw new EngineError('回退清单包含重复或非核心路径：' + rel);
+    }
+    seen.add(rel);
+    const dst = join(root, rel);
+    const src = join(backup, assertNoSymlink(backup, rel));
+    if (before !== null && (!existsSync(src) || sha256File(src) !== before)) {
+      throw new EngineError('备份缺失或内容已变化：' + rel);
+    }
+    const current = existsSync(dst) ? sha256File(dst) : null;
+    if (current === before) continue;
+    if (current !== after) throw new EngineError('升级后文件已变化，已停止回退：' + rel, 2);
+    plan.push({ src, dst, created: before === null });
+  }
+  for (const { src, dst, created } of plan) {
+    if (created) {
+      rmSync(dst);
+    } else {
+      mkdirSync(dirname(dst), { recursive: true });
+      cpSync(src, dst);
+    }
+  }
+  return plan.length;
 }
 
 export function diffItems({ repoRoot, targetDir, itemIds = null }) {

@@ -133,7 +133,7 @@ const DOC_PAGES: DocPageMeta[] = [
     badge: '6 工具',
     framework: 'agnostic',
     cliLabel: 'mcp',
-    cliCommand: 'node /Users/jaymini/Code/bbg/linggo/scripts/linggo-mcp.mjs',
+    cliCommand: 'node /path/to/linggo/scripts/linggo-mcp.mjs',
     toc: [
       { id: 'mcp-config', label: '客户端一键配置' },
       { id: 'mcp-tools', label: '内置 6 个工具能力' },
@@ -291,7 +291,7 @@ triggerDotWipe();`,
   "mcpServers": {
     "linggo": {
       "command": "node",
-      "args": ["/Users/jaymini/Code/bbg/linggo/scripts/linggo-mcp.mjs"]
+      "args": ["/path/to/linggo/scripts/linggo-mcp.mjs"]
     }
   }
 }`,
@@ -309,7 +309,7 @@ triggerDotWipe();`,
 
 const VALID_DOC_IDS = new Set<string>(DOC_PAGES.map((p) => p.id));
 
-export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
+export default function DemoShowcase({ initialDoc, version }: { initialDoc?: string; version: string }) {
   const validInitialDoc =
     initialDoc && VALID_DOC_IDS.has(initialDoc) ? (initialDoc as DocId) : null;
   const [viewMode, setViewMode] = useState<ViewMode>(validInitialDoc ? 'docs' : 'landing');
@@ -516,7 +516,7 @@ export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
             >
               <LingGoMark />
               <span className="docs-brand-name">LingGo</span>
-              <span className="docs-version-pill">v1.6.0</span>
+              <span className="docs-version-pill">v{version}</span>
             </button>
 
             <nav className="docs-top-nav" aria-label="主导航">
@@ -581,7 +581,7 @@ export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
               onClick={() => openDoc('getting-started')}
             >
               <span className="landing-eyebrow-dot" />
-              <span>v1.6.0 · 视觉令牌与 Agent 套件已全面零框架解耦</span>
+              <span>v{version} · 支持按模块同步与核心升级回退</span>
               <ArrowRight size={13} />
             </button>
 
@@ -1048,12 +1048,12 @@ export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
                     <DocSection
                       id="mcp-config"
                       title="客户端一键配置"
-                      description="零外部 npm 依赖，纯 Node.js 标准 stdio MCP 协议。将下方配置写入 Cursor（.cursor/mcp.json）、Claude Code 或 Codex 的 MCP 配置即可生效。"
+                      description="将 /path/to/linggo 换成本机仓库的绝对路径，再按客户端的配置格式注册下方 stdio 服务。"
                     >
                       <DocPreview code={CODE_SNIPPETS.mcpConfig} align="stretch">
                         <Stack gap="sm">
                           <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                            <Text size="sm" fw={600}>标准 stdio 配置（Cursor / Claude Code / Codex 通用）</Text>
+                            <Text size="sm" fw={600}>stdio 服务配置示例</Text>
                             <Badge color="teal" variant="light" size="xs">零依赖即开即用</Badge>
                           </Group>
                           <pre className="docs-code-block" style={{ borderRadius: 8 }}>
@@ -1102,7 +1102,7 @@ export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
                               <Table.Tr>
                                 <Table.Td><code>linggo_sync</code></Table.Td>
                                 <Table.Td><Badge color="yellow" variant="light" size="xs">升级</Badge></Table.Td>
-                                <Table.Td>安全升级已接入项目，默认跳过宿主自改文件并自动备份</Table.Td>
+                                <Table.Td>保留宿主业务文件。受控文件有本地修改时停止同步，强制同步会先备份。</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
                                 <Table.Td><code>linggo_verify_and_diff</code></Table.Td>

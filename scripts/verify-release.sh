@@ -10,8 +10,15 @@ trap 'node -e "require(\"node:fs\").rmSync(process.argv[1],{recursive:true,force
 git archive --format=tar "$commit" | tar -xf - -C "$stage"
 (
   cd "$stage"
-  test "$ref" = "v$(node -p "require('./package.deps.json').version")"
+  for file in package.deps.json registry.json; do
+    version=$(node -p "require('./$file').version")
+    if [[ "$ref" != "v$version" ]]; then
+      echo "$file 版本 v$version 与标签 $ref 不一致" >&2
+      exit 1
+    fi
+  done
+  node --test scripts/*.test.mjs
   node scripts/check-consumer.mjs
+  LINGGO_HISTORY_REPO="$repo_root" node scripts/check-upgrade.mjs
 )
-node scripts/check-upgrade.mjs
 echo "Verified $ref ($commit) [fresh install + addons + M0.6 legacy upgrade & rollback]"

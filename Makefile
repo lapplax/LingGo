@@ -10,7 +10,7 @@ bridge-demo:
 	node scripts/runtime-bridge.mjs --demo
 
 test:
-	node --test scripts/runtime-bridge.test.mjs
+	node --test scripts/*.test.mjs
 
 check:
 	node scripts/check-consumer.mjs

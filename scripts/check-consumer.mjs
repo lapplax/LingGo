@@ -37,14 +37,9 @@ try {
     if (!consumer.dependencies[name]) throw new Error('Missing declared dependency: ' + name);
   }
   run('ci', '--no-audit', '--no-fund');
-  copy('src/lib/linggo-core', 'src/lib/linggo-core');
+  addItems({ repoRoot: kit, targetDir: project, itemIds: ['core-starter'] });
   typecheck('core', ['src/lib/linggo-core/**/*.ts']);
-  copy('src/components/linggo', 'src/components/linggo');
-  addItems({ repoRoot: kit, targetDir: project, itemIds: ['dot-wipe'], noLock: true });
-  copy('templates/app/LingGoMount.tsx', 'src/components/LingGoMount.tsx');
   typecheck('UI', ['src/components/**/*.ts', 'src/components/**/*.tsx']);
-  copy('templates/adapter', 'src/lib/linggo-adapter');
-  copy('templates/api/linggo', 'src/app/api/linggo');
   run('run', 'typecheck');
   run('run', 'build');
   execFileSync(process.execPath, [join(kit, 'scripts/check-http.mjs')], { cwd: project, stdio: 'inherit' });
@@ -56,14 +51,8 @@ try {
     if (packages.length) run('install', '--no-audit', '--no-fund', '--save-exact', ...packages);
     const target = 'src/lib/linggo-adapter/addons/' + addon;
     const paths = [target + '/**/*.ts'];
-    if (addon === 'doc-parser') {
-      copy('addons/doc-parser/parser.ts', target + '/parser.ts');
-      const route = 'src/app/api/linggo/parse-file/route.ts';
-      copy('addons/doc-parser/route.ts', route);
-      paths.push(route);
-    } else {
-      copy('addons/' + addon, target);
-    }
+    addItems({ repoRoot: kit, targetDir: project, itemIds: ['addon-' + addon] });
+    if (addon === 'doc-parser') paths.push('src/app/api/linggo/parse-file/route.ts');
     typecheck(addon, paths);
   }
   run('run', 'typecheck');

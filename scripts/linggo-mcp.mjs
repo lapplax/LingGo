@@ -8,8 +8,8 @@
  *   node /path/to/linggo/scripts/linggo-mcp.mjs
  */
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
 import {
@@ -17,9 +17,7 @@ import {
   addItems,
   diffItems,
   expandItemsFiles,
-  inspectHostDependencies,
   loadRegistry,
-  readCombinedLockState,
   resolveItems,
   syncItems,
   verifyTarget,
@@ -210,17 +208,40 @@ export const MCP_TOOLS = [
 ];
 
 function assertTargetDir(targetDir) {
-  if (typeof targetDir !== 'string' || !targetDir.trim()) {
+  if (typeof targetDir !== 'string' || !targetDir.trim() || !isAbsolute(targetDir)) {
     throw new EngineError('缺少有效的 targetDir 绝对路径', 1);
   }
   const abs = resolve(targetDir);
-  if (!existsSync(abs)) {
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) {
     throw new EngineError(`目标目录不存在: ${abs}`, 1);
   }
   return realpathSync(abs);
 }
 
+function validateToolArguments(name, args) {
+  const tool = MCP_TOOLS.find((entry) => entry.name === name);
+  if (!tool) throw new EngineError(`未知工具: ${name}`, -32601);
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    throw new EngineError('工具参数必须是对象', 1);
+  }
+  const schema = tool.inputSchema;
+  for (const key of schema.required || []) {
+    if (!(key in args)) throw new EngineError(`缺少必填参数: ${key}`, 1);
+  }
+  for (const [key, value] of Object.entries(args)) {
+    const spec = schema.properties[key];
+    if (!spec) throw new EngineError(`未知参数: ${key}`, 1);
+    const valid = spec.type === 'array'
+      ? Array.isArray(value) && value.every((entry) => typeof entry === 'string' && entry.trim()) && value.length >= (spec.minItems || 0)
+      : typeof value === spec.type;
+    if (!valid || (spec.enum && !spec.enum.includes(value))) {
+      throw new EngineError(`参数格式无效: ${key}`, 1);
+    }
+  }
+}
+
 function executeTool(repoRoot, name, args = {}) {
+  validateToolArguments(name, args);
   const registry = loadRegistry(repoRoot);
 
   if (name === 'linggo_list_items') {
@@ -236,6 +257,8 @@ function executeTool(repoRoot, name, args = {}) {
           layer: meta.layer,
           framework: meta.framework,
           dependencies: item.dependencies || [],
+          optionalDependencies: item.optionalDependencies || [],
+          systemDependencies: item.systemDependencies || [],
           registryDependencies: item.registryDependencies || [],
           fileEntries: (item.files || []).length,
         };
@@ -266,9 +289,7 @@ function executeTool(repoRoot, name, args = {}) {
     const item = registry.items[itemId];
     const meta = classifyItem(itemId, item);
     const resolvedIds = resolveItems(registry, [itemId]);
-    const expanded = expandItemsFiles(repoRoot, registry, [itemId], null, {
-      allowTargetCollisions: true,
-    });
+    const { files: expanded } = expandItemsFiles(repoRoot, registry, resolvedIds);
 
     const result = {
       id: itemId,
@@ -278,11 +299,13 @@ function executeTool(repoRoot, name, args = {}) {
       layer: meta.layer,
       framework: meta.framework,
       dependencies: item.dependencies || [],
+      optionalDependencies: item.optionalDependencies || [],
+      systemDependencies: item.systemDependencies || [],
       registryDependencies: item.registryDependencies || [],
       resolvedClosure: resolvedIds,
       files: expanded.map((f) => ({
-        source: f.sourceRel,
-        target: f.targetRel,
+        source: f.source,
+        target: f.target,
         ownership: f.ownership,
       })),
     };
@@ -294,35 +317,34 @@ function executeTool(repoRoot, name, args = {}) {
       for (const f of expanded) {
         if (
           args.filePath &&
-          f.sourceRel !== args.filePath &&
-          f.targetRel !== args.filePath
+          f.source !== args.filePath &&
+          f.target !== args.filePath
         ) {
           continue;
         }
-        const abs = join(repoRoot, f.sourceRel);
+        const abs = join(repoRoot, f.source);
         if (!existsSync(abs)) continue;
         // Skip binary assets like png/jpg/woff
         if (/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|pdf)$/i.test(abs)) {
           sources.push({
-            source: f.sourceRel,
-            target: f.targetRel,
+            source: f.source,
+            target: f.target,
             binary: true,
           });
           continue;
         }
         const content = readFileSync(abs, 'utf8');
-        if (usedChars + content.length > MAX_SOURCE_CHARS && sources.length > 0) {
+        const remaining = MAX_SOURCE_CHARS - usedChars;
+        if (remaining <= 0) {
           truncated = true;
           break;
         }
-        const slice =
-          content.length > MAX_SOURCE_CHARS
-            ? `${content.slice(0, MAX_SOURCE_CHARS)}\n/* ... truncated ... */`
-            : content;
+        const slice = content.slice(0, remaining);
         usedChars += slice.length;
+        if (slice.length < content.length) truncated = true;
         sources.push({
-          source: f.sourceRel,
-          target: f.targetRel,
+          source: f.source,
+          target: f.target,
           content: slice,
         });
       }
@@ -343,32 +365,28 @@ function executeTool(repoRoot, name, args = {}) {
     if (requested.length === 0) {
       throw new EngineError('items 不能为空', 1);
     }
-    const resolvedIds = resolveItems(registry, requested);
-    const prevState = readCombinedLockState(targetRoot);
-    const expanded = expandItemsFiles(repoRoot, registry, resolvedIds, prevState, {
-      allowTargetCollisions: true,
-    });
-    const depCheck = inspectHostDependencies(registry, targetRoot, resolvedIds);
-
-    const filePlan = expanded.map((f) => {
-      const destAbs = join(targetRoot, f.targetRel);
-      const exists = existsSync(destAbs);
-      return {
-        itemId: f.itemId,
-        source: f.sourceRel,
-        target: f.targetRel,
-        ownership: f.ownership,
-        action: exists ? 'exists' : 'create',
-      };
-    });
+    // Use the installation engine's dry run so conflicts, lock path maps and
+    // already-installed transitive dependencies follow the same rules as add.
+    const plan = addItems({ repoRoot, targetDir: targetRoot, itemIds: requested, dryRun: true });
+    const filePlan = plan.plannedWrites.map((f) => ({
+      itemId: f.itemId,
+      source: f.source,
+      target: f.target,
+      ownership: f.ownership,
+      action: f.action,
+    }));
+    const required = [...new Set(plan.resolvedIds.flatMap((id) => registry.items[id].dependencies || []))];
 
     return {
       dryRun: true,
       targetDir: targetRoot,
       requestedItems: requested,
-      resolvedItems: resolvedIds,
-      missingDependencies: depCheck.missing || [],
-      installedDependencies: depCheck.present || [],
+      resolvedItems: plan.resolvedIds,
+      depCheck: plan.depCheck,
+      missingDependencies: plan.depCheck.missingRequired,
+      installedDependencies: plan.depCheck.hasPackageJson
+        ? required.filter((dep) => !plan.depCheck.missingRequired.includes(dep))
+        : [],
       fileCount: filePlan.length,
       files: filePlan,
     };
@@ -380,7 +398,7 @@ function executeTool(repoRoot, name, args = {}) {
     if (requested.length === 0) {
       throw new EngineError('items 不能为空', 1);
     }
-    return addItems({
+    const result = addItems({
       repoRoot,
       targetDir: targetRoot,
       itemIds: requested,
@@ -388,6 +406,10 @@ function executeTool(repoRoot, name, args = {}) {
       dryRun: Boolean(args.dryRun),
       noLock: Boolean(args.noLock),
     });
+    return {
+      ...result,
+      written: result.dryRun ? [] : result.plannedWrites.map(file => file.target),
+    };
   }
 
   if (name === 'linggo_sync') {
@@ -482,7 +504,7 @@ export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT) {
 
     if (method === 'tools/call') {
       const toolName = params?.name;
-      const toolArgs = params?.arguments || {};
+      const toolArgs = params?.arguments === undefined ? {} : params.arguments;
       try {
         const data = executeTool(repoRoot, toolName, toolArgs);
         return {

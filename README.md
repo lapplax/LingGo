@@ -15,7 +15,7 @@ node scripts/linggo.mjs list
 node scripts/linggo.mjs add core-starter --target /path/to/project
 ```
 
-也可继续使用向后兼容的旧入口 `node scripts/install.mjs /path/to/project`（默认等价于 `add core-starter --no-lock`；`--core-only` 仅装核心与抽屉；`--upgrade-core` 升级受控核心并自动备份至 `.linggo-backup/`）。目标已存在时默认拒绝覆盖。
+也可继续使用向后兼容的旧入口 `node scripts/install.mjs /path/to/project`（默认等价于 `add core-starter --no-lock`；`--core-only` 安装核心、抽屉与对应的公共 UI 依赖；`--upgrade-core` 升级受控核心并自动备份至 `.linggo-backup/`）。目标已存在时默认拒绝覆盖。
 
 ---
 
@@ -39,10 +39,10 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 
 ```text
 ./
-├── registry.json                    # 统一分发清单（16 个 Item、拓扑依赖、落盘路径、managed/owned 边界）
+├── registry.json                    # 统一分发清单（18 个 Item、拓扑依赖、落盘路径、managed/owned 边界）
 ├── package.deps.json                # 核心必填与可选依赖版本参考清单
 ├── ui/                              # 【UI 层】视觉底座、点阵动效与通用后台表单控件（全仓唯一源）
-│   ├── styles/globals-custom.css    # 极简黑白 / 极简蓝主题变量与字号/动效样式
+│   ├── styles/                      # tokens.css、mantine-overrides.css 与兼容入口 globals-custom.css
 │   ├── components/                  # AdminThemeProvider / AdminThemeToggle / AdminDotArrowIcon / AdminDotButton
 │   ├── effects/                     # DotMatrixLoading / LingGoDotWipeOverlay（dot-wipe 唯一源）
 │   ├── controls/                    # 6 个通用后台表单控件（ui-controls，原 addons/admin-controls）
@@ -68,6 +68,7 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 │   └── prisma/linggo.prisma         # 生产持久化 Prisma 表结构片段
 ├── scripts/
 │   ├── linggo.mjs                   # 统一 CLI（list / add / sync / diff / push-back / verify）
+│   ├── linggo-mcp.mjs               # stdio MCP 服务，共 6 个工具
 │   ├── lib/registry-engine.mjs      # 统一分发引擎（依赖展开、双锁联动、整目录备份回退）
 │   ├── install.mjs                  # 旧版核心安装/升级入口（薄封装，100% 向后兼容）
 │   ├── sync-ui.mjs                  # 旧版 UI 同步/校验入口（薄封装，兼容 linggo-ui.lock.json）
@@ -84,17 +85,17 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 ### 前置要求
 - Next.js `>= 15`（App Router）、React `>= 19`、Tailwind CSS `>= 4`
 - 目标项目已配置 `tsconfig.json` 路径别名 `@/*` 指向 `src/*`
-- 根布局已包裹 Mantine 的 `<MantineProvider>`（或接入 `ui-base` 中的 `<AdminThemeProvider>`）并引入 `@mantine/core/styles.css`
+- 仅使用 `ui-base`、`ui-mantine` 或 `ui-controls` 时，安装对应的 Mantine 依赖，在根布局包裹 `<MantineProvider>`（或接入 `ui-base` 中的 `<AdminThemeProvider>`）并引入 `@mantine/core/styles.css`
 
 ### 第 1 步：使用统一 CLI 安装模块
 
 在 LingGo 仓库根目录下执行（把 `<目标项目>` 换成你的实际路径）：
 
 ```bash
-# 查看全部 16 个可分发模块
+# 查看全部 18 个可分发模块
 node scripts/linggo.mjs list
 
-# 一键安装 Agent 起步模板（自动拓扑展开 dot-wipe -> core -> core-starter）
+# 一键安装 Agent 起步模板（自动拓扑展开 dot-wipe -> ui-tokens -> core -> core-starter）
 node scripts/linggo.mjs add core-starter --target <目标项目>
 
 # 按需叠加 UI 底座、后台表单控件或可选插件
@@ -106,33 +107,32 @@ node scripts/linggo.mjs add addon-doc-parser addon-image-tools --target <目标�
 CLI 会在安装结束后自动检查目标项目 `package.json`，并打印缺失的 `npm install ...` 安装命令（不会静默修改目标 `package.json`）。核心必填依赖如下（对应 `package.deps.json`）：
 
 ```bash
-npm install @earendil-works/pi-agent-core @earendil-works/pi-ai @mantine/core @mantine/hooks lucide-react sharp zod
+npm install @earendil-works/pi-agent-core @earendil-works/pi-ai lucide-react sharp zod
 ```
 
 > 说明：`sharp` 用于视觉看图与大图自动压缩，因 `pi-runtime.ts` 顶层直接引用，属于必填依赖。
 
 ### 第 2 步：在布局中挂载 `<LingGoMount />`
 
-打开目标项目的 `src/app/layout.tsx`（或后台专属 `layout.tsx`），在 `<MantineProvider>` / `<AdminThemeProvider>` 内部挂载组件：
+打开目标项目的 `src/app/layout.tsx`（或后台专属 `layout.tsx`），在布局中挂载组件：
 
 ```tsx
+import './globals.css';
 import LingGoMount from '@/components/LingGoMount';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN">
       <body>
-        <MantineProvider>
-          {children}
-          <LingGoMount />
-        </MantineProvider>
+        {children}
+        <LingGoMount />
       </body>
     </html>
   );
 }
 ```
 
-> 说明：`LingGoMount.tsx` 内部已经自动 `import '@/components/linggo/linggo.css'`，不需要重复在全局 CSS 中引入。若接入了 `ui-controls`，记得在 `globals.css` 中 `@import "../controls/controls.css";`。
+> 单独安装核心时，在全局 CSS 中加入 `@import "./tokens.css";`。使用 `ui-base` 时由 `globals-custom.css` 引入。`LingGoMount.tsx` 内部已经自动 `import '@/components/linggo/linggo.css'`，不需要重复在全局 CSS 中引入。若接入了 `ui-controls`，记得在 `globals.css` 中 `@import "../controls/controls.css";`。
 
 ### 第 3 步：配置模型并验证跑通
 
@@ -290,10 +290,30 @@ node scripts/linggo.mjs push-back --target <目标项目> --apply
 node scripts/linggo.mjs verify --target <目标项目>
 ```
 
-**向后兼容说明**：
-- 原 `scripts/install.mjs`、`scripts/sync-ui.mjs` 与 `scripts/sync-from-host.mjs` 均已重构为调用同一引擎的薄封装，历史参数、退出码与 `linggo-ui.lock.json` 格式 100% 保持不变。
+### 局部同步与历史项目回退
+
+追加安装和局部同步只刷新本次检查过的受控文件及其依赖的哈希。其他模块的本地修改仍会在下次同步时触发拦截。旧版本已经错误记录的本地修改无法自动识别，升级前请先检查 `git diff` 和 `linggo.mjs diff`，保存需要保留的改动。
+
+对旧项目执行 `install.mjs <项目> --upgrade-core` 或 `linggo.mjs sync --items core --force --no-lock --target <项目>` 时，有变更才生成 `.linggo-backup/<时间戳>/core-upgrade.json`。使用同一版套件，传入输出中的备份目录名即可回退。
+
+```bash
+node scripts/install.mjs /path/to/project --rollback-core <备份时间戳>
+```
+
+回退前会校验全部待恢复的文件与备份。它会恢复被覆盖、被清理的文件，移除本次新增且未修改的文件，跳过已还原文件。发现升级后的新修改时以退出码 2 停止，先保存或合并修改再重试。旧格式备份和普通有锁同步不适用这条命令。
+
+### 通过 MCP 接入
+
+在客户端配置 stdio 服务，命令为 `node`，参数为本机 `scripts/linggo-mcp.mjs` 的绝对路径。先用 `linggo_list_items` 选模块，再用 `linggo_get_item` 查看依赖、文件映射和源码。需要目标项目的工具请传 `targetDir` 绝对目录，`force` 等开关使用布尔值。
+
+- `linggo_plan_install` 只读预演。`files` 对应安装时的 `plannedWrites`，已安装且未变的传递依赖会跳过。若存在文件冲突，工具返回 `isError`。`depCheck` 分别列出缺少的必填依赖、可选依赖和系统要求。`hasPackageJson` 为 `false` 时未检查 npm 依赖。
+- `linggo_add_items` 的 `written` 列出实际写入的相对路径，预演时为空。`linggo_sync` 升级已安装模块。两个工具都支持 `dryRun`。`linggo_verify_and_diff` 返回校验结果与差异列表，检查本地改动时请同时查看 `diff.dirty`。
+
+### 兼容与验证
+
+- 原 `scripts/install.mjs`、`scripts/sync-ui.mjs` 与 `scripts/sync-from-host.mjs` 共用同一引擎，保留原有参数、退出码和 `linggo-ui.lock.json` 格式。
 - `linggo.lock.json` 与 `linggo-ui.lock.json` 共存时自动继承 `pathMap`、`verifyPaths`、`mode` 并联动刷新哈希；无锁老项目可通过 `linggo.mjs sync --target <项目> --items core --force --no-lock`（或 `install.mjs <项目> --upgrade-core`）无痛接管升级。
-- 维护者在发版前运行 `node --test scripts/linggo.test.mjs scripts/runtime-bridge.test.mjs`、`node scripts/check-consumer.mjs` 与 `node scripts/check-upgrade.mjs`。候选版本见 [CHANGELOG](CHANGELOG.md)。
+- 维护者在发版前运行 `make test`、`node scripts/check-consumer.mjs` 与 `node scripts/check-upgrade.mjs`。本地已有版本标签时执行 `bash scripts/verify-release.sh v1.6.2`，从标签归档运行全套检查。升级演练需要本地 `v1.1.0-rc.1` 历史标签。候选版本见 [CHANGELOG](CHANGELOG.md)。
 
 ---
 
@@ -302,7 +322,7 @@ node scripts/linggo.mjs verify --target <目标项目>
 - **构建报 `Cannot find module 'sharp'`**
   `pi-runtime.ts` 顶层静态引入了 `sharp`，请确认已执行 `npm install sharp`。
 - **打开抽屉报错或样式错乱**
-  检查 `<LingGoMount />` 是否放在 `<MantineProvider>` 内部，以及项目根布局是否已引入 `@mantine/core/styles.css`。
+  先检查全局 CSS 是否引入 `tokens.css` 或 `globals-custom.css`，以及挂载组件是否引入 `linggo.css`。使用 Mantine 适配层时，再检查 `<MantineProvider>` 和 `@mantine/core/styles.css`。
 - **配置测试连通性失败**
   检查网关是否支持 OpenAI **`/v1/responses`** 协议（非旧版 `/v1/chat/completions`），以及 Base URL 结尾是否填写正确（如 `https://xxx/v1`，无需手动拼接 `/responses`）。
 - **刷新或重启服务后历史对话消失**

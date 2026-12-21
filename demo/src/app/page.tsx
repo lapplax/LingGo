@@ -1,3 +1,4 @@
+import registry from '../../../registry.json';
 import DemoShowcase from '@/components/DemoShowcase';
 
 const VALID_DOCS = new Set([
@@ -19,5 +20,5 @@ export default async function HomePage({
   const params = await searchParams;
   const rawDoc = Array.isArray(params?.doc) ? params.doc[0] : params?.doc;
   const initialDoc = rawDoc && VALID_DOCS.has(rawDoc) ? rawDoc : undefined;
-  return <DemoShowcase initialDoc={initialDoc} />;
+  return <DemoShowcase version={registry.version} initialDoc={initialDoc} />;
 }

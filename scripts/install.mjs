@@ -4,22 +4,26 @@ import {
   EngineError,
   addItems,
   formatDependencyNotes,
+  rollbackCore,
   syncItems,
 } from './lib/registry-engine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const [target, mode] = process.argv.slice(2);
-const ALLOWED_MODES = new Set([undefined, '--core-only', '--upgrade-core']);
-if (!target || !ALLOWED_MODES.has(mode)) {
+const [target, mode, stamp, ...extra] = process.argv.slice(2);
+const ALLOWED_MODES = new Set([undefined, '--core-only', '--upgrade-core', '--rollback-core']);
+if (!target || !ALLOWED_MODES.has(mode) || extra.length || (mode === '--rollback-core') !== Boolean(stamp)) {
   throw new Error(
-    '用法：node scripts/install.mjs <接入项目路径> [--core-only | --upgrade-core]'
+    '用法：node scripts/install.mjs <接入项目路径> [--core-only | --upgrade-core | --rollback-core <备份时间戳>]'
   );
 }
 
 const dest = realpathSync(target);
 
 try {
-  if (mode === '--upgrade-core') {
+  if (mode === '--rollback-core') {
+    const count = rollbackCore({ repoRoot: root, targetDir: dest, stamp });
+    console.log('已回退 LingGo 核心升级，恢复文件数：', count);
+  } else if (mode === '--upgrade-core') {
     const res = syncItems({
       repoRoot: root,
       targetDir: dest,

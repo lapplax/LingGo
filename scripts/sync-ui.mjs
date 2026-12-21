@@ -9,6 +9,7 @@ import {
   loadRegistry,
   pushBackItems,
   readCombinedLockState,
+  resolveItems,
   syncItems,
   verifyTarget,
   writeLinggoLock,
@@ -45,7 +46,8 @@ try {
   if (command === 'init') {
     const registry = loadRegistry(root);
     const prevState = readCombinedLockState(targetRoot, { preferUiLock: true });
-    const { files } = expandItemsFiles(root, registry, ['dot-wipe', 'ui-base'], prevState);
+    const itemIds = resolveItems(registry, ['ui-base']);
+    const { files } = expandItemsFiles(root, registry, itemIds, prevState);
 
     for (const f of files) {
       assertNoSymlink(targetRoot, f.target);
@@ -63,10 +65,11 @@ try {
       mkdirSync(dirname(dst), { recursive: true });
       cpSync(src, dst);
     }
-    const uiLock = writeUiLock(root, registry, targetRoot, prevState?.uiLock, prevState);
+    const uiLock = writeUiLock(root, registry, targetRoot, prevState?.uiLock, prevState, files);
     if (existsSync(join(targetRoot, LOCK_FILENAME))) {
       writeLinggoLock(root, registry, targetRoot, {
-        itemIds: ['dot-wipe', 'ui-base'],
+        itemIds,
+        checkedFiles: files,
         prevState: readCombinedLockState(targetRoot, { preferUiLock: false }),
       });
     }
@@ -96,10 +99,11 @@ try {
   }
 
   if (command === 'push-back') {
+    const registry = loadRegistry(root);
     const res = pushBackItems({
       repoRoot: root,
       targetDir: targetRoot,
-      itemIds: ['dot-wipe', 'ui-base'],
+      itemIds: resolveItems(registry, ['ui-base']),
       apply,
       preferUiLock: true,
     });
