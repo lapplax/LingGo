@@ -7,7 +7,6 @@ import {
   Box,
   Button,
   Card,
-  Container,
   Group,
   Menu,
   Modal,
@@ -18,25 +17,20 @@ import {
   Switch,
   Table,
   Text,
-  Title,
   Tooltip,
-  UnstyledButton,
 } from '@mantine/core';
 import {
-  Bot,
-  Compass,
-  Database,
-  MousePointerClick,
-  Palette,
-  RefreshCw,
-  Sliders,
-  Sparkles,
-  Wrench,
   ArrowRight,
+  Bot,
+  ChevronRight,
+  Database,
+  RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import AddonsWorkbench from '@/components/AddonsWorkbench';
 import AdminControlsPlayground from '@/components/AdminControlsPlayground';
 import CliCopyBar from '@/components/CliCopyBar';
+import { DocPreview, DocSection } from '@/components/DocPreview';
 import AdminDotArrowIcon from '@/components/admin/AdminDotArrowIcon';
 import AdminDotButton from '@/components/admin/AdminDotButton';
 import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
@@ -72,97 +66,273 @@ interface DemoStatusResponse {
   tools: DemoToolInfo[];
 }
 
-type SectionId =
-  | 'overview'
-  | 'ui-base'
+type ViewMode = 'landing' | 'docs';
+type LandingTab = 'cards' | 'theme' | 'effects' | 'agent';
+type DocId =
+  | 'getting-started'
+  | 'mcp'
+  | 'tokens'
   | 'buttons'
-  | 'controls'
   | 'effects'
+  | 'controls'
   | 'core'
   | 'addons';
 
-interface NavSection {
-  id: SectionId;
+type DocGroupId = 'start' | 'visual' | 'mantine' | 'agent';
+
+interface TocItem {
+  id: string;
   label: string;
-  badge?: string;
-  icon: typeof Compass;
-  cliLabel: string;
-  cliCommand: string;
 }
 
-const NAV_SECTIONS: NavSection[] = [
+interface DocPageMeta {
+  id: DocId;
+  group: DocGroupId;
+  groupLabel: string;
+  title: string;
+  navLabel: string;
+  lead: string;
+  badge?: string;
+  framework: 'agnostic' | 'mantine';
+  cliLabel: string;
+  cliCommand: string;
+  toc: TocItem[];
+}
+
+const DOC_GROUPS: Array<{ id: DocGroupId; title: string; tag?: string }> = [
+  { id: 'start', title: '开始使用' },
+  { id: 'visual', title: '视觉与动效', tag: '跨框架' },
+  { id: 'mantine', title: '表单控件', tag: 'Mantine' },
+  { id: 'agent', title: 'Agent 套件', tag: '跨框架' },
+];
+
+const DOC_PAGES: DocPageMeta[] = [
   {
-    id: 'overview',
-    label: '概览',
-    icon: Compass,
+    id: 'getting-started',
+    group: 'start',
+    groupLabel: '开始使用',
+    title: '快速开始',
+    navLabel: '快速开始',
+    lead: '按需拉取跨框架视觉令牌、零依赖 Agent 套件或 Mantine 表单适配层，通过统一源码分发脚本保持多项目一致性。',
+    framework: 'agnostic',
     cliLabel: 'registry',
     cliCommand: 'node scripts/linggo.mjs list',
+    toc: [
+      { id: 'architecture', label: '三层架构与框架边界' },
+      { id: 'install', label: '按场景安装命令' },
+      { id: 'cli', label: 'CLI 常用子命令' },
+    ],
   },
   {
-    id: 'ui-base',
-    label: '基础规范',
-    icon: Palette,
-    cliLabel: 'ui-base',
-    cliCommand: 'node scripts/linggo.mjs add ui-base --target <项目>',
+    id: 'mcp',
+    group: 'start',
+    groupLabel: '开始使用',
+    title: 'MCP 接入（AI Agent）',
+    navLabel: 'MCP 接入',
+    lead: '零外部依赖的标准 stdio MCP 服务。配置后，Cursor / Claude Code / Codex 可直接按需查清单、读源码、预演依赖、安装模块并自动校验。',
+    badge: '6 工具',
+    framework: 'agnostic',
+    cliLabel: 'mcp',
+    cliCommand: 'node /Users/jaymini/Code/bbg/linggo/scripts/linggo-mcp.mjs',
+    toc: [
+      { id: 'mcp-config', label: '客户端一键配置' },
+      { id: 'mcp-tools', label: '内置 6 个工具能力' },
+      { id: 'mcp-prompts', label: '推荐对话指令示例' },
+    ],
+  },
+  {
+    id: 'tokens',
+    group: 'visual',
+    groupLabel: '视觉与动效',
+    title: '色彩与主题',
+    navLabel: '色彩与主题',
+    lead: '零框架依赖的语义视觉令牌（ui-tokens），原生支持亮色、暗色与极简蓝三套主题无缝切换。',
+    framework: 'agnostic',
+    cliLabel: 'ui-tokens',
+    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    toc: [
+      { id: 'theme-switch', label: '三套主题实时切换' },
+      { id: 'semantic-tokens', label: '核心语义令牌' },
+      { id: 'surface-hierarchy', label: '表面层级与排版' },
+    ],
   },
   {
     id: 'buttons',
-    label: '按钮与交互',
-    icon: MousePointerClick,
-    cliLabel: 'ui-base',
-    cliCommand: 'node scripts/linggo.mjs add ui-base --target <项目>',
-  },
-  {
-    id: 'controls',
-    label: '表单控件',
-    badge: '6',
-    icon: Sliders,
-    cliLabel: 'ui-controls',
-    cliCommand: 'node scripts/linggo.mjs add ui-controls --target <项目>',
+    group: 'visual',
+    groupLabel: '视觉与动效',
+    title: '按钮与状态卡片',
+    navLabel: '按钮与状态卡片',
+    lead: '框架无关的点阵方向语义按钮、微动效箭头与典型三态状态卡片组合规范。',
+    framework: 'agnostic',
+    cliLabel: 'ui-tokens',
+    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    toc: [
+      { id: 'dot-button', label: 'AdminDotButton 矩阵' },
+      { id: 'dot-arrow', label: '点阵方向箭头' },
+      { id: 'status-cards', label: '三态状态卡片组合' },
+      { id: 'overlays', label: '基础交互与弹层' },
+    ],
   },
   {
     id: 'effects',
-    label: '动效',
-    icon: Sparkles,
+    group: 'visual',
+    groupLabel: '视觉与动效',
+    title: '点阵动效',
+    navLabel: '点阵动效',
+    lead: '标志性的六边形呼吸点阵扫屏、局部过渡壳、围边流光与内联点阵加载态。',
+    framework: 'agnostic',
     cliLabel: 'dot-wipe',
     cliCommand: 'node scripts/linggo.mjs add dot-wipe --target <项目>',
+    toc: [
+      { id: 'dot-wipe', label: '全屏六边形点阵扫屏' },
+      { id: 'transition-shell', label: '局部过渡壳与骨架屏' },
+      { id: 'perimeter-loader', label: '围边流光与点阵加载' },
+    ],
+  },
+  {
+    id: 'controls',
+    group: 'mantine',
+    groupLabel: '表单控件',
+    title: '后台表单控件',
+    navLabel: '后台表单控件',
+    lead: '面向 Mantine 后台的 6 个高频表单控件；非 Mantine 项目（如 shadcn/ui）使用自身表单组件套用 ui-tokens 即可。',
+    badge: '6',
+    framework: 'mantine',
+    cliLabel: 'ui-controls',
+    cliCommand: 'node scripts/linggo.mjs add ui-controls --target <项目>',
+    toc: [
+      { id: 'controls-playground', label: '实时交互演练' },
+    ],
   },
   {
     id: 'core',
-    label: 'AI 助手',
-    icon: Bot,
-    cliLabel: 'core-starter',
-    cliCommand: 'node scripts/linggo.mjs add core-starter --target <项目>',
+    group: 'agent',
+    groupLabel: 'Agent 套件',
+    title: 'AI 助手（Core）',
+    navLabel: 'AI 助手',
+    lead: '100% 零 Mantine 依赖的 AI 侧边抽屉、设置弹窗、高危操作二次确认闭环与 SQLite 真实持久化。',
+    framework: 'agnostic',
+    cliLabel: 'core',
+    cliCommand: 'node scripts/linggo.mjs add ui-tokens core --target <项目>',
+    toc: [
+      { id: 'live-runtime', label: 'SQLite 持久化与原版抽屉' },
+      { id: 'registered-tools', label: '已注册工具与落库记录' },
+      { id: 'mount-usage', label: '宿主挂载代码' },
+    ],
   },
   {
     id: 'addons',
-    label: '工具插件',
+    group: 'agent',
+    groupLabel: 'Agent 套件',
+    title: '工具插件（Addons）',
+    navLabel: '工具插件',
+    lead: '全部 8 个独立工具插件均已零框架解耦，支持按需组合安装与实时工作台调试。',
     badge: '8',
-    icon: Wrench,
+    framework: 'agnostic',
     cliLabel: 'addon-*',
     cliCommand: 'node scripts/linggo.mjs add addon-image-tools addon-vision-locate --target <项目>',
+    toc: [
+      { id: 'addons-workbench', label: '8 插件交互工作台' },
+    ],
   },
 ];
 
 const OPEN_LINGGO_EVENT = 'linggo-showcase:open';
 
-export default function DemoShowcase() {
+const CODE_SNIPPETS = {
+  theme: `/* 任意框架只需引入框架无关令牌层，并同步 html 属性 */
+import '@/app/tokens.css';
+
+// 切换亮 / 暗模式
+document.documentElement.setAttribute('data-bbg-scheme', 'dark');
+
+// 切换黑灰 / 极简蓝主题
+document.documentElement.setAttribute('data-bbg-theme', 'blue');`,
+
+  dotButton: `import AdminDotButton from '@/components/admin/AdminDotButton';
+
+export function Example() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <AdminDotButton direction="right">进入管理</AdminDotButton>
+      <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
+      <AdminDotButton direction="right" tone="archived">只读工作台</AdminDotButton>
+      <AdminDotButton direction="left">返回列表</AdminDotButton>
+    </div>
+  );
+}`,
+
+  statusCards: `<div className="grid gap-4 md:grid-cols-3">
+  {/* 标准运行态 */}
+  <Card withBorder radius="md" p="lg" className="demo-hub-card">
+    <Group justify="space-between" mb={6}>
+      <Text fw={600}>已初始化应用</Text>
+      <Badge color="teal" variant="light">运行中</Badge>
+    </Group>
+    <AdminDotButton direction="right">进入管理</AdminDotButton>
+  </Card>
+
+  {/* 待初始化琥珀高亮态 */}
+  <Card withBorder radius="md" p="lg" className="demo-hub-card bbg-hub-card-fresh">
+    <Group justify="space-between" mb={6}>
+      <Text fw={600}>待初始化应用</Text>
+      <Badge color="yellow" variant="light">待初始化</Badge>
+    </Group>
+    <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
+  </Card>
+</div>`,
+
+  dotWipe: `import { triggerDotWipe } from '@/components/linggo/effects';
+
+// 在路由跳转或主题切换时触发全屏六边形点阵扫屏
+triggerDotWipe();`,
+
+  mcpConfig: `{
+  "mcpServers": {
+    "linggo": {
+      "command": "node",
+      "args": ["/Users/jaymini/Code/bbg/linggo/scripts/linggo-mcp.mjs"]
+    }
+  }
+}`,
+
+  coreMount: `import LingGoDrawer from '@/components/linggo/LingGoDrawer';
+
+// 零 Mantine 依赖，可直接挂载在 shadcn / Next.js / Vite 任意 React 宿主中
+<LingGoDrawer
+  apiBasePath="/api/linggo"
+  scopeId={1}
+  scopeName="我的业务后台"
+  openEventName="linggo-showcase:open"
+/>`,
+};
+
+const VALID_DOC_IDS = new Set<string>(DOC_PAGES.map((p) => p.id));
+
+export default function DemoShowcase({ initialDoc }: { initialDoc?: string }) {
+  const validInitialDoc =
+    initialDoc && VALID_DOC_IDS.has(initialDoc) ? (initialDoc as DocId) : null;
+  const [viewMode, setViewMode] = useState<ViewMode>(validInitialDoc ? 'docs' : 'landing');
+  const [activeDoc, setActiveDoc] = useState<DocId>(validInitialDoc ?? 'getting-started');
+  const [landingTab, setLandingTab] = useState<LandingTab>('cards');
+
   const [bootKey, setBootKey] = useState<number>(0);
-  const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [skeletonLoading, setSkeletonLoading] = useState(false);
   const [perimeterActive, setPerimeterActive] = useState(true);
   const [switchChecked, setSwitchChecked] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [motionMode, setMotionMode] = useState('standard');
   const [dotBtnLoading, setDotBtnLoading] = useState(false);
+  const [installTrack, setInstallTrack] = useState<'agnostic' | 'mantine'>('agnostic');
+  const [cardActionNotice, setCardActionNotice] = useState<string | null>(null);
+
+  const [status, setStatus] = useState<DemoStatusResponse | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setBootKey(1), 40);
     return () => window.clearTimeout(t);
   }, []);
-
-  const [status, setStatus] = useState<DemoStatusResponse | null>(null);
-  const [savingNote, setSavingNote] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -201,851 +371,1308 @@ export default function DemoShowcase() {
     window.dispatchEvent(new CustomEvent(OPEN_LINGGO_EVENT));
   };
 
-  const currentMeta = NAV_SECTIONS.find((s) => s.id === activeSection) ?? NAV_SECTIONS[0];
+  const openLanding = useCallback(() => {
+    setViewMode('landing');
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.pushState({ doc: null }, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openDoc = useCallback((id: DocId) => {
+    setActiveDoc(id);
+    setViewMode('docs');
+    if (typeof window !== 'undefined') {
+      const nextUrl = `/?doc=${encodeURIComponent(id)}`;
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.pushState({ doc: id }, '', nextUrl);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      const docParam = new URLSearchParams(window.location.search).get('doc');
+      if (docParam && VALID_DOC_IDS.has(docParam)) {
+        setActiveDoc(docParam as DocId);
+        setViewMode('docs');
+      } else {
+        setViewMode('landing');
+      }
+    };
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, []);
+
+  const currentDocIndex = DOC_PAGES.findIndex((p) => p.id === activeDoc);
+  const currentDoc = DOC_PAGES[currentDocIndex] ?? DOC_PAGES[0];
+  const prevDoc = currentDocIndex > 0 ? DOC_PAGES[currentDocIndex - 1] : null;
+  const nextDoc =
+    currentDocIndex >= 0 && currentDocIndex < DOC_PAGES.length - 1
+      ? DOC_PAGES[currentDocIndex + 1]
+      : null;
+
+  const isComponentDoc = ['tokens', 'buttons', 'effects', 'controls'].includes(activeDoc);
+  const isAgentDoc = ['core', 'addons'].includes(activeDoc);
+
+  const renderStatusCardsGrid = () => (
+    <Stack gap="sm" style={{ width: '100%' }}>
+      {cardActionNotice && (
+        <Group justify="flex-end">
+          <Badge color="teal" variant="light" size="sm">
+            {cardActionNotice}
+          </Badge>
+        </Group>
+      )}
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+        <Card
+          withBorder
+          radius="md"
+          p="lg"
+          className="demo-hub-card"
+          style={{ display: 'flex', flexDirection: 'column' }}
+        >
+          <Group justify="space-between" mb={6}>
+            <Text fw={600} style={{ fontSize: 15 }}>已初始化应用</Text>
+            <Badge color="teal" variant="light">运行中</Badge>
+          </Group>
+          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+            标准应用卡片与正向点阵扫光入口。
+          </Text>
+          <Group justify="flex-end">
+            <AdminDotButton
+              direction="right"
+              onClick={() => setCardActionNotice('已触发：标准运行态入口')}
+            >
+              进入管理
+            </AdminDotButton>
+          </Group>
+        </Card>
+
+        <Card
+          withBorder
+          radius="md"
+          p="lg"
+          className="demo-hub-card bbg-hub-card-fresh"
+          style={{ display: 'flex', flexDirection: 'column' }}
+        >
+          <Group justify="space-between" mb={6}>
+            <Text fw={600} style={{ fontSize: 15 }}>待初始化应用</Text>
+            <Badge color="yellow" variant="light">待初始化</Badge>
+          </Group>
+          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+            琥珀色顶部实线与虚线高亮卡片。
+          </Text>
+          <Group justify="flex-end">
+            <AdminDotButton
+              direction="right"
+              tone="fresh"
+              onClick={() => setCardActionNotice('已触发：待初始化高亮态入口')}
+            >
+              开始搭建
+            </AdminDotButton>
+          </Group>
+        </Card>
+
+        <Card
+          withBorder
+          radius="md"
+          p="lg"
+          className="demo-hub-card"
+          style={{ display: 'flex', flexDirection: 'column', opacity: 0.92 }}
+        >
+          <Group justify="space-between" mb={6}>
+            <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
+            <Badge color="gray" variant="light">只读</Badge>
+          </Group>
+          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+            只读弱化态卡片与入口按钮。
+          </Text>
+          <Group justify="flex-end">
+            <AdminDotButton
+              direction="right"
+              tone="archived"
+              onClick={() => setCardActionNotice('已触发：只读归档态入口')}
+            >
+              进入只读工作台
+            </AdminDotButton>
+          </Group>
+        </Card>
+      </SimpleGrid>
+    </Stack>
+  );
 
   return (
-    <Box style={{ minHeight: '100vh', paddingBottom: 80, overflowX: 'clip' }}>
-      {/* 顶栏 */}
-      <Box
-        component="header"
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 40,
-          borderBottom: '1px solid var(--mantine-color-default-border)',
-          backdropFilter: 'blur(10px)',
-          background: 'color-mix(in srgb, var(--mantine-color-body) 88%, transparent)',
-        }}
-      >
-        <Container size="xl" py="sm">
-          <Group justify="space-between" wrap="wrap" gap="sm">
-            <Group gap="sm">
-              <LingGoMark className="h-[24px] w-[24px]" />
-              <Title order={2} style={{ fontSize: 17, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
-                LingGo
-              </Title>
-              <Badge variant="light" color="gray" size="sm">
-                v1.6.0
-              </Badge>
-            </Group>
+    <Box style={{ minHeight: '100vh' }}>
+      {/* 顶部官网导航栏 */}
+      <header className="docs-header">
+        <div className="docs-header-inner">
+          <Group gap={24} wrap="nowrap">
+            <button
+              type="button"
+              className="docs-brand"
+              onClick={openLanding}
+            >
+              <LingGoMark />
+              <span className="docs-brand-name">LingGo</span>
+              <span className="docs-version-pill">v1.6.0</span>
+            </button>
 
-            <Group gap="sm" wrap="wrap">
-              <AdminThemeToggle />
-              <Button
-                color="blue"
-                variant="filled"
-                leftSection={<LingGoMark className="h-4 w-4" tone="current" />}
-                onClick={handleOpenDrawer}
+            <nav className="docs-top-nav" aria-label="主导航">
+              <button
+                type="button"
+                className="docs-top-link"
+                data-active={viewMode === 'landing' ? 'true' : undefined}
+                onClick={openLanding}
               >
-                打开灵构助手
-              </Button>
-            </Group>
+                首页
+              </button>
+              <button
+                type="button"
+                className="docs-top-link"
+                data-active={
+                  viewMode === 'docs' && (activeDoc === 'getting-started' || activeDoc === 'mcp') ? 'true' : undefined
+                }
+                onClick={() => openDoc('getting-started')}
+              >
+                文档
+              </button>
+              <button
+                type="button"
+                className="docs-top-link"
+                data-active={viewMode === 'docs' && isComponentDoc ? 'true' : undefined}
+                onClick={() => openDoc('buttons')}
+              >
+                组件
+              </button>
+              <button
+                type="button"
+                className="docs-top-link"
+                data-active={viewMode === 'docs' && isAgentDoc ? 'true' : undefined}
+                onClick={() => openDoc('core')}
+              >
+                Agent 套件
+              </button>
+            </nav>
           </Group>
-        </Container>
-      </Box>
 
-      <Container size="xl" pt="lg">
-        {/* 中窄屏（< 992px）：顶部横向可滚动导航条 */}
-        <Box
-          hiddenFrom="md"
-          mb="md"
-          style={{
-            display: 'flex',
-            gap: 8,
-            overflowX: 'auto',
-            paddingBottom: 6,
-            maxWidth: '100%',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-          {NAV_SECTIONS.map((sec) => {
-            const Icon = sec.icon;
-            const active = sec.id === activeSection;
-            return (
-              <UnstyledButton
-                key={sec.id}
-                className="demo-mobile-pill"
-                data-active={active ? 'true' : undefined}
-                onClick={() => setActiveSection(sec.id)}
+          <Group gap="xs" wrap="nowrap">
+            <AdminThemeToggle />
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Bot size={14} />}
+              onClick={handleOpenDrawer}
+            >
+              AI 助手
+            </Button>
+          </Group>
+        </div>
+      </header>
+
+      {/* ===== 模式 A：官网首页（Landing） ===== */}
+      {viewMode === 'landing' && (
+        <main className="landing-container">
+          <section className="landing-hero">
+            <button
+              type="button"
+              className="landing-eyebrow"
+              onClick={() => openDoc('getting-started')}
+            >
+              <span className="landing-eyebrow-dot" />
+              <span>v1.6.0 · 视觉令牌与 Agent 套件已全面零框架解耦</span>
+              <ArrowRight size={13} />
+            </button>
+
+            <h1 className="landing-title">
+              维护一套美术风格，
+              <br />
+              底层框架随你换。
+            </h1>
+
+            <p className="landing-subtitle">
+              LingGo 将黑灰 / 极简蓝设计规范、点阵微交互与开箱即用的 AI Agent 套件（核心抽屉 + 8 个工具插件）与 UI 框架彻底解耦。Mantine 与 shadcn/ui 项目均可通过源码分发直接复用。
+            </p>
+
+            <div className="landing-actions">
+              <AdminDotButton direction="right" onClick={() => openDoc('getting-started')}>
+                快速开始
+              </AdminDotButton>
+              <Button variant="default" onClick={() => openDoc('buttons')}>
+                浏览组件文档
+              </Button>
+              <Button variant="subtle" onClick={handleOpenDrawer} leftSection={<Bot size={15} />}>
+                体验 AI 助手
+              </Button>
+            </div>
+          </section>
+
+          {/* shadcn 风格首页实时交互画布 */}
+          <section aria-label="实时交互预览">
+            <div className="landing-showcase-tabs">
+              <div className="landing-tab-list" role="tablist">
+                {(
+                  [
+                    { id: 'cards', label: '按钮与状态卡片' },
+                    { id: 'theme', label: '三套主题与令牌' },
+                    { id: 'effects', label: '点阵扫屏动效' },
+                    { id: 'agent', label: 'AI 助手与插件' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={landingTab === t.id}
+                    className="landing-tab-btn"
+                    data-active={landingTab === t.id ? 'true' : undefined}
+                    onClick={() => setLandingTab(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                size="xs"
+                variant="subtle"
+                rightSection={<ArrowRight size={13} />}
+                onClick={() =>
+                  openDoc(
+                    landingTab === 'cards'
+                      ? 'buttons'
+                      : landingTab === 'theme'
+                        ? 'tokens'
+                        : landingTab === 'effects'
+                          ? 'effects'
+                          : 'core',
+                  )
+                }
               >
-                <Icon size={14} />
-                <span>{sec.label}</span>
-              </UnstyledButton>
-            );
-          })}
-        </Box>
+                查看完整文档
+              </Button>
+            </div>
 
-        {/* 主体布局：桌面端左侧固定导航 + 右侧单主题画廊 */}
-        <Box
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 24,
-            minWidth: 0,
-          }}
-        >
-          {/* 左侧目录导航（>= 992px） */}
+            <div className="landing-canvas">
+              <div className="landing-canvas-topbar">
+                <Group gap="xs">
+                  <Badge color="teal" variant="light" size="xs">
+                    实时交互预览
+                  </Badge>
+                  <Text size="xs" c="dimmed">
+                    {landingTab === 'cards' && '点阵语义按钮 + 三态状态卡片组合，实时响应顶部主题切换'}
+                    {landingTab === 'theme' && '黑灰亮色 / 黑灰暗色 / 极简蓝三套主题一键切换'}
+                    {landingTab === 'effects' && '点击下方按钮直接触发全屏六边形点阵扫屏与点阵加载态'}
+                    {landingTab === 'agent' && '零 Mantine 原版侧边抽屉 + SQLite 真实持久化'}
+                  </Text>
+                </Group>
+                <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace' }}>
+                  {landingTab === 'cards' && 'ui-tokens'}
+                  {landingTab === 'theme' && 'ui-tokens'}
+                  {landingTab === 'effects' && 'dot-wipe'}
+                  {landingTab === 'agent' && 'core + 8 addons'}
+                </Text>
+              </div>
+
+              <div className="landing-canvas-body">
+                {landingTab === 'cards' && renderStatusCardsGrid()}
+
+                {landingTab === 'theme' && (
+                  <Stack gap="lg">
+                    <Group justify="space-between" align="center" wrap="wrap" gap="md">
+                      <div>
+                        <Text fw={600} size="sm" mb={4}>
+                          在右侧直接切换三套主题，观察全局表面、边框与文字对比度变化
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          同时同步 data-bbg-scheme / data-bbg-theme 与旧版 Mantine 属性，零闪屏切换。
+                        </Text>
+                      </div>
+                      <AdminThemeToggle />
+                    </Group>
+                    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+                      {[
+                        { name: '主表面', token: '--bbg-surface', bg: 'var(--bbg-surface)' },
+                        { name: '次表面', token: '--bbg-surface-subtle', bg: 'var(--bbg-surface-subtle)' },
+                        { name: '主强调', token: '--bbg-mtai-primary-bg', bg: 'var(--bbg-mtai-primary-bg)' },
+                        { name: '边框线', token: '--bbg-border-strong', bg: 'var(--bbg-border-strong)' },
+                      ].map((sw) => (
+                        <Box
+                          key={sw.token}
+                          p="sm"
+                          style={{
+                            borderRadius: 8,
+                            border: '1px solid var(--bbg-border)',
+                          }}
+                        >
+                          <Box
+                            mb={8}
+                            style={{
+                              height: 36,
+                              borderRadius: 6,
+                              background: sw.bg,
+                              border: '1px solid var(--bbg-border)',
+                            }}
+                          />
+                          <Text size="xs" fw={600}>{sw.name}</Text>
+                          <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace', fontSize: 11 }}>
+                            {sw.token}
+                          </Text>
+                        </Box>
+                      ))}
+                    </SimpleGrid>
+                  </Stack>
+                )}
+
+                {landingTab === 'effects' && (
+                  <Stack gap="lg" align="center" py="md">
+                    <Group gap="md" wrap="wrap" justify="center">
+                      <AdminDotButton
+                        direction="right"
+                        onClick={() => triggerDotWipe()}
+                      >
+                        触发全屏六边形点阵扫屏
+                      </AdminDotButton>
+                      <Button
+                        variant="default"
+                        leftSection={<Sparkles size={14} />}
+                        onClick={() => openDoc('effects')}
+                      >
+                        查看全部动效示例
+                      </Button>
+                    </Group>
+                    <Group gap="xl" wrap="wrap" justify="center">
+                      <DotMatrixInlineLoader label="点阵加载中…" />
+                      <FloatingDotSyncPill label="实时同步中" />
+                    </Group>
+                  </Stack>
+                )}
+
+                {landingTab === 'agent' && (
+                  <Group justify="space-between" align="center" wrap="wrap" gap="lg">
+                    <Stack gap={6} style={{ maxWidth: 520 }}>
+                      <Group gap="xs">
+                        <Badge color="teal" variant="light" size="xs">零 Mantine 依赖</Badge>
+                        <Badge color="gray" variant="light" size="xs">
+                          已落库会话 {status?.conversationCount ?? 0} · 工具 {status?.tools.length ?? 0}
+                        </Badge>
+                      </Group>
+                      <Text fw={600} size="md">
+                        直接体验原版 LingGoDrawer 侧边抽屉
+                      </Text>
+                      <Text size="xs" c="dimmed" style={{ lineHeight: 1.65 }}>
+                        支持多轮工具调用、高危动作二次确认卡、SQLite 真实会话持久化与模型配置弹窗；底层完全使用纯 React 原语与语义令牌实现。
+                      </Text>
+                    </Stack>
+                    <Group gap="sm">
+                      <AdminDotButton direction="right" onClick={handleOpenDrawer}>
+                        打开 AI 助手抽屉
+                      </AdminDotButton>
+                      <Button variant="default" onClick={() => openDoc('addons')}>
+                        调试 8 个工具插件
+                      </Button>
+                    </Group>
+                  </Group>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 底部极简三栏特性带 */}
+          <section className="landing-pillars" aria-label="核心分层">
+            <div className="landing-pillar" onClick={() => openDoc('tokens')}>
+              <Badge color="teal" variant="light" size="xs" w="fit-content">
+                跨框架通用
+              </Badge>
+              <div className="landing-pillar-title">
+                <span>视觉令牌与点阵动效</span>
+                <ArrowRight size={15} />
+              </div>
+              <p className="landing-pillar-desc">
+                独立维护一套 CSS 语义令牌、三套主题与点阵交互质感。shadcn/ui、Mantine 或纯 Tailwind 项目均可零改造接入。
+              </p>
+            </div>
+
+            <div className="landing-pillar" onClick={() => openDoc('core')}>
+              <Badge color="teal" variant="light" size="xs" w="fit-content">
+                跨框架通用
+              </Badge>
+              <div className="landing-pillar-title">
+                <span>零依赖 Agent 套件</span>
+                <ArrowRight size={15} />
+              </div>
+              <p className="landing-pillar-desc">
+                包含多轮执行引擎、原版侧边抽屉与 8 个独立工具插件（视口直播、文档解析、图像定位、OCR、抓包等），全部零框架绑定。
+              </p>
+            </div>
+
+            <div className="landing-pillar" onClick={() => openDoc('controls')}>
+              <Badge color="gray" variant="light" size="xs" w="fit-content">
+                Mantine 适配层
+              </Badge>
+              <div className="landing-pillar-title">
+                <span>可选后台表单控件</span>
+                <ArrowRight size={15} />
+              </div>
+              <p className="landing-pillar-desc">
+                面向现有 Mantine 后台提供 6 个高频表单控件与主题覆写层；非 Mantine 项目用自身组件映射视觉令牌即可。
+              </p>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {/* ===== 模式 B：标准官方文档站（三栏布局） ===== */}
+      {viewMode === 'docs' && (
+        <>
+          {/* 窄屏横向导航条 */}
           <Box
-            component="nav"
-            aria-label="展厅目录导航"
-            visibleFrom="md"
+            hiddenFrom="md"
+            px="md"
+            py="xs"
             style={{
-              width: 204,
-              flexShrink: 0,
-              position: 'sticky',
-              top: 76,
-              alignSelf: 'flex-start',
-              paddingRight: 16,
-              borderRight: '1px solid var(--mantine-color-default-border)',
+              display: 'flex',
+              gap: 6,
+              overflowX: 'auto',
+              borderBottom: '1px solid var(--bbg-border)',
             }}
           >
-            <Stack gap={2}>
-              {NAV_SECTIONS.map((sec) => {
-                const Icon = sec.icon;
-                const active = sec.id === activeSection;
-                return (
-                  <UnstyledButton
-                    key={sec.id}
-                    className="demo-nav-item"
-                    data-active={active ? 'true' : undefined}
-                    onClick={() => setActiveSection(sec.id)}
-                  >
-                    <Group gap={9} wrap="nowrap" style={{ minWidth: 0 }}>
-                      <Icon size={15} style={{ flexShrink: 0 }} />
-                      <span style={{ whiteSpace: 'nowrap' }}>{sec.label}</span>
-                    </Group>
-                    {sec.badge && (
-                      <Text size="xs" c="dimmed" style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                        {sec.badge}
-                      </Text>
-                    )}
-                  </UnstyledButton>
-                );
-              })}
-            </Stack>
+            {DOC_PAGES.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="demo-mobile-pill"
+                data-active={p.id === activeDoc ? 'true' : undefined}
+                onClick={() => openDoc(p.id)}
+              >
+                {p.navLabel}
+              </button>
+            ))}
           </Box>
 
-          {/* 右侧单主题画廊 */}
-          <Box style={{ flex: 1, minWidth: 0 }}>
-            <Stack gap="md">
-              {/* 具体模块页顶部显示一键接入命令条 */}
-              {activeSection !== 'overview' && (
-                <CliCopyBar label={currentMeta.cliLabel} command={currentMeta.cliCommand} />
-              )}
+          <div className="docs-shell">
+            {/* 左侧文档树 */}
+            <nav className="docs-sidebar" aria-label="文档目录">
+              {DOC_GROUPS.map((grp) => {
+                const items = DOC_PAGES.filter((p) => p.group === grp.id);
+                return (
+                  <div key={grp.id} className="docs-nav-group">
+                    <div className="docs-nav-group-title">
+                      <span>{grp.title}</span>
+                      {grp.tag && <span className="docs-nav-group-tag">{grp.tag}</span>}
+                    </div>
+                    <Stack gap={2}>
+                      {items.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="docs-nav-item"
+                          data-active={p.id === activeDoc ? 'true' : undefined}
+                          onClick={() => openDoc(p.id)}
+                        >
+                          <span>{p.navLabel}</span>
+                          {p.badge && (
+                            <Text size="xs" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {p.badge}
+                            </Text>
+                          )}
+                        </button>
+                      ))}
+                    </Stack>
+                  </div>
+                );
+              })}
+            </nav>
+
+            {/* 中间文档正文 */}
+            <main className="docs-main">
+              <div className="docs-breadcrumb">
+                <span>文档</span>
+                <ChevronRight size={13} />
+                <span>{currentDoc.groupLabel}</span>
+                <ChevronRight size={13} />
+                <span style={{ color: 'var(--bbg-text)' }}>{currentDoc.navLabel}</span>
+              </div>
+
+              <header className="docs-page-header">
+                <h1 className="docs-h1">{currentDoc.title}</h1>
+                <p className="docs-lead">{currentDoc.lead}</p>
+                <div className="docs-meta-row">
+                  {currentDoc.framework === 'agnostic' ? (
+                    <Badge color="teal" variant="light" size="xs">
+                      跨框架通用 · 零 Mantine 依赖
+                    </Badge>
+                  ) : (
+                    <Badge color="gray" variant="light" size="xs">
+                      Mantine 适配层
+                    </Badge>
+                  )}
+                  <Badge color="gray" variant="outline" size="xs">
+                    {currentDoc.cliLabel}
+                  </Badge>
+                </div>
+                <Box mt="md">
+                  <CliCopyBar label={currentDoc.cliLabel} command={currentDoc.cliCommand} />
+                </Box>
+              </header>
 
               <LingGoDotTransitionShell
-                transitionKey={`${bootKey}:${activeSection}:${skeletonLoading ? 'on' : 'off'}`}
-                durationMs={900}
-                syncLabel="正在同步展厅内容…"
+                transitionKey={`${bootKey}:${activeDoc}:${skeletonLoading ? 'on' : 'off'}`}
+                durationMs={800}
+                syncLabel="正在同步文档内容…"
                 showSyncPill
               >
-                {/* 1. 概览 */}
-                {activeSection === 'overview' && (
-                  <Stack gap={28}>
-                    {/* 极简 Hero */}
-                    <Stack gap="sm" pt={4}>
-                      <Title order={1} style={{ fontSize: 28, lineHeight: 1.25, letterSpacing: '-0.02em' }}>
-                        设计系统与组件展厅
-                      </Title>
-                      <Text c="dimmed" style={{ maxWidth: 640, fontSize: 14.5, lineHeight: 1.65 }}>
-                        按 UI、Core、Addons 三层组织的可复用后台套件。左侧按模块浏览全部视觉规范、动效、表单控件、AI 助手与工具插件，所有示例均为真实可交互实现。
-                      </Text>
-                      <Group gap="sm" pt={4}>
-                        <AdminDotButton direction="right" onClick={() => setActiveSection('buttons')}>
-                          查看按钮与交互
-                        </AdminDotButton>
-                        <Button variant="default" onClick={() => setActiveSection('controls')}>
-                          体验表单控件
-                        </Button>
-                      </Group>
-                    </Stack>
-
-                    {/* 三层能力入口 */}
-                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
-                      <Card
-                        withBorder
-                        radius="md"
-                        p="lg"
-                        className="demo-clickable-card"
-                        onClick={() => setActiveSection('ui-base')}
-                      >
-                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
-                          <Text fw={600}>UI · 视觉、动效与控件</Text>
-                          <ArrowRight size={15} className="demo-card-arrow" />
-                        </Group>
-                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
-                          亮/暗/极简蓝主题、点阵方向按钮与箭头、全屏扫光与骨架屏，以及 6 个后台表单控件。
-                        </Text>
-                      </Card>
-                      <Card
-                        withBorder
-                        radius="md"
-                        p="lg"
-                        className="demo-clickable-card"
-                        onClick={() => setActiveSection('core')}
-                      >
-                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
-                          <Text fw={600}>Core · 开箱即用 AI 助手</Text>
-                          <ArrowRight size={15} className="demo-card-arrow" />
-                        </Group>
-                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
-                          多轮工具执行、高危操作二次确认、SQLite 持久化对话与侧边抽屉界面。
-                        </Text>
-                      </Card>
-                      <Card
-                        withBorder
-                        radius="md"
-                        p="lg"
-                        className="demo-clickable-card"
-                        onClick={() => setActiveSection('addons')}
-                      >
-                        <Group justify="space-between" align="center" mb={6} wrap="nowrap">
-                          <Text fw={600}>Addons · 8 个独立工具插件</Text>
-                          <ArrowRight size={15} className="demo-card-arrow" />
-                        </Group>
-                        <Text size="xs" c="dimmed" style={{ lineHeight: 1.6 }}>
-                          实时视口、文档解析、图像裁切、像素对比、切图定位、本地 OCR、抓包与手游 QA。
-                        </Text>
-                      </Card>
-                    </SimpleGrid>
-
-                    {/* 典型场景：应用中心卡片 */}
-                    <Stack gap="sm">
-                      <Group justify="space-between" align="baseline">
-                        <Title order={2} style={{ fontSize: 16 }}>
-                          典型场景：应用中心卡片
-                        </Title>
-                        <Text size="xs" c="dimmed">
-                          支持亮色 / 暗色 / 极简蓝三套主题实时切换
-                        </Text>
-                      </Group>
-                      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
-                        <Card withBorder radius="md" p="lg" className="demo-hub-card" style={{ display: 'flex', flexDirection: 'column' }}>
-                          <Group justify="space-between" mb={6}>
-                            <Text fw={600} style={{ fontSize: 15 }}>已初始化应用</Text>
-                            <Badge color="teal" variant="light">运行中</Badge>
-                          </Group>
-                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-                            标准应用卡片与正向点阵扫光入口。
-                          </Text>
-                          <Group justify="flex-end">
-                            <AdminDotButton direction="right" onClick={() => setActiveSection('ui-base')}>
-                              进入管理
-                            </AdminDotButton>
-                          </Group>
-                        </Card>
-
-                        <Card
-                          withBorder
-                          radius="md"
-                          p="lg"
-                          className="demo-hub-card bbg-hub-card-fresh"
-                          style={{ display: 'flex', flexDirection: 'column' }}
-                        >
-                          <Group justify="space-between" mb={6}>
-                            <Text fw={600} style={{ fontSize: 15 }}>待初始化应用</Text>
-                            <Badge color="yellow" variant="light">待初始化</Badge>
-                          </Group>
-                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-                            琥珀色顶部实线与虚线高亮卡片。
-                          </Text>
-                          <Group justify="flex-end">
-                            <AdminDotButton direction="right" tone="fresh" onClick={() => setActiveSection('controls')}>
-                              开始搭建
-                            </AdminDotButton>
-                          </Group>
-                        </Card>
-
-                        <Card
-                          withBorder
-                          radius="md"
-                          p="lg"
-                          className="demo-hub-card"
-                          style={{ display: 'flex', flexDirection: 'column', opacity: 0.92 }}
-                        >
-                          <Group justify="space-between" mb={6}>
-                            <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
-                            <Badge color="gray" variant="light">只读</Badge>
-                          </Group>
-                          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-                            只读弱化态卡片与入口按钮。
-                          </Text>
-                          <Group justify="flex-end">
-                            <AdminDotButton direction="right" tone="archived" onClick={() => setActiveSection('addons')}>
-                              进入只读工作台
-                            </AdminDotButton>
-                          </Group>
-                        </Card>
-                      </SimpleGrid>
-                    </Stack>
-
-                    {/* 折叠式 CLI 速查（默认收起，不干扰视觉） */}
-                    <Accordion variant="separated" radius="md" className="demo-accordion">
-                      <Accordion.Item value="cli-cheatsheet">
-                        <Accordion.Control>
-                          <Group gap="xs">
-                            <Text fw={500} size="sm">CLI 快速接入命令</Text>
-                            <Text size="xs" c="dimmed">node scripts/linggo.mjs</Text>
-                          </Group>
-                        </Accordion.Control>
-                        <Accordion.Panel>
-                          <Stack gap="sm">
-                            <CliCopyBar label="registry" command="node scripts/linggo.mjs list" />
-                            <Table.ScrollContainer minWidth={480}>
-                              <Table withTableBorder withColumnBorders>
-                                <Table.Thead>
-                                  <Table.Tr>
-                                    <Table.Th>子命令</Table.Th>
-                                    <Table.Th>作用</Table.Th>
-                                  </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                  <Table.Tr>
-                                    <Table.Td><code>add &lt;item...&gt; --target &lt;dir&gt;</code></Table.Td>
-                                    <Table.Td>自动展开依赖并安装到目标项目</Table.Td>
-                                  </Table.Tr>
-                                  <Table.Tr>
-                                    <Table.Td><code>sync --target &lt;dir&gt; [--force]</code></Table.Td>
-                                    <Table.Td>升级受控文件（跳过宿主自改文件）</Table.Td>
-                                  </Table.Tr>
-                                  <Table.Tr>
-                                    <Table.Td><code>diff / verify --target &lt;dir&gt;</code></Table.Td>
-                                    <Table.Td>比对版本差异并校验接入规范</Table.Td>
-                                  </Table.Tr>
-                                  <Table.Tr>
-                                    <Table.Td><code>push-back --target &lt;dir&gt; [--apply]</code></Table.Td>
-                                    <Table.Td>将通用改进按唯一源回流至本仓库</Table.Td>
-                                  </Table.Tr>
-                                </Table.Tbody>
-                              </Table>
-                            </Table.ScrollContainer>
-                          </Stack>
-                        </Accordion.Panel>
-                      </Accordion.Item>
-                    </Accordion>
-                  </Stack>
-                )}
-
-                {/* 2. 基础规范（ui-base） */}
-                {activeSection === 'ui-base' && (
-                  <Stack gap="lg">
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                        <Stack gap={4}>
-                          <Title order={2}>亮 / 暗 / 极简蓝三套主题切换（AdminThemeProvider）</Title>
-                          <Text c="dimmed">
-                            通过持久化存储键 <code>bbg_admin_theme_v1</code> 统一同步 Mantine 色板与自定义 CSS 令牌，所有受控组件与展厅页面零闪屏切换。
-                          </Text>
-                        </Stack>
-                        <AdminThemeToggle />
-                      </Group>
-                    </Card>
-
-                    <Card withBorder radius="md" p="lg">
-                      <Stack gap="md">
-                        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                          <div>
-                            <Title order={2}>中文后台字号阶梯与对比度规范</Title>
-                            <Text size="xs" c="dimmed">
-                              标题 h2 统一 20px，正文/表单/表格统一 13px~14px，辅助说明兜底 12px。
-                            </Text>
-                          </div>
-                          <Switch
-                            label="高对比度开关预览"
-                            checked={switchChecked}
-                            onChange={(e) => setSwitchChecked(e.currentTarget.checked)}
-                          />
-                        </Group>
-
-                        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-                          <Card withBorder radius="sm" p="md">
-                            <Text size="xs" c="dimmed" mb={4}>区块标题 · h2</Text>
-                            <Title order={2}>20px / 600 字重</Title>
-                          </Card>
-                          <Card withBorder radius="sm" p="md">
-                            <Text size="xs" c="dimmed" mb={4}>正文与表单输入</Text>
-                            <Text fw={500}>13.5px~14px · 清晰易读</Text>
-                          </Card>
-                          <Card withBorder radius="sm" p="md">
-                            <Text size="xs" c="dimmed" mb={4}>辅助提示与角标兜底</Text>
-                            <Text size="xs">12px · 次要信息与时间戳</Text>
-                          </Card>
-                        </SimpleGrid>
-                      </Stack>
-                    </Card>
-
-                    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                      <Card withBorder radius="md" p="lg">
-                        <Stack gap="sm">
-                          <Group justify="space-between" wrap="wrap" gap="xs">
-                            <Title order={2}>品牌标识 LingGoMark 对比度</Title>
-                            <Badge variant="light" color="blue">tone=&quot;current&quot;</Badge>
-                          </Group>
-                          <Text c="dimmed">
-                            在浅底按钮、反色实心按钮与主题蓝主按钮下自动继承或切换清晰的前景色。
-                          </Text>
-                          <Group gap="xs" wrap="wrap">
-                            <Button variant="default" leftSection={<LingGoMark className="h-4 w-4" />}>
-                              默认浅底
-                            </Button>
-                            <Button
-                              color="dark"
-                              variant="filled"
-                              leftSection={<LingGoMark className="h-4 w-4" tone="current" />}
-                            >
-                              反色实心
-                            </Button>
-                            <Button
-                              color="blue"
-                              variant="filled"
-                              leftSection={<LingGoMark className="h-4 w-4" tone="current" />}
-                            >
-                              主题主按钮
-                            </Button>
-                          </Group>
-                        </Stack>
-                      </Card>
-
-                      <Card withBorder radius="md" p="lg">
-                        <Stack gap="sm">
-                          <Group justify="space-between" wrap="wrap" gap="xs">
-                            <Title order={2}>9 点阵 SVG 方向箭头</Title>
-                            <Badge variant="light" color="teal">AdminDotArrowIcon</Badge>
-                          </Group>
-                          <Text c="dimmed">
-                            由 9 个点阵圆点组成，支持 left / right 水平镜像与 22ms 错峰波浪前冲（悬停下方按钮可观察波浪动效）。
-                          </Text>
-                          <Group gap="md" align="center" wrap="wrap">
-                            <Box
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                padding: '8px 14px',
-                                borderRadius: 8,
-                                border: '1px solid var(--mantine-color-default-border)',
-                              }}
-                            >
-                              <AdminDotArrowIcon direction="left" />
-                              <Text size="sm">direction=&quot;left&quot;</Text>
-                            </Box>
-                            <Box
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                padding: '8px 14px',
-                                borderRadius: 8,
-                                border: '1px solid var(--mantine-color-default-border)',
-                              }}
-                            >
-                              <Text size="sm">direction=&quot;right&quot;</Text>
-                              <AdminDotArrowIcon direction="right" />
-                            </Box>
-                          </Group>
-                        </Stack>
-                      </Card>
-                    </SimpleGrid>
-                  </Stack>
-                )}
-
-                {/* 3. 按钮与交互（ui-base） */}
-                {activeSection === 'buttons' && (
-                  <Stack gap="lg">
-                    <Card withBorder radius="md" p="lg">
-                      <Stack gap="md">
-                        <Group justify="space-between" wrap="wrap" gap="sm">
-                          <div>
-                            <Title order={2}>AdminDotButton 全状态矩阵</Title>
-                            <Text c="dimmed">
-                              框架无关点阵方向语义按钮：支持 direction（left / right / none）、tone（default / fresh / archived）、size（sm / md）、disabled 与 loading。
-                            </Text>
-                          </div>
-                          <Switch
-                            label={dotBtnLoading ? '演示加载态（loading=true）' : '切换加载态演示'}
-                            checked={dotBtnLoading}
-                            onChange={(e) => setDotBtnLoading(e.currentTarget.checked)}
-                          />
-                        </Group>
-
-                        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                          <Card withBorder radius="sm" p="md">
-                            <Text fw={600} mb="sm">方向矩阵（direction）</Text>
-                            <Group gap="sm" wrap="wrap">
-                              <AdminDotButton direction="left" loading={dotBtnLoading}>
-                                返回列表
-                              </AdminDotButton>
-                              <AdminDotButton direction="right" loading={dotBtnLoading}>
-                                进入管理
-                              </AdminDotButton>
-                              <AdminDotButton direction="none" loading={dotBtnLoading}>
-                                无箭头操作
-                              </AdminDotButton>
-                            </Group>
-                          </Card>
-
-                          <Card withBorder radius="sm" p="md">
-                            <Text fw={600} mb="sm">语义色调（tone）</Text>
-                            <Group gap="sm" wrap="wrap">
-                              <AdminDotButton direction="right" tone="default" loading={dotBtnLoading}>
-                                default
-                              </AdminDotButton>
-                              <AdminDotButton direction="right" tone="fresh" loading={dotBtnLoading}>
-                                fresh 待初始化
-                              </AdminDotButton>
-                              <AdminDotButton direction="right" tone="archived" loading={dotBtnLoading}>
-                                archived 只读
-                              </AdminDotButton>
-                            </Group>
-                          </Card>
-
-                          <Card withBorder radius="sm" p="md">
-                            <Text fw={600} mb="sm">尺寸对比（size）</Text>
-                            <Group gap="sm" align="center" wrap="wrap">
-                              <AdminDotButton direction="right" size="sm">
-                                size=&quot;sm&quot; (32px)
-                              </AdminDotButton>
-                              <AdminDotButton direction="right" size="md">
-                                size=&quot;md&quot; (36px)
-                              </AdminDotButton>
-                            </Group>
-                          </Card>
-
-                          <Card withBorder radius="sm" p="md">
-                            <Text fw={600} mb="sm">禁用与加载态（disabled / loading）</Text>
-                            <Group gap="sm" align="center" wrap="wrap">
-                              <AdminDotButton direction="right" disabled>
-                                disabled 禁用
-                              </AdminDotButton>
-                              <AdminDotButton direction="right" loading>
-                                loading 锁定
-                              </AdminDotButton>
-                            </Group>
-                          </Card>
-                        </SimpleGrid>
-                      </Stack>
-                    </Card>
-
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-                        <Title order={2}>Mantine v9 统一交互手感对照</Title>
-                        <Badge variant="default">统一缓动曲线</Badge>
-                      </Group>
-                      <Stack gap="sm">
-                        <SegmentedControl
-                          fullWidth
-                          value={motionMode}
-                          onChange={setMotionMode}
-                          data={[
-                            { label: '标准模式', value: 'standard' },
-                            { label: '高频操作', value: 'dense' },
-                            { label: '只读预览', value: 'readonly' },
-                          ]}
-                        />
-                        <Group gap="xs" wrap="wrap">
-                          <Select
-                            placeholder="下拉菜单"
-                            style={{ flex: 1, minWidth: 160 }}
-                            data={['亮色极简黑白', '暗色极简黑白', '亮色极简蓝', '暗色极简蓝']}
-                          />
-                          <Menu shadow="md" width={180}>
-                            <Menu.Target>
-                              <Button variant="default">展开菜单</Button>
-                            </Menu.Target>
-                            <Menu.Dropdown>
-                              <Menu.Item>同步受控壳层</Menu.Item>
-                              <Menu.Item>校验锁文件哈希</Menu.Item>
-                            </Menu.Dropdown>
-                          </Menu>
-                          <Tooltip label="统一缓动与弹层阴影">
-                            <Button variant="light" onClick={() => setModalOpen(true)}>
-                              弹窗预览
-                            </Button>
-                          </Tooltip>
-                        </Group>
-                        <Accordion variant="separated">
-                          <Accordion.Item value="item-1">
-                            <Accordion.Control>手风琴展开过渡</Accordion.Control>
-                            <Accordion.Panel>
-                              统一使用受控主题的缓动曲线，自动适配亮 / 暗 / 极简蓝三套主题。
-                            </Accordion.Panel>
-                          </Accordion.Item>
-                        </Accordion>
-                      </Stack>
-                      <Modal
-                        opened={modalOpen}
-                        onClose={() => setModalOpen(false)}
-                        title="统一弹窗过渡预览"
-                        centered
-                      >
-                        <Text c="dimmed" mb="md">
-                          该弹窗与原后台共用同一套过渡曲线与阴影层级。
-                        </Text>
-                        <Group justify="flex-end">
-                          <Button variant="default" onClick={() => setModalOpen(false)}>
-                            关闭
-                          </Button>
-                        </Group>
-                      </Modal>
-                    </Card>
-                  </Stack>
-                )}
-
-                {/* 4. 表单控件（ui-controls） */}
-                {activeSection === 'controls' && <AdminControlsPlayground />}
-
-                {/* 5. 动效（dot-wipe / ui-base / core） */}
-                {activeSection === 'effects' && (
-                  <Stack gap="lg">
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" wrap="wrap" gap="sm">
-                        <div>
-                          <Title order={2}>全屏六边形点阵扫屏（Dot Wipe）</Title>
-                          <Text c="dimmed">
-                            唯一源 <code>ui/effects/LingGoDotWipeOverlay.tsx</code>，触发后呈现六边形呼吸点阵扫光。
-                          </Text>
-                        </div>
-                        <Button color="blue" onClick={() => triggerDotWipe()}>
-                          一键触发全屏扫光
-                        </Button>
-                      </Group>
-                    </Card>
-
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
-                        <div>
-                          <Title order={2}>DOM 驱动动态骨架屏（1:1 对应真实结构）</Title>
-                          <Text c="dimmed">
-                            打开开关后，过渡壳层会自动测量下方真实 DOM 的坐标与圆角，生成完全贴合的点阵骨架屏。
-                          </Text>
-                        </div>
-                        <Switch
-                          label={skeletonLoading ? '正在展示动态骨架屏' : '切换为动态骨架屏'}
-                          checked={skeletonLoading}
-                          onChange={(e) => setSkeletonLoading(e.currentTarget.checked)}
-                        />
-                      </Group>
-
-                      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mb="md">
-                        <Card withBorder radius="md" p="md">
-                          <Text size="xs" c="dimmed">
-                            统一分发版本
-                          </Text>
-                          <Text fw={700} style={{ fontSize: 22 }}>
-                            v1.6.0
-                          </Text>
-                        </Card>
-                        <Card withBorder radius="md" p="md">
-                          <Text size="xs" c="dimmed">
-                            可选工具插件数
-                          </Text>
-                          <Text fw={700} style={{ fontSize: 22 }}>
-                            8 个
-                          </Text>
-                        </Card>
-                        <Card withBorder radius="md" p="md">
-                          <Text size="xs" c="dimmed">
-                            持久化引擎
-                          </Text>
-                          <Text fw={700} style={{ fontSize: 22 }}>
-                            SQLite
-                          </Text>
-                        </Card>
-                      </SimpleGrid>
-
-                      <Table.ScrollContainer minWidth={460}>
-                        <Table withTableBorder withColumnBorders>
+                {/* 1. 快速开始 */}
+                {activeDoc === 'getting-started' && (
+                  <>
+                    <DocSection
+                      id="architecture"
+                      title="三层架构与框架边界"
+                      description="LingGo 按源码职责分为三层，视觉与 Agent 能力与底层 UI 框架彻底解耦。"
+                    >
+                      <div className="docs-table-wrap"><Table.ScrollContainer minWidth={480}>
+                        <Table highlightOnHover>
                           <Table.Thead>
                             <Table.Tr>
                               <Table.Th>模块</Table.Th>
-                              <Table.Th>定位</Table.Th>
-                              <Table.Th>状态</Table.Th>
+                              <Table.Th>分发项</Table.Th>
+                              <Table.Th>框架依赖</Table.Th>
+                              <Table.Th>包含能力</Table.Th>
                             </Table.Tr>
                           </Table.Thead>
                           <Table.Tbody>
                             <Table.Tr>
-                              <Table.Td>ui-base</Table.Td>
-                              <Table.Td>主题、样式、亮暗滑块、点阵加载与方向按钮</Table.Td>
-                              <Table.Td>
-                                <Badge color="teal" variant="light">
-                                  已接入 1:1 校验
-                                </Badge>
-                              </Table.Td>
+                              <Table.Td fw={600}>视觉与动效</Table.Td>
+                              <Table.Td><code>ui-tokens</code> · <code>dot-wipe</code></Table.Td>
+                              <Table.Td><Badge color="teal" variant="light" size="xs">跨框架</Badge></Table.Td>
+                              <Table.Td>语义令牌、三套主题、点阵按钮与箭头、全屏扫光</Table.Td>
                             </Table.Tr>
                             <Table.Tr>
-                              <Table.Td>dot-wipe / effects</Table.Td>
-                              <Table.Td>全屏扫光、DOM 动态骨架屏、围边流光</Table.Td>
-                              <Table.Td>
-                                <Badge color="teal" variant="light">
-                                  唯一源就绪
-                                </Badge>
-                              </Table.Td>
+                              <Table.Td fw={600}>Agent 核心</Table.Td>
+                              <Table.Td><code>core</code></Table.Td>
+                              <Table.Td><Badge color="teal" variant="light" size="xs">跨框架</Badge></Table.Td>
+                              <Table.Td>多轮工具执行、高危确认、零 Mantine 抽屉与设置弹窗</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td fw={600}>工具插件</Table.Td>
+                              <Table.Td><code>addon-*</code>（8 个）</Table.Td>
+                              <Table.Td><Badge color="teal" variant="light" size="xs">跨框架</Badge></Table.Td>
+                              <Table.Td>实时视口、文档解析、图像定位、OCR、抓包、手游 QA</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td fw={600}>Mantine 适配</Table.Td>
+                              <Table.Td><code>ui-mantine</code> · <code>ui-controls</code></Table.Td>
+                              <Table.Td><Badge color="gray" variant="light" size="xs">Mantine</Badge></Table.Td>
+                              <Table.Td>Mantine 样式覆写与 6 个后台表单控件（按需安装）</Table.Td>
                             </Table.Tr>
                           </Table.Tbody>
                         </Table>
-                      </Table.ScrollContainer>
-                    </Card>
+                      </Table.ScrollContainer></div>
+                    </DocSection>
 
-                    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                      <Card withBorder radius="md" p="lg" style={{ position: 'relative', overflow: 'hidden' }}>
-                        <LingGoDotPerimeterOverlay active={perimeterActive} />
-                        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-                          <Title order={2}>点阵围边流光</Title>
-                          <Switch
-                            label={perimeterActive ? '运行中' : '已暂停'}
-                            checked={perimeterActive}
-                            onChange={(e) => setPerimeterActive(e.currentTarget.checked)}
+                    <DocSection
+                      id="install"
+                      title="按场景安装命令"
+                      description="根据目标项目使用的 UI 框架，选择对应的一键接入命令。"
+                    >
+                      <Stack gap="sm">
+                        <SegmentedControl
+                          size="xs"
+                          w="fit-content"
+                          value={installTrack}
+                          onChange={(v) => setInstallTrack(v as 'agnostic' | 'mantine')}
+                          data={[
+                            { label: 'shadcn / 跨框架项目', value: 'agnostic' },
+                            { label: 'Mantine 后台全套', value: 'mantine' },
+                          ]}
+                        />
+                        {installTrack === 'agnostic' ? (
+                          <CliCopyBar
+                            label="跨框架"
+                            command="node scripts/linggo.mjs add ui-tokens core --target <项目目录>"
                           />
-                        </Group>
-                        <Text c="dimmed">
-                          用于 AI 执行态、实时同步卡片或运行中画布的边缘呼吸点阵光效。
-                        </Text>
-                      </Card>
+                        ) : (
+                          <CliCopyBar
+                            label="Mantine"
+                            command="node scripts/linggo.mjs add ui-base ui-controls core --target <项目目录>"
+                          />
+                        )}
+                      </Stack>
+                    </DocSection>
 
-                      <Card withBorder radius="md" p="lg">
-                        <Title order={2} mb="sm">
-                          内联点阵加载与悬浮同步胶囊
-                        </Title>
-                        <Stack gap="md">
-                          <DotMatrixInlineLoader label="内联局部加载态演示…" />
-                          <Box style={{ position: 'relative', height: 52 }}>
-                            <FloatingDotSyncPill label="正在同步下游状态…" />
-                          </Box>
+                    <DocSection
+                      id="cli"
+                      title="CLI 常用子命令"
+                      description="所有同步与校验操作均通过根目录 scripts/linggo.mjs 统一完成。"
+                    >
+                      <div className="docs-table-wrap"><Table.ScrollContainer minWidth={480}>
+                        <Table highlightOnHover>
+                          <Table.Thead>
+                            <Table.Tr>
+                              <Table.Th>子命令</Table.Th>
+                              <Table.Th>作用</Table.Th>
+                            </Table.Tr>
+                          </Table.Thead>
+                          <Table.Tbody>
+                            <Table.Tr>
+                              <Table.Td><code>list [--json]</code></Table.Td>
+                              <Table.Td>列出全部分发项、依赖图与受控归属</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td><code>add &lt;item...&gt; --target &lt;dir&gt;</code></Table.Td>
+                              <Table.Td>拓扑展开依赖并安装到目标项目</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td><code>sync --target &lt;dir&gt; [--force]</code></Table.Td>
+                              <Table.Td>升级受控文件（默认跳过宿主已修改文件并整目录备份）</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td><code>diff / verify --target &lt;dir&gt;</code></Table.Td>
+                              <Table.Td>比对版本差异并校验锁文件哈希与接入规范</Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                              <Table.Td><code>push-back --target &lt;dir&gt; [--apply]</code></Table.Td>
+                              <Table.Td>将宿主通用改进回流至本仓库唯一源</Table.Td>
+                            </Table.Tr>
+                          </Table.Tbody>
+                        </Table>
+                      </Table.ScrollContainer></div>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 1.5 MCP 接入 */}
+                {activeDoc === 'mcp' && (
+                  <>
+                    <DocSection
+                      id="mcp-config"
+                      title="客户端一键配置"
+                      description="零外部 npm 依赖，纯 Node.js 标准 stdio MCP 协议。将下方配置写入 Cursor（.cursor/mcp.json）、Claude Code 或 Codex 的 MCP 配置即可生效。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.mcpConfig} align="stretch">
+                        <Stack gap="sm">
+                          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                            <Text size="sm" fw={600}>标准 stdio 配置（Cursor / Claude Code / Codex 通用）</Text>
+                            <Badge color="teal" variant="light" size="xs">零依赖即开即用</Badge>
+                          </Group>
+                          <pre className="docs-code-block" style={{ borderRadius: 8 }}>
+                            <code>{CODE_SNIPPETS.mcpConfig}</code>
+                          </pre>
                         </Stack>
-                      </Card>
-                    </SimpleGrid>
-                  </Stack>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="mcp-tools"
+                      title="内置 6 个工具能力"
+                      description="底层直接复用 LingGo 统一分发引擎，覆盖从模块发现、只读预演、落盘安装到规范校验的完整闭环。"
+                    >
+                      <div className="docs-table-wrap">
+                        <Table.ScrollContainer minWidth={480}>
+                          <Table highlightOnHover>
+                            <Table.Thead>
+                              <Table.Tr>
+                                <Table.Th>工具名</Table.Th>
+                                <Table.Th>模式</Table.Th>
+                                <Table.Th>能力说明</Table.Th>
+                              </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_list_items</code></Table.Td>
+                                <Table.Td><Badge color="teal" variant="light" size="xs">只读</Badge></Table.Td>
+                                <Table.Td>按架构分层与跨框架 / Mantine 边界列出全部可安装模块与推荐预设</Table.Td>
+                              </Table.Tr>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_get_item</code></Table.Td>
+                                <Table.Td><Badge color="teal" variant="light" size="xs">只读</Badge></Table.Td>
+                                <Table.Td>查看模块详情、依赖闭包、文件映射，并支持按需读取真实源码</Table.Td>
+                              </Table.Tr>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_plan_install</code></Table.Td>
+                                <Table.Td><Badge color="teal" variant="light" size="xs">只读预演</Badge></Table.Td>
+                                <Table.Td>展开依赖、检测目标项目缺少哪些 npm 包、列出待写入文件而不改磁盘</Table.Td>
+                              </Table.Tr>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_add_items</code></Table.Td>
+                                <Table.Td><Badge color="yellow" variant="light" size="xs">写入</Badge></Table.Td>
+                                <Table.Td>按需安装所选模块，自动复制受控文件并更新锁文件（支持 dryRun）</Table.Td>
+                              </Table.Tr>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_sync</code></Table.Td>
+                                <Table.Td><Badge color="yellow" variant="light" size="xs">升级</Badge></Table.Td>
+                                <Table.Td>安全升级已接入项目，默认跳过宿主自改文件并自动备份</Table.Td>
+                              </Table.Tr>
+                              <Table.Tr>
+                                <Table.Td><code>linggo_verify_and_diff</code></Table.Td>
+                                <Table.Td><Badge color="teal" variant="light" size="xs">校验</Badge></Table.Td>
+                                <Table.Td>执行 1:1 规范与锁文件哈希校验，并输出与唯一源的文件差异</Table.Td>
+                              </Table.Tr>
+                            </Table.Tbody>
+                          </Table>
+                        </Table.ScrollContainer>
+                      </div>
+                    </DocSection>
+
+                    <DocSection
+                      id="mcp-prompts"
+                      title="推荐对话指令示例"
+                      description="挂上 MCP 后，在任意业务项目里直接用自然语言告诉 Agent 即可完成接入。"
+                    >
+                      <Stack gap="xs">
+                        {[
+                          '“帮我通过 LingGo MCP 查看所有支持 shadcn 的零框架模块，推荐一套接入方案。”',
+                          '“先预演把 LingGo 的 ui-tokens、core 和 addon-vision-locate 装到当前项目，列出缺少的 npm 依赖。”',
+                          '“确认执行安装，并跑一遍 linggo_verify_and_diff 验证锁文件和受控文件全部通过。”',
+                        ].map((promptText) => (
+                          <Box
+                            key={promptText}
+                            p="sm"
+                            style={{
+                              borderRadius: 8,
+                              border: '1px solid var(--bbg-border)',
+                              background: 'var(--bbg-surface)',
+                              fontSize: 13.5,
+                            }}
+                          >
+                            {promptText}
+                          </Box>
+                        ))}
+                      </Stack>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 2. 色彩与主题 */}
+                {activeDoc === 'tokens' && (
+                  <>
+                    <DocSection
+                      id="theme-switch"
+                      title="三套主题实时切换"
+                      description="通过持久化键 bbg_admin_theme_v1 同步黑灰亮色、黑灰暗色与极简蓝主题，同时写入框架无关属性与兼容属性。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.theme} dotted>
+                        <Stack align="center" gap="sm">
+                          <AdminThemeToggle />
+                          <Text size="xs" c="dimmed">
+                            点击上方开关实时切换，整站语义令牌即时生效
+                          </Text>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="semantic-tokens"
+                      title="核心语义令牌"
+                      description="所有颜色均由 --bbg-* CSS 变量驱动，无需在组件中硬编码色值。"
+                    >
+                      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+                        {[
+                          { label: '浮层表面', token: '--bbg-surface-elevated', bg: 'var(--bbg-surface-elevated)' },
+                          { label: '卡片表面', token: '--bbg-surface', bg: 'var(--bbg-surface)' },
+                          { label: '次级表面', token: '--bbg-surface-subtle', bg: 'var(--bbg-surface-subtle)' },
+                          { label: '主强调背景', token: '--bbg-mtai-primary-bg', bg: 'var(--bbg-mtai-primary-bg)' },
+                          { label: '主边框线', token: '--bbg-border-strong', bg: 'var(--bbg-border-strong)' },
+                          { label: '辅助文字', token: '--bbg-text-muted', bg: 'var(--bbg-text-muted)' },
+                        ].map((item) => (
+                          <Box
+                            key={item.token}
+                            p="sm"
+                            style={{
+                              borderRadius: 8,
+                              border: '1px solid var(--bbg-border)',
+                              background: 'var(--bbg-surface)',
+                            }}
+                          >
+                            <Box
+                              mb={8}
+                              style={{
+                                height: 40,
+                                borderRadius: 6,
+                                background: item.bg,
+                                border: '1px solid var(--bbg-border)',
+                              }}
+                            />
+                            <Text size="xs" fw={600}>{item.label}</Text>
+                            <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace', fontSize: 11 }}>
+                              {item.token}
+                            </Text>
+                          </Box>
+                        ))}
+                      </SimpleGrid>
+                    </DocSection>
+
+                    <DocSection
+                      id="surface-hierarchy"
+                      title="表面层级与排版"
+                      description="以高对比中性色为主骨架，用清晰字号梯度和细分割线区分信息层次。"
+                    >
+                      <DocPreview align="stretch">
+                        <Stack gap="sm">
+                          <Text style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                            一级页面标题 · Display Heading
+                          </Text>
+                          <Text style={{ fontSize: 16, fontWeight: 600 }}>
+                            二级章节标题 · Section Title
+                          </Text>
+                          <Text size="sm">
+                            正文标准文本（14px）：用于说明文字、表格内容与操作描述，保持清晰易读的对比度。
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            辅助标注与元数据（12px）：用于时间戳、次级说明与键盘快捷键提示。
+                          </Text>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 3. 按钮与状态卡片 */}
+                {activeDoc === 'buttons' && (
+                  <>
+                    <DocSection
+                      id="dot-button"
+                      title="AdminDotButton 全状态矩阵"
+                      description="框架无关点阵方向语义按钮，支持 direction（left / right / none）、tone（default / fresh / archived）与 loading。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.dotButton} dotted>
+                        <Stack gap="md" align="center">
+                          <Group gap="sm" wrap="wrap" justify="center">
+                            <AdminDotButton direction="right">进入管理</AdminDotButton>
+                            <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
+                            <AdminDotButton direction="right" tone="archived">进入只读工作台</AdminDotButton>
+                          </Group>
+                          <Group gap="sm" wrap="wrap" justify="center">
+                            <AdminDotButton direction="left">返回应用中心</AdminDotButton>
+                            <AdminDotButton direction="none">无方向确认</AdminDotButton>
+                            <AdminDotButton
+                              direction="right"
+                              loading={dotBtnLoading}
+                              onClick={() => {
+                                setDotBtnLoading(true);
+                                window.setTimeout(() => setDotBtnLoading(false), 1200);
+                              }}
+                            >
+                              {dotBtnLoading ? '加载中…' : '点击体验 Loading'}
+                            </AdminDotButton>
+                          </Group>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="dot-arrow"
+                      title="点阵方向箭头"
+                      description="可独立复用的点阵箭头图标，用于入口卡片与面包屑引导。"
+                    >
+                      <DocPreview dotted>
+                        <Group gap="xl">
+                          <Group gap="xs">
+                            <AdminDotArrowIcon direction="left" />
+                            <Text size="xs" c="dimmed">left</Text>
+                          </Group>
+                          <Group gap="xs">
+                            <AdminDotArrowIcon direction="right" />
+                            <Text size="xs" c="dimmed">right</Text>
+                          </Group>
+                        </Group>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="status-cards"
+                      title="三态状态卡片组合规范"
+                      description="结合表面层级、状态徽章与点阵按钮语义态（运行中 / 待初始化 / 只读归档）的典型组合。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.statusCards} align="stretch">
+                        {renderStatusCardsGrid()}
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="overlays"
+                      title="基础交互与弹层"
+                      description="统一缓动曲线、下拉菜单、开关、分段控制与居中弹窗预览。"
+                    >
+                      <DocPreview align="stretch">
+                        <Stack gap="md">
+                          <Group gap="md" wrap="wrap" align="center">
+                            <Switch
+                              checked={switchChecked}
+                              onChange={(e) => setSwitchChecked(e.currentTarget.checked)}
+                              label="启用点阵微交互"
+                            />
+                            <SegmentedControl
+                              size="xs"
+                              value={motionMode}
+                              onChange={setMotionMode}
+                              data={[
+                                { label: '标准', value: 'standard' },
+                                { label: '克制', value: 'subtle' },
+                                { label: '关闭', value: 'none' },
+                              ]}
+                            />
+                            <Select
+                              size="xs"
+                              w={160}
+                              defaultValue="v16"
+                              data={[
+                                { value: 'v16', label: 'v1.6.0（跨框架）' },
+                                { value: 'v15', label: 'v1.5.0（三层重构）' },
+                              ]}
+                            />
+                          </Group>
+
+                          <Group gap="sm" wrap="wrap">
+                            <Menu shadow="md" width={180}>
+                              <Menu.Target>
+                                <Button variant="default" size="xs">下拉菜单</Button>
+                              </Menu.Target>
+                              <Menu.Dropdown>
+                                <Menu.Item>同步受控壳层</Menu.Item>
+                                <Menu.Item>校验锁文件哈希</Menu.Item>
+                              </Menu.Dropdown>
+                            </Menu>
+                            <Tooltip label="统一缓动与弹层阴影">
+                              <Button variant="light" size="xs" onClick={() => setModalOpen(true)}>
+                                弹窗预览
+                              </Button>
+                            </Tooltip>
+                          </Group>
+
+                          <Accordion variant="separated">
+                            <Accordion.Item value="item-1">
+                              <Accordion.Control>手风琴展开过渡</Accordion.Control>
+                              <Accordion.Panel>
+                                统一使用受控主题的缓动曲线，自动适配亮 / 暗 / 极简蓝三套主题。
+                              </Accordion.Panel>
+                            </Accordion.Item>
+                          </Accordion>
+
+                          <Modal
+                            opened={modalOpen}
+                            onClose={() => setModalOpen(false)}
+                            title="统一弹窗过渡预览"
+                            centered
+                          >
+                            <Text c="dimmed" size="sm" mb="md">
+                              该弹窗与原后台共用同一套过渡曲线与阴影层级。
+                            </Text>
+                            <Group justify="flex-end">
+                              <Button variant="default" size="xs" onClick={() => setModalOpen(false)}>
+                                关闭
+                              </Button>
+                            </Group>
+                          </Modal>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 4. 点阵动效 */}
+                {activeDoc === 'effects' && (
+                  <>
+                    <DocSection
+                      id="dot-wipe"
+                      title="全屏六边形点阵扫屏（Dot Wipe）"
+                      description="唯一源 ui/effects/LingGoDotWipeOverlay.tsx，触发后呈现全屏六边形呼吸点阵扫光。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.dotWipe} dotted>
+                        <Group gap="sm" wrap="wrap" justify="center">
+                          <AdminDotButton
+                            direction="right"
+                            onClick={() => triggerDotWipe()}
+                          >
+                            触发全屏点阵扫屏（900ms）
+                          </AdminDotButton>
+                          <Button
+                            variant="default"
+                            size="xs"
+                            onClick={() => triggerDotWipe()}
+                          >
+                            轻快扫屏（550ms）
+                          </Button>
+                        </Group>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="transition-shell"
+                      title="局部过渡壳与骨架屏"
+                      description="LingGoDotTransitionShell 用于模块切换或数据拉取时的平滑遮罩与骨架过渡。"
+                    >
+                      <DocPreview align="stretch">
+                        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                          <Text size="xs" c="dimmed">
+                            点击右侧按钮可原地重放当前文档区域的点阵过渡效果。
+                          </Text>
+                          <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<RefreshCw size={13} />}
+                            onClick={() => setSkeletonLoading((v) => !v)}
+                          >
+                            重放局部过渡动画
+                          </Button>
+                        </Group>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="perimeter-loader"
+                      title="围边流光与点阵加载"
+                      description="用于 AI 生成中、实时同步或后台长任务的轻量级视觉反馈。"
+                    >
+                      <DocPreview align="stretch">
+                        <Stack gap="lg">
+                          <Box
+                            p="lg"
+                            style={{
+                              position: 'relative',
+                              borderRadius: 10,
+                              border: '1px solid var(--bbg-border)',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <LingGoDotPerimeterOverlay active={perimeterActive} />
+                            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                              <div>
+                                <Text fw={600} size="sm">点阵围边流光</Text>
+                                <Text size="xs" c="dimmed">
+                                  容器四周流动的呼吸点阵边框，适合高亮 AI 正在处理的面板。
+                                </Text>
+                              </div>
+                              <Switch
+                                checked={perimeterActive}
+                                onChange={(e) => setPerimeterActive(e.currentTarget.checked)}
+                                label={perimeterActive ? '流光开启' : '流光关闭'}
+                              />
+                            </Group>
+                          </Box>
+
+                          <Group gap="xl" wrap="wrap">
+                            <DotMatrixInlineLoader label="正在检索上下文…" />
+                            <FloatingDotSyncPill label="已与本地数据库同步" />
+                          </Group>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 5. 后台表单控件（Mantine 适配层） */}
+                {activeDoc === 'controls' && (
+                  <DocSection
+                    id="controls-playground"
+                    title="实时交互演练"
+                    description="以下 6 个控件基于 Mantine 构建，适用于已有 Mantine 业务后台；非 Mantine 项目请直接使用自身表单组件套用 ui-tokens。"
+                  >
+                    <AdminControlsPlayground />
+                  </DocSection>
                 )}
 
                 {/* 6. AI 助手（Core） */}
-                {activeSection === 'core' && (
-                  <Stack gap="lg">
-                    <Card withBorder radius="md" p="lg">
-                      <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
-                        <Group gap="xs">
-                          <Database size={18} />
-                          <Title order={2}>SQLite 真实持久化与原版 LingGoDrawer</Title>
-                        </Group>
-                        <Group gap="xs" wrap="wrap">
-                          <Button
-                            variant="default"
-                            leftSection={<RefreshCw size={14} />}
-                            onClick={() => void loadStatus()}
-                          >
-                            刷新状态
-                          </Button>
-                          <Button
-                            variant="light"
-                            color="blue"
-                            loading={savingNote}
-                            onClick={() => void handleAddSampleNote()}
-                          >
-                            写入一条测试备忘
-                          </Button>
-                          <Button
-                            color="blue"
-                            leftSection={<LingGoMark className="h-4 w-4" tone="current" />}
-                            onClick={handleOpenDrawer}
-                          >
-                            打开抽屉对话
-                          </Button>
-                        </Group>
-                      </Group>
+                {activeDoc === 'core' && (
+                  <>
+                    <DocSection
+                      id="live-runtime"
+                      title="SQLite 真实持久化与原版抽屉"
+                      description="LingGoDrawer、设置弹窗、高危确认卡与时间线组件在 v1.6.0 已全面零 Mantine 重写，可直接挂载至任意 React 宿主。"
+                    >
+                      <DocPreview align="stretch">
+                        <Stack gap="md">
+                          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                            <Group gap="xs">
+                              <Database size={16} />
+                              <Text size="sm" fw={600}>
+                                存储引擎：{status?.storage ?? '加载中…'}
+                              </Text>
+                            </Group>
+                            <Group gap="xs" wrap="wrap">
+                              <AdminDotButton direction="right" onClick={handleOpenDrawer}>
+                                打开原版 AI 抽屉
+                              </AdminDotButton>
+                              <Button
+                                size="xs"
+                                variant="default"
+                                loading={savingNote}
+                                onClick={handleAddSampleNote}
+                              >
+                                写入一条测试备忘
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="subtle"
+                                leftSection={<RefreshCw size={13} />}
+                                onClick={() => void loadStatus()}
+                              >
+                                刷新状态
+                              </Button>
+                            </Group>
+                          </Group>
 
-                      <Text c="dimmed" mb="md">
-                        存储引擎：{status?.storage ?? '加载中…'} · 当前已落库会话数：
-                        {status?.conversationCount ?? 0} · 备忘数：{status?.notes.length ?? 0}（刷新页面数据不丢失；高危清空工具走 SQLite 原子认领防并发重复执行）。
-                      </Text>
+                          <Text size="xs" c="dimmed">
+                            当前已落库会话数：{status?.conversationCount ?? 0} · 备忘数：
+                            {status?.notes.length ?? 0}（刷新页面不丢失；高危清空工具走 SQLite 原子认领防并发重复执行）。
+                          </Text>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
 
+                    <DocSection
+                      id="registered-tools"
+                      title="已注册工具与落库记录"
+                      description="实时读取演示站后端注册的 Agent 工具清单与最近写入的 SQLite 备忘。"
+                    >
                       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                        <Card withBorder radius="md" p="md">
-                          <Text fw={600} mb="xs">
-                            已注册 Agent 工具（{status?.tools.length ?? 0} 个）
+                        <Box
+                          p="md"
+                          style={{
+                            borderRadius: 10,
+                            border: '1px solid var(--bbg-border)',
+                            background: 'var(--bbg-surface)',
+                          }}
+                        >
+                          <Text fw={600} size="sm" mb="sm">
+                            已注册 Agent 工具（{status?.tools.length ?? 0}）
                           </Text>
                           <Stack gap="xs">
                             {(status?.tools ?? []).map((t) => (
-                              <Group key={t.name} justify="space-between" wrap="nowrap" align="flex-start">
+                              <Group key={t.name} justify="space-between" align="flex-start" wrap="nowrap">
                                 <div style={{ minWidth: 0 }}>
-                                  <Text fw={500}>{t.title}</Text>
-                                  <Text size="xs" c="dimmed">
-                                    {t.name} — {t.description}
-                                  </Text>
+                                  <Text size="xs" fw={600}>{t.title}</Text>
+                                  <Text size="xs" c="dimmed" truncate>{t.description}</Text>
                                 </div>
                                 <Badge
+                                  size="xs"
+                                  variant="light"
                                   color={
                                     t.risk === 'destructive'
                                       ? 'red'
                                       : t.risk === 'write'
-                                        ? 'orange'
-                                        : 'gray'
+                                        ? 'yellow'
+                                        : 'teal'
                                   }
-                                  variant="light"
-                                  style={{ flexShrink: 0 }}
                                 >
                                   {t.risk}
                                 </Badge>
                               </Group>
                             ))}
                           </Stack>
-                        </Card>
+                        </Box>
 
-                        <Card withBorder radius="md" p="md">
-                          <Text fw={600} mb="xs">
-                            SQLite 展厅备忘（最近 20 条）
+                        <Box
+                          p="md"
+                          style={{
+                            borderRadius: 10,
+                            border: '1px solid var(--bbg-border)',
+                            background: 'var(--bbg-surface)',
+                          }}
+                        >
+                          <Text fw={600} size="sm" mb="sm">
+                            SQLite 实时备忘（{status?.notes.length ?? 0}）
                           </Text>
-                          {(status?.notes ?? []).length === 0 ? (
+                          {(status?.notes.length ?? 0) === 0 ? (
                             <Text size="xs" c="dimmed">
-                              暂无备忘。点击上方按钮写入，或在右下角灵构助手中让 AI 调用 showcase_save_note 写入。
+                              暂无记录，点击上方「写入一条测试备忘」或在 AI 抽屉中让助手创建。
                             </Text>
                           ) : (
                             <Stack gap="xs">
-                              {(status?.notes ?? []).map((n) => (
-                                <Card key={n.id} withBorder radius="sm" p="xs">
-                                  <Group justify="space-between">
-                                    <Text fw={500}>{n.title}</Text>
-                                    <Text size="xs" c="dimmed">
-                                      #{n.id}
-                                    </Text>
-                                  </Group>
-                                  <Text size="xs" c="dimmed">
-                                    {n.content}
-                                  </Text>
-                                </Card>
+                              {(status?.notes ?? []).slice(0, 6).map((n) => (
+                                <Box
+                                  key={n.id}
+                                  p="xs"
+                                  style={{
+                                    borderRadius: 6,
+                                    background: 'var(--bbg-surface-subtle)',
+                                  }}
+                                >
+                                  <Text size="xs" fw={600}>{n.title}</Text>
+                                  <Text size="xs" c="dimmed">{n.content}</Text>
+                                </Box>
                               ))}
                             </Stack>
                           )}
-                        </Card>
+                        </Box>
                       </SimpleGrid>
-                    </Card>
-                  </Stack>
+                    </DocSection>
+
+                    <DocSection
+                      id="mount-usage"
+                      title="宿主挂载代码"
+                      description="在任意 React / Next.js 页面中挂载侧边抽屉的最小用法。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.coreMount} dotted>
+                        <AdminDotButton direction="right" onClick={handleOpenDrawer}>
+                          点击触发挂载中的 LingGoDrawer
+                        </AdminDotButton>
+                      </DocPreview>
+                    </DocSection>
+                  </>
                 )}
 
                 {/* 7. 工具插件（Addons） */}
-                {activeSection === 'addons' && <AddonsWorkbench />}
+                {activeDoc === 'addons' && (
+                  <DocSection
+                    id="addons-workbench"
+                    title="8 插件交互工作台"
+                    description="全部 8 个工具插件已实现 100% 零 Mantine 解耦，可直接在下方逐个测试运行。"
+                  >
+                    <AddonsWorkbench />
+                  </DocSection>
+                )}
               </LingGoDotTransitionShell>
-            </Stack>
-          </Box>
-        </Box>
-      </Container>
 
-      {/* 原版 LingGoDrawer 挂载 */}
+              {/* 文档底部 上一页 / 下一页 */}
+              <nav className="docs-pager" aria-label="文档翻页">
+                {prevDoc ? (
+                  <button
+                    type="button"
+                    className="docs-pager-btn"
+                    onClick={() => openDoc(prevDoc.id)}
+                  >
+                    <span className="docs-pager-label">上一页</span>
+                    <span className="docs-pager-title">← {prevDoc.navLabel}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {nextDoc && (
+                  <button
+                    type="button"
+                    className="docs-pager-btn"
+                    style={{ alignItems: 'flex-end' }}
+                    onClick={() => openDoc(nextDoc.id)}
+                  >
+                    <span className="docs-pager-label">下一页</span>
+                    <span className="docs-pager-title">{nextDoc.navLabel} →</span>
+                  </button>
+                )}
+              </nav>
+            </main>
+
+            {/* 右侧本页目录（On This Page） */}
+            <div className="docs-toc" role="navigation" aria-label="本页目录">
+              <div className="docs-toc-title">本页目录</div>
+              {currentDoc.toc.map((item) => (
+                <a key={item.id} href={`#${item.id}`} className="docs-toc-link">
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* 原版零 Mantine LingGoDrawer 全局挂载 */}
       <LingGoDrawer
         apiBasePath="/api/linggo"
         scopeId={1}
-        scopeName="LingGo 展示站"
-        brandTitle="LingGo 灵构"
-        wakeLabel="问灵构"
-        headerSubtitle="SQLite 持久化 · 全插件演练"
-        lastPath={`/#${activeSection}`}
-        openEventName={OPEN_LINGGO_EVENT}
-        pageContext={{
-          showcaseTab: activeSection,
-          noteCount: status?.notes.length ?? 0,
-          skeletonLoading,
-        }}
-        onDoneSideEffect={() => {
-          void loadStatus();
-        }}
+        scopeName="LingGo 官方文档站"
+              openEventName={OPEN_LINGGO_EVENT}
       />
     </Box>
   );

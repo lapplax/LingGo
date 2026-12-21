@@ -541,3 +541,5 @@ test('v1.6.0 零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均�
     }
   }
 });
+
+import './linggo-mcp.test.mjs';
