@@ -19,6 +19,7 @@ const ACTION_STATUS_BADGE: Record<
   cancelled: { label: '已取消', color: 'gray' },
   expired: { label: '已过期', color: 'red' },
   failed: { label: '执行失败', color: 'red' },
+  interrupted: { label: '状态待核对', color: 'red' },
 };
 
 function formatTime(iso: string): string {

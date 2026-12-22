@@ -429,7 +429,8 @@ function executeTool(repoRoot, name, args = {}) {
     const targetRoot = assertTargetDir(args.targetDir);
     const itemIds =
       Array.isArray(args.items) && args.items.length > 0 ? args.items : null;
-    const verify = verifyTarget({ repoRoot, targetDir: targetRoot, itemIds });
+    const profile = args.profile === 'production' ? 'production' : null;
+    const verify = verifyTarget({ repoRoot, targetDir: targetRoot, itemIds, profile });
     let diff = null;
     let diffError = null;
     try {

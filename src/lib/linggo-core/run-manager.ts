@@ -181,14 +181,35 @@ export function finishRun(run: ActiveAgentRun, status: Exclude<AgentRunStatus, '
 export function abortActiveRun(
   conversationId: number,
   ownerSub: string,
-  siteId: number | string
+  siteId: number | string,
+  expectedRunId?: string
 ): boolean {
   const run = getActiveRun(conversationId, ownerSub, siteId);
   if (!run) return false;
+  if (expectedRunId && run.runId !== expectedRunId) return false;
   if (!run.abortController.signal.aborted) {
     run.abortController.abort();
   }
   return true;
+}
+
+export function clearActiveRun(conversationId: number): void {
+  const map = getRunMap();
+  const existing = map.get(conversationId);
+  if (!existing) return;
+  if (existing.cleanupTimer) {
+    clearTimeout(existing.cleanupTimer);
+  }
+  existing.pendingVerifyRequests.clear();
+  for (const sub of Array.from(existing.subscribers)) {
+    try {
+      sub.onEnd();
+    } catch {
+      // ignore
+    }
+  }
+  existing.subscribers.clear();
+  map.delete(conversationId);
 }
 
 export function createRunNdjsonResponse(

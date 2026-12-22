@@ -155,6 +155,15 @@ function resolveToolEventsWithPending(
           summary: matched.resultSummary || '执行失败',
           errorMessage: matched.errorMessage || ev.errorMessage,
         };
+      case 'interrupted':
+        return {
+          ...ev,
+          status: 'error',
+          ok: false,
+          writtenToDraft: false,
+          summary: matched.resultSummary || '执行中断（状态待核对）',
+          errorMessage: matched.errorMessage || '执行结果尚未确认，请先核对业务状态',
+        };
     }
   });
 }

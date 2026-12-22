@@ -1,10 +1,22 @@
 import { toAgentMessageView } from '@linggo/core/history';
 import type {
+  AgentAttachment,
   AgentConversationSummary,
   AgentMessageView,
+  AgentPendingActionPreview,
+  AgentPendingActionStatus,
+  AgentPendingActionView,
+  AgentRunStats,
 } from '@linggo/core/types';
 import {
   LingGoHttpError,
+  type BeginChatRunInput,
+  type BeginChatRunResult,
+  type ClaimPendingActionInput,
+  type ClaimWriteToolExecutionInput,
+  type CompleteToolExecutionInput,
+  type FinishChatRunInput,
+  type FinishChatRunResult,
   type LingGoConversationDetail,
   type LingGoConversationListResult,
   type LingGoProductionStore,
@@ -12,19 +24,26 @@ import {
   type LingGoStoreScope,
   type SaveTextChatTurnInput,
   type SaveTextChatTurnResult,
+  type SelfUsageItem,
+  type StoredKvSettingRecord,
+  type StoredPendingActionRecord,
+  type WorkspaceUsageSummaryRow,
 } from '@linggo/server/index';
+import { Prisma } from '@prisma/client';
 import { getPrismaClient, isMySqlAvailable } from '../prisma';
 
 function encodeCursor(updatedAt: Date, id: number): string {
-  return Buffer.from(JSON.stringify({ u: updatedAt.toISOString(), id }), 'utf8').toString('base64url');
+  return Buffer.from(
+    JSON.stringify({ u: updatedAt.toISOString(), id }),
+    'utf8'
+  ).toString('base64url');
 }
 
 function decodeCursor(cursor: string): { updatedAt: Date; id: number } | null {
   try {
-    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
-      u?: string;
-      id?: number;
-    };
+    const parsed = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8')
+    ) as { u?: string; id?: number };
     if (!parsed.u || typeof parsed.id !== 'number') return null;
     const d = new Date(parsed.u);
     if (Number.isNaN(d.getTime())) return null;
@@ -34,8 +53,191 @@ function decodeCursor(cursor: string): { updatedAt: Date; id: number } | null {
   }
 }
 
+function safeParseJsonObject(raw: string | null | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function safeParsePreview(
+  raw: string | null | undefined
+): AgentPendingActionPreview | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return parsed as AgentPendingActionPreview;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function safeParseAttachments(raw: string | null | undefined): AgentAttachment[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AgentAttachment[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function safeParseUsage(raw: string | null | undefined): AgentRunStats | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as AgentRunStats) : null;
+  } catch {
+    return null;
+  }
+}
+
+function toPendingActionView(row: {
+  id: number;
+  conversationId: number;
+  messageId: number;
+  callId: string;
+  operationId: string;
+  toolName: string;
+  toolTitle: string;
+  argsJson: string;
+  previewJson: string | null;
+  status: string;
+  resultSummary: string | null;
+  errorMessage: string | null;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}): AgentPendingActionView {
+  return {
+    id: row.id,
+    conversationId: row.conversationId,
+    messageId: row.messageId,
+    callId: row.callId,
+    operationId: row.operationId,
+    toolName: row.toolName,
+    toolTitle: row.toolTitle,
+    args: safeParseJsonObject(row.argsJson),
+    preview: safeParsePreview(row.previewJson),
+    status: row.status as AgentPendingActionStatus,
+    resultSummary: row.resultSummary ?? undefined,
+    errorMessage: row.errorMessage ?? undefined,
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toStoredPendingActionRecord(row: {
+  id: number;
+  conversationId: number;
+  messageId: number;
+  callId: string;
+  ownerSub: string;
+  scopeId: string;
+  operationId: string;
+  toolName: string;
+  toolVersion: string;
+  targetRef: string | null;
+  targetVersion: string | null;
+  toolTitle: string;
+  argsJson: string;
+  status: string;
+  resultSummary: string | null;
+  errorMessage: string | null;
+  expiresAt: Date;
+}): StoredPendingActionRecord {
+  return {
+    id: row.id,
+    conversationId: row.conversationId,
+    messageId: row.messageId,
+    callId: row.callId,
+    ownerSub: row.ownerSub,
+    scopeId: row.scopeId,
+    operationId: row.operationId,
+    toolName: row.toolName,
+    toolVersion: row.toolVersion,
+    targetRef: row.targetRef,
+    targetVersion: row.targetVersion,
+    toolTitle: row.toolTitle,
+    args: safeParseJsonObject(row.argsJson),
+    status: row.status as AgentPendingActionStatus,
+    resultSummary: row.resultSummary,
+    errorMessage: row.errorMessage,
+    expiresAt: row.expiresAt,
+  };
+}
+
+function isConcurrencyConflictError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: string; meta?: { code?: string; message?: string }; message?: string };
+  if (rec.code === 'P2034' || rec.code === 'P2028') return true;
+  if (rec.meta?.code === '1213' || rec.meta?.code === '1205') return true;
+  const msg = `${rec.message ?? ''} ${rec.meta?.message ?? ''}`;
+  return (
+    msg.includes('Deadlock') ||
+    msg.includes('1213') ||
+    msg.includes('Lock wait timeout') ||
+    msg.includes('write conflict')
+  );
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: string; meta?: { code?: string; message?: string }; message?: string };
+  if (rec.code === 'P2002' || rec.code === 'ER_DUP_ENTRY') return true;
+  if (rec.meta?.code === '1062') return true;
+  const msg = `${rec.message ?? ''} ${rec.meta?.message ?? ''}`;
+  return msg.includes('1062') || msg.includes('Duplicate entry');
+}
+
 export const mysqlLingGoStore: LingGoProductionStore = {
   isAvailable: isMySqlAvailable,
+
+  async recoverInterruptedOnStartup() {
+    const prisma = getPrismaClient();
+    if (!prisma) {
+      return { interruptedRuns: 0, interruptedExecutions: 0, interruptedActions: 0 };
+    }
+    const now = new Date();
+    return prisma.$transaction(async (tx) => {
+      const runs = await tx.lingGoRun.updateMany({
+        where: { status: 'running' },
+        data: { status: 'interrupted', finishedAt: now },
+      });
+      await tx.lingGoConversation.updateMany({
+        where: { activeRunId: { not: null } },
+        data: { activeRunId: null },
+      });
+      const execs = await tx.lingGoToolExecution.updateMany({
+        where: { status: 'running' },
+        data: {
+          status: 'interrupted',
+          sanitizedError: '服务重启导致执行结果未知，请先人工核对外部状态后再决定是否重新发起',
+        },
+      });
+      const actions = await tx.lingGoPendingAction.updateMany({
+        where: { status: 'executing' },
+        data: {
+          status: 'interrupted',
+          errorMessage: '服务重启导致确认动作执行状态未知，请先核对业务状态后再重新发起',
+        },
+      });
+      return {
+        interruptedRuns: runs.count,
+        interruptedExecutions: execs.count,
+        interruptedActions: actions.count,
+      };
+    });
+  },
 
   forContext(ctx: LingGoRequestContext): LingGoStoreScope {
     const prisma = getPrismaClient();
@@ -124,13 +326,20 @@ export const mysqlLingGoStore: LingGoProductionStore = {
               orderBy: { id: 'asc' },
             },
             pendingActions: {
-              where: { status: 'pending' },
-              select: { id: true },
-              take: 1,
+              orderBy: { id: 'asc' },
             },
           },
         });
         if (!conv) return null;
+
+        const actionsByMsg = new Map<number, AgentPendingActionView[]>();
+        let hasPending = false;
+        for (const pa of conv.pendingActions) {
+          if (pa.status === 'pending') hasPending = true;
+          const list = actionsByMsg.get(pa.messageId) ?? [];
+          list.push(toPendingActionView(pa));
+          actionsByMsg.set(pa.messageId, list);
+        }
 
         const messages: AgentMessageView[] = conv.messages.map((m) =>
           toAgentMessageView(
@@ -145,7 +354,7 @@ export const mysqlLingGoStore: LingGoProductionStore = {
               attachmentsJson: m.attachmentsJson,
               createdAt: m.createdAt,
             },
-            new Map()
+            actionsByMsg
           )
         );
 
@@ -157,31 +366,193 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             createdAt: conv.createdAt.toISOString(),
             updatedAt: conv.updatedAt.toISOString(),
             isRunning: Boolean(conv.activeRunId),
-            hasPendingAction: conv.pendingActions.length > 0,
+            hasPendingAction: hasPending,
           },
           messages,
         };
       },
 
-      async saveTextChatTurn(
-        input: SaveTextChatTurnInput
-      ): Promise<SaveTextChatTurnResult> {
+      async deleteConversation(conversationId: number): Promise<boolean> {
         return prisma.$transaction(async (tx) => {
+          const locked = await tx.$queryRaw<
+            Array<{ id: number; activeRunId: string | null }>
+          >(
+            Prisma.sql`SELECT id, activeRunId FROM LingGoConversation WHERE id = ${conversationId} AND scopeId = ${scopeId} AND ownerSub = ${ownerSub} FOR UPDATE`
+          );
+          if (locked.length === 0) return false;
+          if (locked[0].activeRunId) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '会话正在运行中，请先停止后再删除',
+              409
+            );
+          }
+
+          const executing = await tx.lingGoPendingAction.findFirst({
+            where: { conversationId, status: 'executing' },
+            select: { id: true },
+          });
+          if (executing) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '当前会话有确认动作正在执行，无法删除',
+              409
+            );
+          }
+
+          await tx.lingGoConversation.delete({
+            where: { id: conversationId },
+          });
+          return true;
+        });
+      },
+
+      async rewindConversation(
+        conversationId: number,
+        messageId: number
+      ): Promise<{
+        restoredContent: string;
+        restoredAttachments: AgentAttachment[];
+      } | null> {
+        return prisma.$transaction(async (tx) => {
+          const locked = await tx.$queryRaw<
+            Array<{ id: number; activeRunId: string | null }>
+          >(
+            Prisma.sql`SELECT id, activeRunId FROM LingGoConversation WHERE id = ${conversationId} AND scopeId = ${scopeId} AND ownerSub = ${ownerSub} FOR UPDATE`
+          );
+          if (locked.length === 0) return null;
+          if (locked[0].activeRunId) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '会话正在运行中，请先停止后再撤回',
+              409
+            );
+          }
+
+          const executing = await tx.lingGoPendingAction.findFirst({
+            where: { conversationId, status: 'executing' },
+            select: { id: true },
+          });
+          if (executing) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '当前会话有确认动作正在执行，无法撤回',
+              409
+            );
+          }
+
+          const targetMsg = await tx.lingGoMessage.findFirst({
+            where: { id: messageId, conversationId },
+          });
+          if (!targetMsg) return null;
+          if (targetMsg.role !== 'user') {
+            throw new LingGoHttpError('BAD_REQUEST', '只能撤回到用户消息', 400);
+          }
+
+          // 删除目标消息及之后的所有消息（级联清理挂在这些消息上的 PendingAction，
+          // LingGoRun 与 LingGoToolExecution 不建外键，历史审计与用量完整保留）
+          await tx.lingGoMessage.deleteMany({
+            where: {
+              conversationId,
+              id: { gte: messageId },
+            },
+          });
+
+          await tx.lingGoConversation.update({
+            where: { id: conversationId },
+            data: { updatedAt: new Date() },
+          });
+
+          return {
+            restoredContent: targetMsg.content,
+            restoredAttachments: safeParseAttachments(targetMsg.attachmentsJson),
+          };
+        });
+      },
+
+      async beginChatRun(input: BeginChatRunInput): Promise<BeginChatRunResult> {
+        try {
+          return await prisma.$transaction(async (tx) => {
+          // 1. 先检查 clientRequestId 是否已存在（幂等去重）
+          const existingRun = await tx.lingGoRun.findUnique({
+            where: {
+              ownerSub_scopeId_clientRequestId: {
+                ownerSub,
+                scopeId,
+                clientRequestId: input.clientRequestId,
+              },
+            },
+          });
+
+          if (existingRun) {
+            if (existingRun.requestFingerprint !== input.requestFingerprint) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '同一个 clientRequestId 不允许用于不同的请求内容',
+                409
+              );
+            }
+            const conv = await tx.lingGoConversation.findFirst({
+              where: { id: existingRun.conversationId, scopeId, ownerSub },
+              select: { id: true, title: true },
+            });
+            const firstUserMsg = await tx.lingGoMessage.findFirst({
+              where: {
+                conversationId: existingRun.conversationId,
+                runId: existingRun.runId,
+                role: 'user',
+              },
+              orderBy: { id: 'asc' },
+              select: { id: true },
+            });
+            return {
+              deduped: true,
+              conversationId: existingRun.conversationId,
+              title: conv?.title ?? input.title ?? '新对话',
+              runId: existingRun.runId,
+              runStatus: existingRun.status,
+              userMessageId: firstUserMsg?.id ?? 0,
+              cancelledPendingActionIds: [],
+            };
+          }
+
+          // 2. 加锁或创建会话
           let convId = input.conversationId;
           let title = input.title?.trim() || '新对话';
 
           if (convId !== undefined) {
-            const existing = await tx.lingGoConversation.findFirst({
-              where: { id: convId, scopeId, ownerSub },
-            });
-            if (!existing) {
+            const locked = await tx.$queryRaw<
+              Array<{ id: number; title: string; lastPath: string; activeRunId: string | null }>
+            >(
+              Prisma.sql`SELECT id, title, lastPath, activeRunId FROM LingGoConversation WHERE id = ${convId} AND scopeId = ${scopeId} AND ownerSub = ${ownerSub} FOR UPDATE`
+            );
+            if (locked.length === 0) {
               throw new LingGoHttpError('NOT_FOUND', '目标会话不存在或无权访问', 404);
             }
-            title = existing.title;
+            if (locked[0].activeRunId) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '当前会话已有正在执行的任务，请等待完成或先停止',
+                409
+              );
+            }
+            const executingPa = await tx.lingGoPendingAction.findFirst({
+              where: { conversationId: convId, status: 'executing' },
+              select: { id: true },
+            });
+            if (executingPa) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '当前会话有确认动作正在执行，请等待执行完成',
+                409
+              );
+            }
+            title = locked[0].title;
             await tx.lingGoConversation.update({
-              where: { id: existing.id },
+              where: { id: convId },
               data: {
-                lastPath: input.lastPath || existing.lastPath,
+                activeRunId: input.runId,
+                lastPath: input.lastPath || locked[0].lastPath,
                 updatedAt: new Date(),
               },
             });
@@ -192,29 +563,56 @@ export const mysqlLingGoStore: LingGoProductionStore = {
                 ownerSub,
                 title,
                 lastPath: input.lastPath || '/',
+                activeRunId: input.runId,
               },
             });
             convId = created.id;
             title = created.title;
           }
 
-          const now = new Date();
-          await tx.lingGoRun.create({
-            data: {
-              runId: input.runId,
-              clientRequestId: input.clientRequestId,
-              ownerSub,
-              scopeId,
-              conversationId: convId,
-              requestFingerprint: input.requestFingerprint,
-              status: 'completed',
-              model: input.model ?? 'mock-v17',
-              usageJson: input.usage ? JSON.stringify(input.usage) : null,
-              startedAt: now,
-              finishedAt: now,
-            },
+          // 3. 新发消息时自动取消该会话下仍处于 pending 的旧确认卡
+          const pendingToCancel = await tx.lingGoPendingAction.findMany({
+            where: { conversationId: convId, status: 'pending' },
+            select: { id: true },
           });
+          const cancelledIds = pendingToCancel.map((p) => p.id);
+          if (cancelledIds.length > 0) {
+            await tx.lingGoPendingAction.updateMany({
+              where: { id: { in: cancelledIds }, status: 'pending' },
+              data: {
+                status: 'cancelled',
+                errorMessage: '用户发送了新消息，原待确认操作已自动取消',
+              },
+            });
+          }
 
+          // 4. 插入 running 状态的 LingGoRun（并发相同 clientRequestId 由唯一索引兜底）
+          try {
+            await tx.lingGoRun.create({
+              data: {
+                runId: input.runId,
+                clientRequestId: input.clientRequestId,
+                ownerSub,
+                scopeId,
+                conversationId: convId,
+                requestFingerprint: input.requestFingerprint,
+                status: 'running',
+                model: input.model ?? null,
+                startedAt: new Date(),
+              },
+            });
+          } catch (err) {
+            if (isDuplicateKeyError(err)) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '检测到重复并发请求，请稍后重试或查询原会话',
+                409
+              );
+            }
+            throw err;
+          }
+
+          // 5. 写入用户消息
           const userMsg = await tx.lingGoMessage.create({
             data: {
               conversationId: convId,
@@ -224,20 +622,111 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             },
           });
 
+          return {
+            deduped: false,
+            conversationId: convId,
+            title,
+            runId: input.runId,
+            runStatus: 'running',
+            userMessageId: userMsg.id,
+            cancelledPendingActionIds: cancelledIds,
+          };
+          });
+        } catch (err) {
+          if (err instanceof LingGoHttpError) throw err;
+          if (isDuplicateKeyError(err) || isConcurrencyConflictError(err)) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '当前会话存在并发请求冲突，请稍后重试',
+              409
+            );
+          }
+          throw err;
+        }
+      },
+
+      async finishChatRun(input: FinishChatRunInput): Promise<FinishChatRunResult> {
+        return prisma.$transaction(async (tx) => {
+          const now = new Date();
+          await tx.lingGoRun.updateMany({
+            where: { runId: input.runId, ownerSub, scopeId },
+            data: {
+              status: input.status,
+              model: input.model ?? undefined,
+              usageJson: input.usage ? JSON.stringify(input.usage) : undefined,
+              pricingSnapshotJson: input.pricingSnapshot
+                ? JSON.stringify(input.pricingSnapshot)
+                : undefined,
+              finishedAt: now,
+            },
+          });
+
+          // 仅当 activeRunId 仍为当前 runId 时释放锁
+          await tx.lingGoConversation.updateMany({
+            where: {
+              id: input.conversationId,
+              scopeId,
+              ownerSub,
+              activeRunId: input.runId,
+            },
+            data: {
+              activeRunId: null,
+              updatedAt: now,
+            },
+          });
+
+          const hasAssistantContent =
+            typeof input.assistantContent === 'string' &&
+            input.assistantContent.length > 0;
+          const hasPendingActions =
+            Array.isArray(input.pendingActions) && input.pendingActions.length > 0;
+
+          if (!hasAssistantContent && !hasPendingActions) {
+            return { assistantMessage: null, pendingActions: [] };
+          }
+
           const assistantMsg = await tx.lingGoMessage.create({
             data: {
-              conversationId: convId,
+              conversationId: input.conversationId,
               runId: input.runId,
               role: 'assistant',
-              content: input.assistantContent,
+              content: input.assistantContent ?? '',
               runStatsJson: input.usage ? JSON.stringify(input.usage) : null,
             },
           });
 
+          const createdActions: AgentPendingActionView[] = [];
+          if (hasPendingActions && input.pendingActions) {
+            for (const draft of input.pendingActions) {
+              const pa = await tx.lingGoPendingAction.create({
+                data: {
+                  conversationId: input.conversationId,
+                  messageId: assistantMsg.id,
+                  callId: draft.callId,
+                  ownerSub,
+                  scopeId,
+                  operationId: draft.operationId,
+                  toolName: draft.toolName,
+                  toolVersion: draft.toolVersion ?? '1',
+                  targetRef: draft.targetRef ?? null,
+                  targetVersion: draft.targetVersion ?? null,
+                  toolTitle: draft.toolTitle,
+                  argsJson: JSON.stringify(draft.args ?? {}),
+                  previewJson: draft.preview ? JSON.stringify(draft.preview) : null,
+                  status: 'pending',
+                  expiresAt: draft.expiresAt,
+                },
+              });
+              createdActions.push(toPendingActionView(pa));
+            }
+          }
+
+          const actionMap = new Map<number, AgentPendingActionView[]>();
+          if (createdActions.length > 0) {
+            actionMap.set(assistantMsg.id, createdActions);
+          }
+
           return {
-            conversationId: convId,
-            title,
-            userMessageId: userMsg.id,
             assistantMessage: toAgentMessageView(
               {
                 id: assistantMsg.id,
@@ -250,10 +739,440 @@ export const mysqlLingGoStore: LingGoProductionStore = {
                 attachmentsJson: null,
                 createdAt: assistantMsg.createdAt,
               },
-              new Map()
+              actionMap
             ),
+            pendingActions: createdActions,
           };
         });
+      },
+
+      async saveTextChatTurn(
+        input: SaveTextChatTurnInput
+      ): Promise<SaveTextChatTurnResult> {
+        const begun = await this.beginChatRun!({
+          conversationId: input.conversationId,
+          title: input.title,
+          lastPath: input.lastPath,
+          runId: input.runId,
+          clientRequestId: input.clientRequestId,
+          requestFingerprint: input.requestFingerprint,
+          userContent: input.userContent,
+          model: input.model,
+        });
+        const finished = await this.finishChatRun!({
+          conversationId: begun.conversationId,
+          runId: begun.runId,
+          status: 'completed',
+          assistantContent: input.assistantContent,
+          model: input.model,
+          usage: input.usage,
+        });
+        if (!finished.assistantMessage) {
+          throw new LingGoHttpError('INTERNAL_ERROR', '助手消息落库失败', 500);
+        }
+        return {
+          conversationId: begun.conversationId,
+          title: begun.title,
+          userMessageId: begun.userMessageId,
+          assistantMessage: finished.assistantMessage,
+        };
+      },
+
+      async claimWriteToolExecution(
+        input: ClaimWriteToolExecutionInput
+      ): Promise<{ operationId: string }> {
+        try {
+          await prisma.lingGoToolExecution.create({
+            data: {
+              operationId: input.operationId,
+              runId: input.runId,
+              toolCallId: input.toolCallId ?? null,
+              ownerSub,
+              scopeId,
+              conversationId: input.conversationId,
+              toolName: input.toolName,
+              targetRef: input.targetRef ?? null,
+              bizOpKey: input.bizOpKey,
+              status: 'running',
+              requestId: input.requestId,
+            },
+          });
+          return { operationId: input.operationId };
+        } catch (err) {
+          if (isDuplicateKeyError(err)) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '相同业务操作正在执行或已处理，请勿重复提交（如之前因中断未确认，请先核对业务状态）',
+              409
+            );
+          }
+          throw err;
+        }
+      },
+
+      async getPendingAction(
+        actionId: number
+      ): Promise<StoredPendingActionRecord | null> {
+        const row = await prisma.lingGoPendingAction.findFirst({
+          where: { id: actionId, scopeId, ownerSub },
+        });
+        return row ? toStoredPendingActionRecord(row) : null;
+      },
+
+      async cancelPendingAction(
+        actionId: number
+      ): Promise<AgentPendingActionView | null> {
+        return prisma.$transaction(async (tx) => {
+          const row = await tx.lingGoPendingAction.findFirst({
+            where: { id: actionId, scopeId, ownerSub },
+          });
+          if (!row) return null;
+
+          if (row.status !== 'pending') {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              `该操作当前状态为 ${row.status}，无法取消`,
+              409
+            );
+          }
+
+          const updated = await tx.lingGoPendingAction.updateMany({
+            where: { id: actionId, scopeId, ownerSub, status: 'pending' },
+            data: {
+              status: 'cancelled',
+              resultSummary: '用户已取消',
+            },
+          });
+          if (updated.count === 0) {
+            throw new LingGoHttpError('CONFLICT', '该操作状态已变更，无法取消', 409);
+          }
+
+          const after = await tx.lingGoPendingAction.findUnique({
+            where: { id: actionId },
+          });
+          return after ? toPendingActionView(after) : null;
+        });
+      },
+
+      async claimPendingAction(
+        input: ClaimPendingActionInput
+      ): Promise<StoredPendingActionRecord> {
+        try {
+          return await prisma.$transaction(async (tx) => {
+          const row = await tx.lingGoPendingAction.findFirst({
+            where: { id: input.actionId, scopeId, ownerSub },
+          });
+          if (!row) {
+            throw new LingGoHttpError('NOT_FOUND', '待确认操作不存在或无权访问', 404);
+          }
+
+          // 先锁所属会话，确保不与同一会话的活跃对话并发冲突
+          const lockedConv = await tx.$queryRaw<
+            Array<{ id: number; activeRunId: string | null }>
+          >(
+            Prisma.sql`SELECT id, activeRunId FROM LingGoConversation WHERE id = ${row.conversationId} AND scopeId = ${scopeId} AND ownerSub = ${ownerSub} FOR UPDATE`
+          );
+          if (lockedConv.length === 0) {
+            throw new LingGoHttpError('NOT_FOUND', '所属会话不存在或无权访问', 404);
+          }
+          if (lockedConv[0].activeRunId) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '所属会话正在运行中，请先停止对话后再确认执行',
+              409
+            );
+          }
+
+          const now = new Date();
+          if (row.status === 'pending' && row.expiresAt.getTime() <= now.getTime()) {
+            await tx.lingGoPendingAction.updateMany({
+              where: { id: row.id, status: 'pending' },
+              data: {
+                status: 'expired',
+                errorMessage: '确认卡已过期，请重新发起操作',
+              },
+            });
+            throw new LingGoHttpError('CONFLICT', '确认卡已过期，请重新发起', 409);
+          }
+
+          if (row.status !== 'pending') {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              `该操作当前状态为 ${row.status}，不可重复执行`,
+              409
+            );
+          }
+
+          // 条件抢占 pending -> executing
+          const claimed = await tx.lingGoPendingAction.updateMany({
+            where: {
+              id: row.id,
+              scopeId,
+              ownerSub,
+              status: 'pending',
+              expiresAt: { gt: now },
+            },
+            data: { status: 'executing' },
+          });
+          if (claimed.count === 0) {
+            throw new LingGoHttpError('CONFLICT', '该操作已被其他请求处理', 409);
+          }
+
+          // 写入 LingGoToolExecution（依靠 activeBizOpKey 生成列唯一索引防跨会话并发重复）
+          try {
+            await tx.lingGoToolExecution.create({
+              data: {
+                operationId: input.operationId,
+                runId: null,
+                toolCallId: row.callId,
+                ownerSub,
+                scopeId,
+                conversationId: row.conversationId,
+                toolName: input.toolName,
+                targetRef: input.targetRef ?? row.targetRef,
+                bizOpKey: input.bizOpKey,
+                status: 'running',
+                requestId: input.requestId,
+              },
+            });
+          } catch (err) {
+            if (isDuplicateKeyError(err)) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '相同业务操作正在执行、已成功或上次因中断状态未明，已阻止重复执行',
+                409
+              );
+            }
+            throw err;
+          }
+
+          return toStoredPendingActionRecord({ ...row, status: 'executing' });
+          });
+        } catch (err) {
+          if (err instanceof LingGoHttpError) throw err;
+          if (isDuplicateKeyError(err) || isConcurrencyConflictError(err)) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '该操作存在并发竞争，已被其他请求处理',
+              409
+            );
+          }
+          throw err;
+        }
+      },
+
+      async completeToolExecution(
+        input: CompleteToolExecutionInput
+      ): Promise<AgentPendingActionView | null> {
+        return prisma.$transaction(async (tx) => {
+          await tx.lingGoToolExecution.updateMany({
+            where: { operationId: input.operationId, scopeId, ownerSub },
+            data: {
+              status: input.status,
+              receiptId: input.receiptId ?? null,
+              sanitizedError: input.sanitizedError ?? null,
+            },
+          });
+
+          if (!input.pendingActionId) return null;
+
+          const paStatus =
+            input.pendingActionStatus ??
+            (input.status === 'succeeded'
+              ? 'confirmed'
+              : input.status === 'interrupted'
+                ? 'interrupted'
+                : 'failed');
+
+          await tx.lingGoPendingAction.updateMany({
+            where: { id: input.pendingActionId, scopeId, ownerSub },
+            data: {
+              status: paStatus,
+              resultSummary: input.resultSummary ?? null,
+              errorMessage: input.errorMessage ?? null,
+            },
+          });
+
+          const updated = await tx.lingGoPendingAction.findUnique({
+            where: { id: input.pendingActionId },
+          });
+          return updated ? toPendingActionView(updated) : null;
+        });
+      },
+
+      async getKvSetting(settingKey: string): Promise<StoredKvSettingRecord | null> {
+        const row = await prisma.lingGoKvSetting.findUnique({
+          where: { scopeId_settingKey: { scopeId, settingKey } },
+        });
+        if (!row) return null;
+        return {
+          scopeId: row.scopeId,
+          settingKey: row.settingKey,
+          value: row.value,
+          version: row.version,
+          updatedAt: row.updatedAt.toISOString(),
+        };
+      },
+
+      async putKvSetting(
+        settingKey: string,
+        value: string,
+        expectedVersion?: number
+      ): Promise<StoredKvSettingRecord> {
+        return prisma.$transaction(async (tx) => {
+          const existing = await tx.lingGoKvSetting.findUnique({
+            where: { scopeId_settingKey: { scopeId, settingKey } },
+          });
+
+          if (!existing) {
+            if (expectedVersion !== undefined && expectedVersion !== 0) {
+              throw new LingGoHttpError(
+                'CONFLICT',
+                '配置版本不匹配（记录尚未创建），请刷新后重试',
+                409
+              );
+            }
+            const created = await tx.lingGoKvSetting.create({
+              data: {
+                scopeId,
+                settingKey,
+                value,
+                version: 1,
+              },
+            });
+            return {
+              scopeId: created.scopeId,
+              settingKey: created.settingKey,
+              value: created.value,
+              version: created.version,
+              updatedAt: created.updatedAt.toISOString(),
+            };
+          }
+
+          if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              `配置已被他人更新（当前版本 ${existing.version}，提交版本 ${expectedVersion}），请刷新后重试`,
+              409
+            );
+          }
+
+          const updated = await tx.lingGoKvSetting.updateMany({
+            where: {
+              scopeId,
+              settingKey,
+              version: existing.version,
+            },
+            data: {
+              value,
+              version: existing.version + 1,
+            },
+          });
+          if (updated.count === 0) {
+            throw new LingGoHttpError(
+              'CONFLICT',
+              '配置存在并发修改冲突，请刷新后重试',
+              409
+            );
+          }
+
+          const fresh = await tx.lingGoKvSetting.findUniqueOrThrow({
+            where: { scopeId_settingKey: { scopeId, settingKey } },
+          });
+          return {
+            scopeId: fresh.scopeId,
+            settingKey: fresh.settingKey,
+            value: fresh.value,
+            version: fresh.version,
+            updatedAt: fresh.updatedAt.toISOString(),
+          };
+        });
+      },
+
+      async getSelfUsage(params): Promise<SelfUsageItem[]> {
+        const limit = Math.min(Math.max(params?.limit ?? 50, 1), 200);
+        const rows = await prisma.lingGoRun.findMany({
+          where: { scopeId, ownerSub },
+          orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+          take: limit,
+        });
+
+        return rows.map((r) => {
+          const usage = safeParseUsage(r.usageJson);
+          const rawUsage = safeParseJsonObject(r.usageJson);
+          const inputTokens = usage?.inputTokens ?? 0;
+          const outputTokens = usage?.outputTokens ?? 0;
+          const totalTokens = usage?.totalTokens ?? inputTokens + outputTokens;
+          const partial = r.status !== 'completed' || Boolean(usage?.partial);
+          const rawCost = rawUsage.estimatedCostUsd;
+          const estimatedCostUsd = typeof rawCost === 'number' ? rawCost : null;
+          return {
+            runId: r.runId,
+            conversationId: r.conversationId,
+            status: r.status,
+            model: r.model,
+            inputTokens,
+            outputTokens,
+            totalTokens,
+            estimatedCostUsd,
+            partial,
+            startedAt: r.startedAt.toISOString(),
+            finishedAt: r.finishedAt ? r.finishedAt.toISOString() : null,
+          };
+        });
+      },
+
+      async getWorkspaceUsageSummary(params): Promise<WorkspaceUsageSummaryRow[]> {
+        // 数据库端按 UTC 日期与模型聚合，不返回任何 ownerSub / conversationId / 文本
+        const fromDate = params?.fromDateUtc
+          ? new Date(`${params.fromDateUtc}T00:00:00.000Z`)
+          : new Date(Date.now() - 30 * 86_400_000);
+        const toDate = params?.toDateUtc
+          ? new Date(`${params.toDateUtc}T23:59:59.999Z`)
+          : new Date(Date.now() + 86_400_000);
+
+        const rows = await prisma.$queryRaw<
+          Array<{
+            dateUtc: string;
+            model: string;
+            runCount: bigint | number;
+            partialCount: bigint | number;
+            inputTokens: bigint | number | string | null;
+            outputTokens: bigint | number | string | null;
+            totalTokens: bigint | number | string | null;
+            estimatedCostUsd: number | string | null;
+          }>
+        >(Prisma.sql`
+          SELECT
+            DATE_FORMAT(startedAt, '%Y-%m-%d') AS dateUtc,
+            COALESCE(model, 'unknown') AS model,
+            COUNT(*) AS runCount,
+            SUM(CASE WHEN status IN ('aborted', 'interrupted', 'failed') THEN 1 ELSE 0 END) AS partialCount,
+            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.inputTokens')), '0') AS UNSIGNED)), 0) AS inputTokens,
+            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.outputTokens')), '0') AS UNSIGNED)), 0) AS outputTokens,
+            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.totalTokens')), '0') AS UNSIGNED)), 0) AS totalTokens,
+            SUM(CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.estimatedCostUsd')), 'null') AS DECIMAL(12, 6))) AS estimatedCostUsd
+          FROM LingGoRun
+          WHERE scopeId = ${scopeId}
+            AND startedAt >= ${fromDate}
+            AND startedAt <= ${toDate}
+          GROUP BY DATE_FORMAT(startedAt, '%Y-%m-%d'), COALESCE(model, 'unknown')
+          ORDER BY dateUtc DESC, model ASC
+        `);
+
+        return rows.map((r) => ({
+          dateUtc: String(r.dateUtc),
+          model: String(r.model),
+          runCount: Number(r.runCount),
+          partialCount: Number(r.partialCount),
+          inputTokens: Number(r.inputTokens ?? 0),
+          outputTokens: Number(r.outputTokens ?? 0),
+          totalTokens: Number(r.totalTokens ?? 0),
+          estimatedCostUsd:
+            r.estimatedCostUsd === null || r.estimatedCostUsd === undefined
+              ? null
+              : Number(r.estimatedCostUsd),
+        }));
       },
     };
   },

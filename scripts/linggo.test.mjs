@@ -87,12 +87,12 @@ function makeMinimalNextHost(dir, { withDrawer = true, withDbStore = true } = {}
   }
 }
 
-test('1. 拓扑依赖解析、18 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
+test('1. 拓扑依赖解析、20 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
   const registry = loadRegistry(realRepoRoot);
   const deps = JSON.parse(readFileSync(join(realRepoRoot, 'package.deps.json'), 'utf8'));
   assert.equal(registry.version, deps.version);
   assert.match(registry.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(Object.keys(registry.items).length, 18);
+  assert.equal(Object.keys(registry.items).length, 20);
 
   assert.deepEqual(resolveItems(registry, ['core-starter']), ['dot-wipe', 'ui-tokens', 'core', 'core-starter']);
   assert.deepEqual(resolveItems(registry, ['ui-base']), ['dot-wipe', 'ui-tokens', 'ui-mantine', 'ui-base']);
@@ -105,7 +105,7 @@ test('1. 拓扑依赖解析、18 个 Item 声明、过滤规则、安全拦截�
   const listRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['list', '--json']);
   assert.equal(listRes.status, 0);
   const parsedList = JSON.parse(listRes.stdout);
-  assert.equal(Object.keys(parsedList.items).length, 18);
+  assert.equal(Object.keys(parsedList.items).length, 20);
 
   // Verify symlink blocking and ignored files (.DS_Store / __pycache__ / *.pyc)
   const mockRepo = createIsolatedRepo();
@@ -640,5 +640,36 @@ test('零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均不依�
       if (f.kind === 'dir') walk(abs, f.source);
       else scanFile(abs, f.source);
     }
+  }
+});
+
+test('10. v1.7 生产版 server + production-starter 安装、与 core-starter 互斥及 verify --profile production', () => {
+  const host = makeTempDir('linggo-prod-starter-');
+  try {
+    // 1) 安装 production-starter（自动带入 core + server）
+    const addRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['add', 'production-starter', '--target', host]);
+    assert.equal(addRes.status, 0, addRes.stderr);
+    assert.ok(existsSync(join(host, 'src/lib/linggo-server/index.ts')));
+    assert.ok(existsSync(join(host, 'src/app/api/linggo/confirm/route.ts')));
+    assert.ok(existsSync(join(host, 'src/app/api/linggo/usage/route.ts')));
+    assert.ok(existsSync(join(host, 'prisma/migrations/0001_linggo_v17_mysql.sql')));
+
+    // 2) verify --profile production 必须通过（且无测试后门）
+    const verifyOk = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['verify', '--target', host, '--profile', 'production']);
+    assert.equal(verifyOk.status, 0, verifyOk.stdout + verifyOk.stderr);
+
+    // 3) 即使传 --force，也禁止在已安装 production-starter 的项目中安装互斥的 core-starter
+    const conflictRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['add', 'core-starter', '--target', host, '--force']);
+    assert.notEqual(conflictRes.status, 0, 'production-starter 与 core-starter 必须互斥');
+    assert.match(conflictRes.stderr + conflictRes.stdout, /互斥/);
+
+    // 4) 注入 allowUnauthenticated 后，verify --profile production 必须拦截失败
+    const ctxFile = join(host, 'src/lib/linggo-adapter/context.ts');
+    writeFileSync(ctxFile, readFileSync(ctxFile, 'utf8') + '\n// allowUnauthenticated\n');
+    const verifyBad = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['verify', '--target', host, '--profile', 'production']);
+    assert.notEqual(verifyBad.status, 0, '检测到 allowUnauthenticated 时 production 校验必须失败');
+    assert.match(verifyBad.stderr + verifyBad.stdout, /allowUnauthenticated/);
+  } finally {
+    rmSync(host, { recursive: true, force: true });
   }
 });

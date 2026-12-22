@@ -19,6 +19,7 @@ export type AgentToolExecutionStatus =
 
 export interface AgentToolEvent {
   callId: string;
+  operationId?: string;
   toolName: string;
   title: string;
   status: AgentToolExecutionStatus;
@@ -37,7 +38,8 @@ export type AgentPendingActionStatus =
   | 'confirmed'
   | 'cancelled'
   | 'expired'
-  | 'failed';
+  | 'failed'
+  | 'interrupted';
 
 export interface AgentPendingActionPreviewItem<TDiffLine = LingGoDiffLine> {
   label: string;
@@ -55,6 +57,7 @@ export interface AgentPendingActionView<TDiffLine = LingGoDiffLine> {
   conversationId: number;
   messageId: number;
   callId: string;
+  operationId?: string;
   toolName: string;
   toolTitle: string;
   args: Record<string, unknown>;
@@ -167,6 +170,7 @@ export type AgentStreamEvent<
       conversationId: number;
       title: string;
       userMessageId: number;
+      runId?: string;
     }
   | {
       type: 'cancelled_pending';

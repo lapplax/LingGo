@@ -1,6 +1,6 @@
 {
   "name": "linggo",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "items": {
     "dot-wipe": {
       "type": "ui:effect",
@@ -179,6 +179,9 @@
           "target": "src/components/LingGoMount.tsx",
           "kind": "file"
         }
+      ],
+      "conflictsWith": [
+        "production-starter"
       ]
     },
     "route-dot-wipe-nextjs": {
@@ -371,6 +374,57 @@
           "source": "addons/game-qa-kit",
           "target": "tools/linggo-addons/game-qa-kit",
           "kind": "dir"
+        }
+      ]
+    },
+    "server": {
+      "type": "server",
+      "ownership": "managed",
+      "description": "LingGo 多用户生产服务端核心（身份与工作区隔离、并发与幂等、高风险确认与业务防重、受控配置与团队汇总）",
+      "registryDependencies": [
+        "core"
+      ],
+      "dependencies": [
+        "zod"
+      ],
+      "files": [
+        {
+          "source": "src/lib/linggo-server",
+          "target": "src/lib/linggo-server",
+          "kind": "dir"
+        }
+      ]
+    },
+    "production-starter": {
+      "type": "template",
+      "ownership": "owned",
+      "description": "LingGo 多用户生产起步模板（零测试后门鉴权模板、9 组生产 API 路由、MySQL 兼容版 Prisma 与 SQL 迁移）",
+      "registryDependencies": [
+        "server"
+      ],
+      "conflictsWith": [
+        "core-starter"
+      ],
+      "files": [
+        {
+          "source": "templates/production/adapter",
+          "target": "src/lib/linggo-adapter",
+          "kind": "dir"
+        },
+        {
+          "source": "templates/production/api/linggo",
+          "target": "src/app/api/linggo",
+          "kind": "dir"
+        },
+        {
+          "source": "templates/prisma/linggo-production.mysql.prisma",
+          "target": "prisma/linggo-production.mysql.prisma",
+          "kind": "file"
+        },
+        {
+          "source": "templates/prisma/migrations/0001_linggo_v17_mysql.sql",
+          "target": "prisma/migrations/0001_linggo_v17_mysql.sql",
+          "kind": "file"
         }
       ]
     }

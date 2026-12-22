@@ -16,10 +16,14 @@ function compileTsModulesToTemp() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'linggo-v17-test-'));
   const files = [
     'src/lib/linggo-core/scope.ts',
+    'src/lib/linggo-core/run-manager.ts',
+    'src/lib/linggo-server/biz-key.ts',
     'src/lib/linggo-server/errors.ts',
     'src/lib/linggo-server/types.ts',
     'src/lib/linggo-server/request.ts',
     'src/lib/linggo-server/handlers.ts',
+    'src/lib/linggo-server/confirm-handler.ts',
+    'src/lib/linggo-server/config-usage-handlers.ts',
     'src/lib/linggo-server/index.ts',
   ];
 

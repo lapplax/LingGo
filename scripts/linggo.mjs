@@ -22,7 +22,7 @@ function printUsage() {
       '  sync --target <dir> [--items <item...>] [--force] [--dry-run] [--no-lock]',
       '  diff --target <dir> [--items <item...>]',
       '  push-back --target <dir> [--items <item...>] [--apply]',
-      '  verify --target <dir> [--items <item...>]',
+      '  verify --target <dir> [--items <item...>] [--profile production]',
     ].join('\n')
   );
 }
@@ -36,6 +36,7 @@ function parseCliArgs(argv) {
     noLock: false,
     apply: false,
     target: null,
+    profile: null,
     items: [],
     positionals: [],
   };
@@ -64,6 +65,13 @@ function parseCliArgs(argv) {
       mode = null;
     } else if (arg.startsWith('--target=')) {
       flags.target = arg.slice('--target='.length) || null;
+      mode = null;
+    } else if (arg === '--profile') {
+      flags.profile = rest[i + 1] || null;
+      i += 1;
+      mode = null;
+    } else if (arg.startsWith('--profile=')) {
+      flags.profile = arg.slice('--profile='.length) || null;
       mode = null;
     } else if (arg === '--items') {
       mode = 'items';
@@ -267,6 +275,7 @@ try {
       repoRoot,
       targetDir: flags.target,
       itemIds: requestedItems.length > 0 ? requestedItems : null,
+      profile: flags.profile,
     });
     if (res.warnings.length > 0) {
       console.log('⚠ 提醒：');

@@ -489,6 +489,26 @@ export function addItems({
   const { files, dirRoots } = expandItemsFiles(repoRoot, registry, resolvedIds, prevState);
 
   const prevItemsSet = new Set(resolveItems(registry, prevState?.items || []));
+
+  // 互斥模板保护（如 core-starter 与 production-starter），即使传 --force 也不允许混装或跨模板覆盖
+  const conflictPairs = [];
+  for (const id of resolvedIds) {
+    const item = registry.items[id];
+    const conflictsWith = Array.isArray(item?.conflictsWith) ? item.conflictsWith : [];
+    for (const conflictId of conflictsWith) {
+      if (resolvedIds.includes(conflictId)) {
+        conflictPairs.push(`${id} 与 ${conflictId} 不可同时安装`);
+      } else if (prevItemsSet.has(conflictId)) {
+        conflictPairs.push(`目标项目已安装 ${conflictId}，禁止直接安装互斥条目 ${id}（即使使用 --force 也不允许覆盖）`);
+      }
+    }
+  }
+  if (conflictPairs.length > 0) {
+    throw new EngineError(
+      `检测到互斥条目冲突：\n  - ${Array.from(new Set(conflictPairs)).join('\n  - ')}`,
+      1
+    );
+  }
   const conflicts = [];
   const plannedWrites = [];
 
@@ -1190,7 +1210,7 @@ function buildRegistryUpstreamResolver(repoRoot, registry, state) {
   };
 }
 
-export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock = false }) {
+export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock = false, profile = null }) {
   const targetRoot = realpathSync(targetDir);
   const registry = loadRegistry(repoRoot);
   const state = readCombinedLockState(targetRoot, { preferUiLock });
@@ -1352,9 +1372,70 @@ export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock
     }
   }
 
+  if (profile === 'production') {
+    if (!verifiedItems.includes('server') && !existsSync(join(targetRoot, 'src/lib/linggo-server/index.ts'))) {
+      errors.push('生产态校验失败：缺少受控服务端核心 server（src/lib/linggo-server）');
+    }
+    if (verifiedItems.includes('core-starter') || (state?.items || []).includes('core-starter')) {
+      errors.push('生产态校验失败：检测到开发/单用户模板 core-starter，生产环境必须使用 production-starter');
+    }
+
+    const requiredProdRoutes = [
+      'src/app/api/linggo/conversations/route.ts',
+      'src/app/api/linggo/conversations/[id]/route.ts',
+      'src/app/api/linggo/conversations/[id]/stream/route.ts',
+      'src/app/api/linggo/conversations/[id]/stop/route.ts',
+      'src/app/api/linggo/conversations/[id]/rewind/route.ts',
+      'src/app/api/linggo/chat/route.ts',
+      'src/app/api/linggo/confirm/route.ts',
+      'src/app/api/linggo/config/route.ts',
+      'src/app/api/linggo/usage/route.ts',
+    ];
+    for (const relRoute of requiredProdRoutes) {
+      if (!existsSync(join(targetRoot, relRoute))) {
+        errors.push(`生产态校验失败：缺少必需的 API 路由 ${relRoute}`);
+      }
+    }
+
+    // 静态安全扫描：检查 adapter 与 api 路由中是否存在未受保护的测试后门
+    const scanDirsProd = ['src/lib/linggo-adapter', 'src/app/api/linggo'];
+    function scanProdSecurity(dir) {
+      if (!existsSync(dir)) return;
+      for (const name of readdirSync(dir)) {
+        if (name === 'node_modules' || name === '.next') continue;
+        const full = join(dir, name);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          scanProdSecurity(full);
+        } else if (st.isFile() && /\.(ts|tsx|js|mjs)$/.test(name)) {
+          const text = readFileSync(full, 'utf8');
+          const rel = toPosix(full.slice(targetRoot.length + 1));
+          if (text.includes('allowUnauthenticated')) {
+            errors.push(`生产态安全校验失败：${rel} 禁止出现 allowUnauthenticated`);
+          }
+          if (text.includes('LINGGO_ENABLE_TEST_AUTH') && !text.includes("NODE_ENV === 'production'")) {
+            errors.push(`生产态安全校验失败：${rel} 中的测试鉴权开关未对 NODE_ENV === 'production' 硬熔断`);
+          }
+        }
+      }
+    }
+    for (const relDir of scanDirsProd) {
+      scanProdSecurity(join(targetRoot, relDir));
+    }
+
+    const migrationSql = join(targetRoot, 'prisma/migrations/0001_linggo_v17_mysql.sql');
+    if (existsSync(migrationSql)) {
+      const sqlText = readFileSync(migrationSql, 'utf8');
+      if (!sqlText.includes('utf8mb4_bin') || !sqlText.includes('activeBizOpKey')) {
+        errors.push('生产态校验失败：MySQL 迁移脚本缺少 utf8mb4_bin 或 activeBizOpKey 业务防重定义');
+      }
+    }
+  }
+
   return {
     ok: errors.length === 0,
     targetRoot,
+    profile: profile || 'default',
     errors,
     warnings,
     isCustomMode,
