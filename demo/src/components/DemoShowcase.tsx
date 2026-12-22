@@ -73,6 +73,7 @@ type DocId =
   | 'mcp'
   | 'tokens'
   | 'buttons'
+  | 'cards'
   | 'effects'
   | 'controls'
   | 'core'
@@ -160,17 +161,31 @@ const DOC_PAGES: DocPageMeta[] = [
     id: 'buttons',
     group: 'visual',
     groupLabel: '视觉与动效',
-    title: '按钮与状态卡片',
-    navLabel: '按钮与状态卡片',
-    lead: '框架无关的点阵方向语义按钮、微动效箭头与典型三态状态卡片组合规范。',
+    title: '按钮',
+    navLabel: '按钮',
+    lead: '框架无关的点阵方向语义按钮、微动效箭头与常用基础交互弹层。',
     framework: 'agnostic',
     cliLabel: 'ui-tokens',
     cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
     toc: [
       { id: 'dot-button', label: 'AdminDotButton 矩阵' },
       { id: 'dot-arrow', label: '点阵方向箭头' },
-      { id: 'status-cards', label: '三态状态卡片组合' },
       { id: 'overlays', label: '基础交互与弹层' },
+    ],
+  },
+  {
+    id: 'cards',
+    group: 'visual',
+    groupLabel: '视觉与动效',
+    title: '状态卡片',
+    navLabel: '状态卡片',
+    lead: '典型三态业务状态卡片组合规范（运行中 / 待初始化 / 已归档），自动适配全套主题。',
+    framework: 'agnostic',
+    cliLabel: 'ui-tokens',
+    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    toc: [
+      { id: 'status-cards-sheen', label: '斜向玻璃扫光卡片' },
+      { id: 'status-cards-perimeter', label: '点阵围边流光卡片' },
     ],
   },
   {
@@ -263,8 +278,8 @@ export function Example() {
 }`,
 
   statusCards: `<div className="grid gap-4 md:grid-cols-3">
-  {/* 标准运行态 */}
-  <Card withBorder radius="md" p="lg" className="demo-hub-card">
+  {/* 标准运行态 + 斜向玻璃扫光 */}
+  <Card withBorder radius="md" p="lg" className="demo-hub-card bbg-card-sheen">
     <Group justify="space-between" mb={6}>
       <Text fw={600}>已初始化应用</Text>
       <Badge color="teal" variant="light">运行中</Badge>
@@ -272,8 +287,8 @@ export function Example() {
     <AdminDotButton direction="right">进入管理</AdminDotButton>
   </Card>
 
-  {/* 待初始化琥珀高亮态 */}
-  <Card withBorder radius="md" p="lg" className="demo-hub-card bbg-hub-card-fresh">
+  {/* 待初始化琥珀高亮态 + 暖琥珀斜向扫光 */}
+  <Card withBorder radius="md" p="lg" className="demo-hub-card bbg-hub-card-fresh bbg-card-sheen">
     <Group justify="space-between" mb={6}>
       <Text fw={600}>待初始化应用</Text>
       <Badge color="yellow" variant="light">待初始化</Badge>
@@ -281,6 +296,22 @@ export function Example() {
     <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
   </Card>
 </div>`,
+
+  statusCardsPerimeter: `{/* 平时显示原边框，hover 时自动隐藏原实线边框，只保留点阵围边流光 */}
+<Card
+  withBorder
+  radius="md"
+  p="lg"
+  className="demo-hub-card"
+  style={{ position: 'relative', overflow: 'visible' }}
+>
+  <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+  <Group justify="space-between" mb={6}>
+    <Text fw={600}>已初始化应用</Text>
+    <Badge color="teal" variant="light">运行中</Badge>
+  </Group>
+  <AdminDotButton direction="right">进入管理</AdminDotButton>
+</Card>`,
 
   dotWipe: `import { triggerDotWipe } from '@/components/linggo/effects';
 
@@ -413,95 +444,110 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
       ? DOC_PAGES[currentDocIndex + 1]
       : null;
 
-  const isComponentDoc = ['tokens', 'buttons', 'effects', 'controls'].includes(activeDoc);
+  const isComponentDoc = ['tokens', 'buttons', 'cards', 'effects', 'controls'].includes(activeDoc);
   const isAgentDoc = ['core', 'addons'].includes(activeDoc);
 
-  const renderStatusCardsGrid = () => (
-    <Stack gap="sm" style={{ width: '100%' }}>
-      {cardActionNotice && (
-        <Group justify="flex-end">
-          <Badge color="teal" variant="light" size="sm">
-            {cardActionNotice}
-          </Badge>
-        </Group>
-      )}
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
-        <Card
-          withBorder
-          radius="md"
-          p="lg"
-          className="demo-hub-card"
-          style={{ display: 'flex', flexDirection: 'column' }}
-        >
-          <Group justify="space-between" mb={6}>
-            <Text fw={600} style={{ fontSize: 15 }}>已初始化应用</Text>
-            <Badge color="teal" variant="light">运行中</Badge>
-          </Group>
-          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-            标准应用卡片与正向点阵扫光入口。
-          </Text>
-          <Group justify="flex-end">
-            <AdminDotButton
-              direction="right"
-              onClick={() => setCardActionNotice('已触发：标准运行态入口')}
-            >
-              进入管理
-            </AdminDotButton>
-          </Group>
-        </Card>
+  const renderStatusCardsGrid = (variant: 'sheen' | 'perimeter' = 'sheen') => {
+    const isSheen = variant === 'sheen';
+    const isPerimeter = variant === 'perimeter';
+    const sheenCls = isSheen ? ' bbg-card-sheen' : '';
+    const cardBaseStyle: React.CSSProperties = {
+      display: 'flex',
+      flexDirection: 'column',
+      position: 'relative',
+      overflow: isSheen ? 'hidden' : 'visible',
+    };
 
-        <Card
-          withBorder
-          radius="md"
-          p="lg"
-          className="demo-hub-card bbg-hub-card-fresh"
-          style={{ display: 'flex', flexDirection: 'column' }}
-        >
-          <Group justify="space-between" mb={6}>
-            <Text fw={600} style={{ fontSize: 15 }}>待初始化应用</Text>
-            <Badge color="yellow" variant="light">待初始化</Badge>
-          </Group>
-          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-            琥珀色顶部实线与虚线高亮卡片。
-          </Text>
+    return (
+      <Stack gap="sm">
+        {cardActionNotice && (
           <Group justify="flex-end">
-            <AdminDotButton
-              direction="right"
-              tone="fresh"
-              onClick={() => setCardActionNotice('已触发：待初始化高亮态入口')}
-            >
-              开始搭建
-            </AdminDotButton>
+            <Badge variant="light" size="sm">
+              {cardActionNotice}
+            </Badge>
           </Group>
-        </Card>
+        )}
+        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+          <Card
+            withBorder
+            radius="md"
+            p="lg"
+            className={`demo-hub-card${sheenCls}`}
+            style={cardBaseStyle}
+          >
+            {isPerimeter && <LingGoDotPerimeterOverlay radius={8} hoverOnly />}
+            <Group justify="space-between" mb={6}>
+              <Text fw={600} style={{ fontSize: 15 }}>已初始化应用</Text>
+              <Badge color="teal" variant="light">运行中</Badge>
+            </Group>
+            <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+              {isSheen ? '鼠标悬停触发斜向玻璃扫光与微抬升。' : '悬停时自动隐去实线边框，仅亮起流动点阵虚线围边。'}
+            </Text>
+            <Group justify="flex-end">
+              <AdminDotButton
+                direction="right"
+                onClick={() => setCardActionNotice('已触发：标准运行态入口')}
+              >
+                进入管理
+              </AdminDotButton>
+            </Group>
+          </Card>
 
-        <Card
-          withBorder
-          radius="md"
-          p="lg"
-          className="demo-hub-card"
-          style={{ display: 'flex', flexDirection: 'column', opacity: 0.92 }}
-        >
-          <Group justify="space-between" mb={6}>
-            <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
-            <Badge color="gray" variant="light">只读</Badge>
-          </Group>
-          <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-            只读弱化态卡片与入口按钮。
-          </Text>
-          <Group justify="flex-end">
-            <AdminDotButton
-              direction="right"
-              tone="archived"
-              onClick={() => setCardActionNotice('已触发：只读归档态入口')}
-            >
-              进入只读工作台
-            </AdminDotButton>
-          </Group>
-        </Card>
-      </SimpleGrid>
-    </Stack>
-  );
+          <Card
+            withBorder
+            radius="md"
+            p="lg"
+            className={`demo-hub-card bbg-hub-card-fresh${sheenCls}`}
+            style={cardBaseStyle}
+          >
+            {isPerimeter && <LingGoDotPerimeterOverlay radius={8} hoverOnly tone="amber" />}
+            <Group justify="space-between" mb={6}>
+              <Text fw={600} style={{ fontSize: 15 }}>待初始化应用</Text>
+              <Badge color="yellow" variant="light">待初始化</Badge>
+            </Group>
+            <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+              {isSheen ? '琥珀色顶部实线卡片，悬停触发暖琥珀斜向扫光。' : '悬停时自动隐去原边框，亮起琥珀色流动点阵虚线围边。'}
+            </Text>
+            <Group justify="flex-end">
+              <AdminDotButton
+                direction="right"
+                tone="fresh"
+                onClick={() => setCardActionNotice('已触发：待初始化高亮态入口')}
+              >
+                开始搭建
+              </AdminDotButton>
+            </Group>
+          </Card>
+
+          <Card
+            withBorder
+            radius="md"
+            p="lg"
+            className={`demo-hub-card${sheenCls}`}
+            style={{ ...cardBaseStyle, opacity: 0.92 }}
+          >
+            {isPerimeter && <LingGoDotPerimeterOverlay radius={8} hoverOnly />}
+            <Group justify="space-between" mb={6}>
+              <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
+              <Badge color="gray" variant="light">只读</Badge>
+            </Group>
+            <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
+              {isSheen ? '只读弱化态卡片，悬停轻扫克制高光。' : '悬停时自动隐去实线边框，仅亮起流动点阵虚线围边。'}
+            </Text>
+            <Group justify="flex-end">
+              <AdminDotButton
+                direction="right"
+                tone="archived"
+                onClick={() => setCardActionNotice('已触发：只读归档态入口')}
+              >
+                进入只读工作台
+              </AdminDotButton>
+            </Group>
+          </Card>
+        </SimpleGrid>
+      </Stack>
+    );
+  };
 
   return (
     <Box style={{ minHeight: '100vh' }}>
@@ -614,7 +660,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
               <div className="landing-tab-list" role="tablist">
                 {(
                   [
-                    { id: 'cards', label: '按钮与状态卡片' },
+                    { id: 'cards', label: '状态卡片' },
                     { id: 'theme', label: '三套主题与令牌' },
                     { id: 'effects', label: '点阵扫屏动效' },
                     { id: 'agent', label: 'AI 助手与插件' },
@@ -641,7 +687,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                 onClick={() =>
                   openDoc(
                     landingTab === 'cards'
-                      ? 'buttons'
+                      ? 'cards'
                       : landingTab === 'theme'
                         ? 'tokens'
                         : landingTab === 'effects'
@@ -661,7 +707,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                     实时交互预览
                   </Badge>
                   <Text size="xs" c="dimmed">
-                    {landingTab === 'cards' && '点阵语义按钮 + 三态状态卡片组合，实时响应顶部主题切换'}
+                    {landingTab === 'cards' && '三态状态卡片组合规范，实时响应顶部主题切换'}
                     {landingTab === 'theme' && '黑灰亮色 / 黑灰暗色 / 极简蓝三套主题一键切换'}
                     {landingTab === 'effects' && '点击下方按钮直接触发全屏六边形点阵扫屏与点阵加载态'}
                     {landingTab === 'agent' && '零 Mantine 原版侧边抽屉 + SQLite 真实持久化'}
@@ -1228,7 +1274,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                   </>
                 )}
 
-                {/* 3. 按钮与状态卡片 */}
+                {/* 3. 按钮 */}
                 {activeDoc === 'buttons' && (
                   <>
                     <DocSection
@@ -1280,15 +1326,6 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                       </DocPreview>
                     </DocSection>
 
-                    <DocSection
-                      id="status-cards"
-                      title="三态状态卡片组合规范"
-                      description="结合表面层级、状态徽章与点阵按钮语义态（运行中 / 待初始化 / 只读归档）的典型组合。"
-                    >
-                      <DocPreview code={CODE_SNIPPETS.statusCards} align="stretch">
-                        {renderStatusCardsGrid()}
-                      </DocPreview>
-                    </DocSection>
 
                     <DocSection
                       id="overlays"
@@ -1372,6 +1409,31 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                 )}
 
                 {/* 4. 点阵动效 */}
+                {/* 3.5 状态卡片 */}
+                {activeDoc === 'cards' && (
+                  <>
+                    <DocSection
+                      id="status-cards-sheen"
+                      title="斜向玻璃扫光卡片"
+                      description="在卡片上叠加框架无关类 .bbg-card-sheen，鼠标悬停时一道柔光斜扫表面，自动适配亮色 / 暗色 / 极简蓝与琥珀高亮态。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.statusCards} align="stretch">
+                        {renderStatusCardsGrid('sheen')}
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="status-cards-perimeter"
+                      title="点阵围边流光卡片"
+                      description="在卡片内挂载 LingGoDotPerimeterOverlay 并绑定悬停态，鼠标移入时四周边框亮起流动的呼吸点阵光带。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.statusCardsPerimeter} align="stretch">
+                        {renderStatusCardsGrid('perimeter')}
+                      </DocPreview>
+                    </DocSection>
+                  </>
+                )}
+
                 {activeDoc === 'effects' && (
                   <>
                     <DocSection
@@ -1433,10 +1495,10 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                               position: 'relative',
                               borderRadius: 10,
                               border: '1px solid var(--bbg-border)',
-                              overflow: 'hidden',
+                              overflow: 'visible',
                             }}
                           >
-                            <LingGoDotPerimeterOverlay active={perimeterActive} />
+                            <LingGoDotPerimeterOverlay radius={10} active={perimeterActive} hoverOnly={!perimeterActive} />
                             <Group justify="space-between" align="center" wrap="wrap" gap="sm">
                               <div>
                                 <Text fw={600} size="sm">点阵围边流光</Text>

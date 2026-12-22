@@ -568,10 +568,109 @@
   opacity: 0.96;
 }
 
+
+/* ================= 框架无关卡片悬停斜向玻璃扫光（.bbg-card-sheen） ================= */
+@keyframes bbg-card-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.78;
+  }
+  80% {
+    opacity: 0.52;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.bbg-card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.bbg-card-sheen::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0;
+  width: 48%;
+  z-index: 2;
+  opacity: 0;
+  transform: translateX(-140%) skewX(-18deg);
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(23, 23, 22, 0.03) 26%,
+    rgba(255, 255, 255, 0.68) 50%,
+    rgba(23, 23, 22, 0.03) 74%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+.bbg-card-sheen:hover::after,
+.bbg-card-sheen:focus-visible::after {
+  animation: bbg-card-sheen 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bbg-card-sheen.bbg-hub-card-fresh::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(245, 158, 11, 0.08) 26%,
+    rgba(255, 251, 235, 0.78) 50%,
+    rgba(245, 158, 11, 0.08) 74%,
+    transparent 100%
+  );
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-card-sheen::after,
+:root[data-bbg-scheme="dark"] .bbg-card-sheen::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 26%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.04) 74%,
+    transparent 100%
+  );
+}
+
+:root[data-mantine-color-scheme="dark"] .bbg-card-sheen.bbg-hub-card-fresh::after,
+:root[data-bbg-scheme="dark"] .bbg-card-sheen.bbg-hub-card-fresh::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(251, 191, 36, 0.06) 26%,
+    rgba(251, 191, 36, 0.24) 50%,
+    rgba(251, 191, 36, 0.06) 74%,
+    transparent 100%
+  );
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-card-sheen:not(.bbg-hub-card-fresh)::after,
+:root[data-bbg-theme="blue"][data-bbg-scheme="dark"] .bbg-card-sheen:not(.bbg-hub-card-fresh)::after {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(96, 165, 250, 0.06) 26%,
+    rgba(147, 197, 253, 0.22) 50%,
+    rgba(96, 165, 250, 0.06) 74%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bbg-dot-btn,
   .bbg-dot-btn::before,
-  .bbg-dot-btn::after {
+  .bbg-dot-btn::after,
+  .bbg-card-sheen::after {
     animation: none !important;
     transition: none !important;
   }

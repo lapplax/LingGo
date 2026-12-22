@@ -181,6 +181,7 @@ const adminVariantColorResolver: VariantColorsResolver = (input) => {
  * - 统一中文后台字号阶梯（主标题 h2=20px、正文/表格/表单/侧栏 13px~14px、辅助说明兜底 12px），避免侧栏大于表格及标题断层
  */
 const adminTheme = createTheme({
+  cursorType: 'pointer',
   primaryColor: 'blue',
   primaryShade: { light: 6, dark: 6 },
   autoContrast: true,

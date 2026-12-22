@@ -705,6 +705,17 @@ html {
   border-color: rgba(96, 165, 250, 0.45) !important;
 }
 
+
+/* 点阵围边流光激活时隐藏原卡片实线边框，只保留点阵虚线流光 */
+.mantine-Card-root.demo-hub-card[data-dot-frame="on"],
+.mantine-Card-root.demo-hub-card[data-dot-frame="on"]:hover,
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.demo-hub-card[data-dot-frame="on"]:hover,
+:root[data-admin-theme="blue"] .mantine-Card-root.demo-hub-card[data-dot-frame="on"]:hover,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.demo-hub-card[data-dot-frame="on"]:hover {
+  border-color: transparent !important;
+  border-top-color: transparent !important;
+}
+
 /* CLI 命令复制条悬停微亮 */
 .demo-cli-bar {
   transition: border-color 150ms ease, background-color 150ms ease;

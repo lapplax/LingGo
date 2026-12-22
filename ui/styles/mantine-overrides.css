@@ -883,6 +883,18 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   ) !important;
 }
 
+
+/* 点阵围边流光激活时（data-dot-frame="on"），确保覆盖待初始化卡片的高特异性实线/虚线边框，避免双层叠线 */
+:root .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"],
+:root .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"]:hover,
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"],
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"]:hover,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-fresh[data-dot-frame="on"]:hover {
+  border-color: transparent !important;
+  border-top-color: transparent !important;
+}
+
 .bbg-hub-card-just-created {
   border-top-color: rgba(245, 158, 11, 0.95) !important;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
@@ -1325,6 +1337,30 @@ body.bbg-admin-body .mantine-Accordion-chevron {
 
 :root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .bbg-enter-btn.bbg-hub-enter-btn::after {
   background: radial-gradient(circle, rgba(147, 197, 253, 0.48) 1.15px, transparent 1.45px) right 0 top 0 / 5px 5px;
+}
+
+/* Dark-mode monochrome Switch contrast fix:
+ * In mt.ai dark mode, --bbg-mtai-primary-bg is light (#fafafa) so a white thumb vanishes.
+ * Match the thumb color to --bbg-mtai-primary-fg so it always contrasts with the checked track.
+ */
+:root[data-mantine-color-scheme="dark"] .mantine-Switch-input:checked + .mantine-Switch-track .mantine-Switch-thumb {
+  background-color: var(--bbg-mtai-primary-fg);
+  border-color: var(--bbg-mtai-primary-fg);
+}
+
+/*
+ * Fix active Pagination button contrast in mt.ai dark mode:
+ * --bbg-mtai-primary-bg is light (#f5f5f3), so default white text disappears.
+ * Match active text color to --bbg-mtai-primary-fg (#141413 in dark mode).
+ */
+.mantine-Pagination-control[data-active="true"] {
+  background-color: var(--bbg-mtai-primary-bg);
+  border-color: var(--bbg-mtai-primary-bg);
+  color: var(--bbg-mtai-primary-fg);
+}
+.mantine-Pagination-control[data-active="true"]:hover {
+  background-color: var(--bbg-mtai-primary-hover);
+  border-color: var(--bbg-mtai-primary-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
