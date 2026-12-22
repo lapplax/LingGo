@@ -21,7 +21,7 @@ export interface AdminDotButtonProps
 /**
  * LingGo 框架无关的点阵方向语义按钮：
  * - 不直接暴露底层 UI 库（如 Mantine）私有类名或样式，后续替换底层 UI 底座零业务改动
- * - 内置 9 点阵方向箭头、常驻点阵底纹展开、方向扫光与整像素按压防发糊机制
+ * - 内置 9 点阵方向箭头、常驻静止点阵底纹、方向扫光与整像素按压防发糊机制
  * - 自动适配亮色 / 暗色 / 极简蓝全主题与 prefers-reduced-motion 降级
  */
 export default function AdminDotButton({

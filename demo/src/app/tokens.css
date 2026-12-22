@@ -236,6 +236,39 @@
 
 
 /* ================= 框架无关统一语义点阵按钮（AdminDotButton / .bbg-dot-btn） ================= */
+@keyframes bbg-back-scan-rtl {
+  0% {
+    opacity: 0.95;
+    -webkit-mask-position: 155% 0;
+    mask-position: 155% 0;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-position: -65% 0;
+    mask-position: -65% 0;
+  }
+}
+
+@keyframes bbg-enter-scan-ltr {
+  0% {
+    opacity: 0.95;
+    -webkit-mask-position: -65% 0;
+    mask-position: -65% 0;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-position: 155% 0;
+    mask-position: 155% 0;
+  }
+}
+
+
 .bbg-dot-btn {
   position: relative;
   display: inline-flex;
@@ -300,7 +333,7 @@
   backface-visibility: hidden;
 }
 
-/* 左向（返回）：左侧常驻点阵，hover 向右铺开 + 高光从右向左轻扫 */
+/* 左向（返回）：左侧常驻静止点阵 + hover 高光从右向左轻扫 */
 .bbg-dot-btn--left::before {
   left: 0;
   width: 44%;
@@ -308,7 +341,7 @@
   -webkit-mask: linear-gradient(90deg, #000, transparent);
   mask: linear-gradient(90deg, #000, transparent);
   opacity: 0.55;
-  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+  transition: opacity 0.24s ease;
 }
 
 .bbg-dot-btn--left::after {
@@ -317,11 +350,11 @@
   opacity: 0;
   will-change: opacity;
   background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
-  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 180% 0 / 42% 100% no-repeat;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 155% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) 155% 0 / 42% 100% no-repeat;
 }
 
-/* 右向（进入/前进）：右侧常驻点阵，hover 向左铺开 + 高光从左向右轻扫 */
+/* 右向（进入/前进）：右侧常驻静止点阵 + hover 高光从左向右轻扫 */
 .bbg-dot-btn--right::before {
   right: 0;
   left: auto;
@@ -330,7 +363,7 @@
   -webkit-mask: linear-gradient(90deg, transparent, #000);
   mask: linear-gradient(90deg, transparent, #000);
   opacity: 0.55;
-  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+  transition: opacity 0.24s ease;
 }
 
 .bbg-dot-btn--right::after {
@@ -339,8 +372,8 @@
   opacity: 0;
   will-change: opacity;
   background: radial-gradient(circle, rgba(23, 23, 22, 0.28) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
-  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -110% 0 / 42% 100% no-repeat;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -65% 0 / 42% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent) -65% 0 / 42% 100% no-repeat;
 }
 
 .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"]),
@@ -352,18 +385,17 @@
 
 .bbg-dot-btn:hover:not(:disabled):not([data-loading="true"])::before,
 .bbg-dot-btn:focus-visible:not(:disabled):not([data-loading="true"])::before {
-  width: 100%;
-  opacity: 0.82;
+  opacity: 0.78;
 }
 
 .bbg-dot-btn--left:hover:not(:disabled):not([data-loading="true"])::after,
 .bbg-dot-btn--left:focus-visible:not(:disabled):not([data-loading="true"])::after {
-  animation: bbg-back-scan-rtl 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+  animation: bbg-back-scan-rtl 0.56s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
 }
 
 .bbg-dot-btn--right:hover:not(:disabled):not([data-loading="true"])::after,
 .bbg-dot-btn--right:focus-visible:not(:disabled):not([data-loading="true"])::after {
-  animation: bbg-enter-scan-ltr 0.78s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+  animation: bbg-enter-scan-ltr 0.56s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
 }
 
 .bbg-dot-btn--left:hover:not(:disabled):not([data-loading="true"]) .bbg-dot-arrow-ico--left circle,
