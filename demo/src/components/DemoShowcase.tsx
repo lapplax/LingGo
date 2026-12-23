@@ -24,6 +24,7 @@ import {
   Bot,
   ChevronRight,
   Database,
+  Lock,
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
@@ -295,6 +296,15 @@ export function Example() {
     </Group>
     <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
   </Card>
+
+  {/* 已归档只读态：全虚线 + 下沉斜纹 + 锁徽章 */}
+  <Card withBorder radius="md" p="lg" className="demo-hub-card bbg-hub-card-archived bbg-card-sheen">
+    <Group justify="space-between" mb={6}>
+      <Text fw={600} c="dimmed">已归档应用</Text>
+      <Badge color="gray" variant="outline" leftSection={<Lock size={11} />}>只读</Badge>
+    </Group>
+    <AdminDotButton direction="right" tone="archived">进入只读工作台</AdminDotButton>
+  </Card>
 </div>`,
 
   statusCardsPerimeter: `{/* 平时显示原边框，hover 时自动隐藏原实线边框，只保留点阵围边流光 */}
@@ -523,16 +533,16 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
             withBorder
             radius="md"
             p="lg"
-            className={`demo-hub-card${sheenCls}`}
-            style={{ ...cardBaseStyle, opacity: 0.92 }}
+            className={`demo-hub-card bbg-hub-card-archived${sheenCls}`}
+            style={cardBaseStyle}
           >
             {isPerimeter && <LingGoDotPerimeterOverlay radius={8} hoverOnly />}
             <Group justify="space-between" mb={6}>
-              <Text fw={600} style={{ fontSize: 15 }}>已归档应用</Text>
-              <Badge color="gray" variant="light">只读</Badge>
+              <Text fw={600} c="dimmed" style={{ fontSize: 15 }}>已归档应用</Text>
+              <Badge color="gray" variant="outline" leftSection={<Lock size={11} />}>只读</Badge>
             </Group>
             <Text size="xs" c="dimmed" mb="lg" style={{ flex: 1 }}>
-              {isSheen ? '只读弱化态卡片，悬停轻扫克制高光。' : '悬停时自动隐去实线边框，仅亮起流动点阵虚线围边。'}
+              {isSheen ? '全虚线边框 + 下沉斜纹底色，悬停轻扫克制高光。' : '全虚线边框 + 下沉斜纹底色，悬停切换点阵围边流光。'}
             </Text>
             <Group justify="flex-end">
               <AdminDotButton

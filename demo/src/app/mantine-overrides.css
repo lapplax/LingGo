@@ -895,6 +895,58 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   border-top-color: transparent !important;
 }
 
+
+/* 已归档/只读状态卡片：四边虚线 + 下沉斜纹底色，与运行中实线/待初始化琥珀形成清晰三态区分 */
+.mantine-Card-root.bbg-hub-card-archived {
+  border-style: dashed !important;
+  border-color: rgba(23, 23, 22, 0.22) !important;
+  background-color: #f5f5f3 !important;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 10px,
+    rgba(23, 23, 22, 0.028) 10px 11px
+  ) !important;
+}
+
+.mantine-Card-root.bbg-hub-card-archived:hover {
+  border-color: rgba(23, 23, 22, 0.36) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived {
+  border-style: dashed !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  background-color: #131312 !important;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 10px,
+    rgba(255, 255, 255, 0.03) 10px 11px
+  ) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived:hover {
+  border-color: rgba(255, 255, 255, 0.26) !important;
+}
+
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived {
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  background-color: #0f141f !important;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 10px,
+    rgba(148, 163, 184, 0.04) 10px 11px
+  ) !important;
+}
+
+:root .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"],
+:root .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"]:hover,
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"],
+:root[data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"]:hover,
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"],
+:root[data-admin-theme="blue"][data-mantine-color-scheme="dark"] .mantine-Card-root.bbg-hub-card-archived[data-dot-frame="on"]:hover {
+  border-color: transparent !important;
+  border-top-color: transparent !important;
+}
+
 .bbg-hub-card-just-created {
   border-top-color: rgba(245, 158, 11, 0.95) !important;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);

@@ -2,7 +2,8 @@ import sharp from 'sharp';
 
 export async function renderLiveFrameJpeg(frameIndex = 0): Promise<Buffer> {
   const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-  const pulseX = 160 + ((frameIndex * 72) % 920);
+  // 内层卡片范围 x=[96, 1184]，按钮宽 180，左右各留 48px 边距：x ∈ [144, 956]
+  const pulseX = 144 + ((frameIndex * 68) % 812);
   const svg = `<svg width="1280" height="720" xmlns="http://www.w3.org/2000/svg">
     <rect width="1280" height="720" fill="#0d0d0c"/>
     <g stroke="#1f1f1c" stroke-width="1">
@@ -23,12 +24,11 @@ export async function renderLiveFrameJpeg(frameIndex = 0): Promise<Buffer> {
     <rect x="${pulseX}" y="420" width="180" height="54" rx="12" fill="#2563eb"/>
     <text x="${pulseX + 90}" y="454" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="600" fill="#ffffff">TARGET</text>
     <rect x="96" y="590" width="320" height="72" rx="12" fill="#171715" stroke="#2f2f2b"/>
-    <text x="124" y="634" font-family="monospace" font-size="22" fill="#d6d3d1">Mode: MJPEG / Snapshot</text>
+    <text x="256" y="633" text-anchor="middle" font-family="monospace" font-size="19" fill="#d6d3d1">Mode: MJPEG / Snapshot</text>
     <rect x="444" y="590" width="392" height="72" rx="12" fill="#171715" stroke="#2f2f2b"/>
-    <text x="472" y="634" font-family="monospace" font-size="22" fill="#d6d3d1">Safe Lock: Yields on pending</text>
+    <text x="640" y="633" text-anchor="middle" font-family="monospace" font-size="19" fill="#d6d3d1">Safe Lock: Yields on pending</text>
     <rect x="864" y="590" width="320" height="72" rx="12" fill="#171715" stroke="#2f2f2b"/>
-    <text x="892" y="634" font-family="monospace" font-size="22" fill="#60a5fa">Click Pick Enabled</text>
+    <text x="1024" y="633" text-anchor="middle" font-family="monospace" font-size="19" fill="#60a5fa">Click Pick Enabled</text>
   </svg>`;
   return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
 }
-
