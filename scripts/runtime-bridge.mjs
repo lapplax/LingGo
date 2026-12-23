@@ -165,7 +165,8 @@ export function runHostInspect({ hostPath, action, relPath }) {
 
 export const DEFAULT_ALLOWED_HOSTS = {
   'bbg-official-2026': '/Users/jaymini/Code/bbg/bbg-official-2026',
-  'web-gm-2026': '/Users/jaymini/Code/bbg/web-gm-2026',
+  'web-gm-2027': '/Users/jaymini/Code/bbg/web-gm-2027',
+  'kaiwu': '/Users/jaymini/Code/bbg/kaiwu',
   'game-test-sg': '/Users/jaymini/Code/game-test-sg',
   'travel-bill': '/Users/jaymini/Code/lab/travel-bill',
 };

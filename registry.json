@@ -45,8 +45,18 @@
           "kind": "file"
         },
         {
+          "source": "ui/components/BrandDotLogo.tsx",
+          "target": "src/components/common/BrandDotLogo.tsx",
+          "kind": "file"
+        },
+        {
           "source": "ui/assets/logo-mark.png",
           "target": "public/images/common/logo-mark.png",
+          "kind": "file"
+        },
+        {
+          "source": "ui/assets/brand-dot-logo.svg",
+          "target": "public/images/common/brand-dot-logo.svg",
           "kind": "file"
         }
       ]

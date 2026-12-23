@@ -2,8 +2,8 @@
   "name": "linggo-ui",
   "version": "1.7.0",
   "tag": "1.7.0",
-  "commit": "506e2a2c8d3902448f7b18a692a8f6b42eedb9e1",
-  "syncedAt": "2026-12-23T02:44:27.088Z",
+  "commit": "e7fec40977c629f2a3e073590fd9a50d5b97fdfc",
+  "syncedAt": "2026-12-23T10:10:40.799Z",
   "sha256": {
     "src/components/linggo/LingGoDotWipeOverlay.tsx": "57fd5f6ba0494b4d0d2cf05c44e21ff15d51692e8d0db3753ce665ece341fe2f",
     "src/app/tokens.css": "effd08a579e84e1a43a70a622e24a85bd3f1384924e5bc40dcceb4c3bd420a92",
@@ -14,6 +14,8 @@
     "src/app/mantine-overrides.css": "40c51d36e3e7e70e5d1dbf4ef5eb68e189e9d60dffbafe335099888369ed3c68",
     "src/app/globals-custom.css": "d9f0dfd1579353190d9f1781cf8a28ceaee10fe26d4655fa5e361bd6fef03e58",
     "src/components/admin/AdminThemeProvider.tsx": "05250126916162020b673b54b4dd46c13b26919081223204f3a130f3e6645dc7",
-    "src/components/admin/AdminThemeToggle.tsx": "2c0693e2b8b1d10d0c48351562db445bea718612cb17b98947d653f0888715a5"
+    "src/components/admin/AdminThemeToggle.tsx": "2c0693e2b8b1d10d0c48351562db445bea718612cb17b98947d653f0888715a5",
+    "src/components/common/BrandDotLogo.tsx": "312e61889c1fe0cf6aded37325710a5b1d34706196c60fc5391c46ad49b6e0cc",
+    "public/images/common/brand-dot-logo.svg": "9aa94643c4793be541bd61feca1cba08da27a4b4df09077f1d7ebe613bd9a50b"
   }
 }

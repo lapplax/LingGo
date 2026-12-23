@@ -43,10 +43,10 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 ├── package.deps.json                # 核心必填与可选依赖版本参考清单
 ├── ui/                              # 【UI 层】视觉底座、点阵动效与通用后台表单控件（全仓唯一源）
 │   ├── styles/                      # tokens.css、mantine-overrides.css 与兼容入口 globals-custom.css
-│   ├── components/                  # AdminThemeProvider / AdminThemeToggle / AdminDotArrowIcon / AdminDotButton
+│   ├── components/                  # AdminThemeProvider / AdminThemeToggle / AdminDotArrowIcon / AdminDotButton / BrandDotLogo
 │   ├── effects/                     # DotMatrixLoading / LingGoDotWipeOverlay（dot-wipe 唯一源）
 │   ├── controls/                    # 6 个通用后台表单控件（ui-controls，原 addons/admin-controls）
-│   └── assets/logo-mark.png
+│   └── assets/                      # logo-mark.png / brand-dot-logo.svg
 ├── src/                             # 【Core 层】零业务耦合 Agent 内核与专属抽屉 UI
 │   ├── lib/linggo-core/             # 后端运行时、流式协议、计费与上下文压缩
 │   └── components/linggo/           # 抽屉、消息流、确认卡片、设置弹窗、动态骨架屏
