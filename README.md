@@ -69,12 +69,16 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 ├── scripts/
 │   ├── linggo.mjs                   # 统一 CLI（list / add / sync / diff / push-back / verify）
 │   ├── linggo-mcp.mjs               # stdio MCP 服务，共 6 个工具
+│   ├── dot-logo-tool.py             # 点阵 Logo 制作 CLI（sample / eval / emit，对齐 LingGoMark 语言）
 │   ├── lib/registry-engine.mjs      # 统一分发引擎（依赖展开、双锁联动、整目录备份回退）
 │   ├── install.mjs                  # 旧版核心安装/升级入口（薄封装，100% 向后兼容）
 │   ├── sync-ui.mjs                  # 旧版 UI 同步/校验入口（薄封装，兼容 linggo-ui.lock.json）
 │   ├── sync-from-host.mjs           # 旧版组件回流入口（自动排除 dot-wipe 防重复文件复活）
 │   ├── check-consumer.mjs           # 独立消费者与插件类型检查
 │   └── check-upgrade.mjs            # 老项目升级与备份回退演练
+├── skills/
+│   ├── linggo-ui/SKILL.md           # LingGo UI 起盘与多项目安全同步规范
+│   └── dot-matrix-logo/SKILL.md     # 品牌图标高保真点阵化与导出规范
 └── demo/                            # 交互式全能力展厅（左侧目录导航 + 右侧单主题画廊）
 ```
 
@@ -308,6 +312,21 @@ node scripts/install.mjs /path/to/project --rollback-core <备份时间戳>
 
 - `linggo_plan_install` 只读预演。`files` 对应安装时的 `plannedWrites`，已安装且未变的传递依赖会跳过。若存在文件冲突，工具返回 `isError`。`depCheck` 分别列出缺少的必填依赖、可选依赖和系统要求。`hasPackageJson` 为 `false` 时未检查 npm 依赖。
 - `linggo_add_items` 的 `written` 列出实际写入的相对路径，预演时为空。`linggo_sync` 升级已安装模块。两个工具都支持 `dryRun`。`linggo_verify_and_diff` 返回校验结果与差异列表，检查本地改动时请同时查看 `diff.dirty`。
+
+### 配套点阵 Logo 制作工具（`scripts/dot-logo-tool.py` + `skills/dot-matrix-logo`）
+
+需要将新品牌图标还原为对齐 `LingGoMark`（`#141413` 深炭底、`#f5f5f3` 亮白点、`#30302d` 底纹点、零 Mantine 依赖）的 N×N 点阵 SVG 与 React 组件时，配合 `skills/dot-matrix-logo/SKILL.md` 执行以下 3 条命令（依赖本机 Python 3 + `Pillow` + `numpy`）：
+
+```bash
+# 1. 多阶 7×7 面积采样 + 窄缝侦测 + 多尺寸双底预览图
+python3 scripts/dot-logo-tool.py sample ui/assets/logo-mark.png --grids 15,19,21,23 --out-dir /tmp/dot-work
+
+# 2. 手修 ASCII 矩阵后复评宽高比与保比例 IoU/Dice（支持直接传入 .tsx）
+python3 scripts/dot-logo-tool.py eval ui/assets/logo-mark.png /tmp/dot-work/grid_23.txt --out /tmp/dot-work/eval.png
+
+# 3. 确定性导出独立 SVG 与零 Mantine 依赖 React TSX 组件
+python3 scripts/dot-logo-tool.py emit /tmp/dot-work/grid_23.txt --svg ui/assets/brand-dot-logo.svg --tsx ui/components/BrandDotLogo.tsx --name BrandDotLogo --label "BBGame Logo"
+```
 
 ### 兼容与验证
 

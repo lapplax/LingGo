@@ -35,6 +35,7 @@ import { DocPreview, DocSection } from '@/components/DocPreview';
 import AdminDotArrowIcon from '@/components/admin/AdminDotArrowIcon';
 import AdminDotButton from '@/components/admin/AdminDotButton';
 import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
+import BrandDotLogo from '@/components/common/BrandDotLogo';
 import LingGoDrawer from '@/components/linggo/LingGoDrawer';
 import {
   DotMatrixInlineLoader,
@@ -73,6 +74,7 @@ type DocId =
   | 'getting-started'
   | 'mcp'
   | 'tokens'
+  | 'logo'
   | 'buttons'
   | 'cards'
   | 'effects'
@@ -156,6 +158,21 @@ const DOC_PAGES: DocPageMeta[] = [
       { id: 'theme-switch', label: '三套主题实时切换' },
       { id: 'semantic-tokens', label: '核心语义令牌' },
       { id: 'surface-hierarchy', label: '表面层级与排版' },
+    ],
+  },
+  {
+    id: 'logo',
+    group: 'visual',
+    groupLabel: '视觉与动效',
+    title: '品牌点阵 Logo',
+    navLabel: '品牌 Logo',
+    lead: '23×23 高精度矢量点阵盾牌 B（BrandDotLogo），零 Mantine / 零 Tailwind 依赖，支持有框无框、黑白金色切换与静态 SVG 资源复用。',
+    framework: 'agnostic',
+    cliLabel: 'ui-tokens',
+    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    toc: [
+      { id: 'brand-dot-logo-variants', label: '四态样式矩阵' },
+      { id: 'brand-dot-logo-sizes', label: '多尺寸与静态资源' },
     ],
   },
   {
@@ -264,6 +281,19 @@ document.documentElement.setAttribute('data-bbg-scheme', 'dark');
 
 // 切换黑灰 / 极简蓝主题
 document.documentElement.setAttribute('data-bbg-theme', 'blue');`,
+
+  brandDotLogo: `import BrandDotLogo from '@/components/common/BrandDotLogo';
+
+export function BrandHeader() {
+  return (
+    <div className="flex items-center gap-4">
+      <BrandDotLogo className="h-10 w-10" />
+      <BrandDotLogo className="h-10 w-10" accent="gold" />
+      <BrandDotLogo className="h-10 w-10" framed={false} />
+      <BrandDotLogo className="h-10 w-10" framed={false} accent="gold" />
+    </div>
+  );
+}`,
 
   dotButton: `import AdminDotButton from '@/components/admin/AdminDotButton';
 
@@ -454,7 +484,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
       ? DOC_PAGES[currentDocIndex + 1]
       : null;
 
-  const isComponentDoc = ['tokens', 'buttons', 'cards', 'effects', 'controls'].includes(activeDoc);
+  const isComponentDoc = ['tokens', 'logo', 'buttons', 'cards', 'effects', 'controls'].includes(activeDoc);
   const isAgentDoc = ['core', 'addons'].includes(activeDoc);
 
   const renderStatusCardsGrid = (variant: 'sheen' | 'perimeter' = 'sheen') => {
@@ -1277,6 +1307,65 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                           </Text>
                           <Text size="xs" c="dimmed">
                             辅助标注与元数据（12px）：用于时间戳、次级说明与键盘快捷键提示。
+                          </Text>
+                        </Stack>
+                      </DocPreview>
+                    </DocSection>
+                  </>
+                )}
+
+                {/* 2.5 品牌点阵 Logo */}
+                {activeDoc === 'logo' && (
+                  <>
+                    <DocSection
+                      id="brand-dot-logo-variants"
+                      title="四态样式矩阵"
+                      description="支持 framed（有框 / 无框）与 accent（mono 黑白 / gold 金色）组合；无框黑白态自动跟随亮色与暗色主题语义令牌。"
+                    >
+                      <DocPreview code={CODE_SNIPPETS.brandDotLogo} dotted>
+                        <Group gap="xl" wrap="wrap" justify="center">
+                          {[
+                            { title: '有框 · 黑白', framed: true, accent: 'mono' as const },
+                            { title: '有框 · 金色', framed: true, accent: 'gold' as const },
+                            { title: '无框 · 跟随主题', framed: false, accent: 'mono' as const },
+                            { title: '无框 · 金色', framed: false, accent: 'gold' as const },
+                          ].map((item) => (
+                            <Stack key={item.title} gap={8} align="center">
+                              <Box style={{ width: 56, height: 56 }}>
+                                <BrandDotLogo
+                                  framed={item.framed}
+                                  accent={item.accent}
+                                  className="h-full w-full"
+                                />
+                              </Box>
+                              <Text size="xs" c="dimmed">{item.title}</Text>
+                            </Stack>
+                          ))}
+                        </Group>
+                      </DocPreview>
+                    </DocSection>
+
+                    <DocSection
+                      id="brand-dot-logo-sizes"
+                      title="多尺寸无损缩放与静态 SVG"
+                      description="纯矢量 23×23 点阵绘制，从小图标到品牌大徽标均清晰锐利；非 React 场景可直接引用静态文件 /images/common/brand-dot-logo.svg。"
+                    >
+                      <DocPreview dotted>
+                        <Stack gap="lg" align="center">
+                          <Group gap="xl" wrap="wrap" justify="center" align="flex-end">
+                            {[24, 32, 48, 64, 96].map((sz) => (
+                              <Stack key={sz} gap={6} align="center">
+                                <Box style={{ width: sz, height: sz }}>
+                                  <BrandDotLogo className="h-full w-full" />
+                                </Box>
+                                <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace', fontSize: 11 }}>
+                                  {sz}px
+                                </Text>
+                              </Stack>
+                            ))}
+                          </Group>
+                          <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace' }}>
+                            静态矢量路径：/images/common/brand-dot-logo.svg
                           </Text>
                         </Stack>
                       </DocPreview>

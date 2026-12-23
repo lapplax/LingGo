@@ -224,7 +224,7 @@ export function resolveAllowedCommands(
     commands.push({
       name: 'test',
       cmd: 'node',
-      args: ['--test', 'scripts/runtime-bridge.test.mjs', 'scripts/linggo.test.mjs', 'scripts/linggo-mcp.test.mjs', 'scripts/linggo-server.test.mjs'],
+      args: ['--test', 'scripts/runtime-bridge.test.mjs', 'scripts/linggo.test.mjs', 'scripts/linggo-mcp.test.mjs', 'scripts/linggo-server.test.mjs', 'scripts/dot-logo-tool.test.mjs'],
     });
   }
 
