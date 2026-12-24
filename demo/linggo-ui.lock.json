@@ -2,20 +2,20 @@
   "name": "linggo-ui",
   "version": "1.7.0",
   "tag": "1.7.0",
-  "commit": "e7fec40977c629f2a3e073590fd9a50d5b97fdfc",
-  "syncedAt": "2026-12-23T10:10:40.799Z",
+  "commit": "1f30bfb10263bbd87ce102c8adb865d0afd6e02a",
+  "syncedAt": "2026-12-24T06:57:08.054Z",
   "sha256": {
     "src/components/linggo/LingGoDotWipeOverlay.tsx": "57fd5f6ba0494b4d0d2cf05c44e21ff15d51692e8d0db3753ce665ece341fe2f",
-    "src/app/tokens.css": "effd08a579e84e1a43a70a622e24a85bd3f1384924e5bc40dcceb4c3bd420a92",
+    "src/app/tokens.css": "113738a3255b43b76573351f888a0124c62d9616bb8605b042fd6bddaa643ed2",
     "src/components/admin/AdminDotArrowIcon.tsx": "46be2ff22f933ef80f984162141ca3ee27ad315c00b31f500d95b1d5f4e0bd28",
-    "src/components/admin/AdminDotButton.tsx": "d171fbab3772ef5d1470839ec22e7b7f0b75881cfed7adae24303997f11dc1aa",
+    "src/components/admin/AdminDotButton.tsx": "b18fe9130c58d61733819d7115925b6043d6e0c44658b89182f215e254276da7",
     "src/components/common/DotMatrixLoading.tsx": "e438b51ae4520f596c11b85690289207b43c06aab3650cb90e8398e448690d5d",
     "public/images/common/logo-mark.png": "57f85ab6498ce858298a29665e7b477efda63d41b416764093538c7e9c3d6911",
-    "src/app/mantine-overrides.css": "40c51d36e3e7e70e5d1dbf4ef5eb68e189e9d60dffbafe335099888369ed3c68",
+    "src/app/mantine-overrides.css": "b020524b6d609223de86c45e972af6823032f03445be2264b3bdffbc8f463ecc",
     "src/app/globals-custom.css": "d9f0dfd1579353190d9f1781cf8a28ceaee10fe26d4655fa5e361bd6fef03e58",
-    "src/components/admin/AdminThemeProvider.tsx": "05250126916162020b673b54b4dd46c13b26919081223204f3a130f3e6645dc7",
+    "src/components/admin/AdminThemeProvider.tsx": "ac291931ddd9905266426ea279894cb4454eaab26d545593ae77a45077f2d07a",
     "src/components/admin/AdminThemeToggle.tsx": "2c0693e2b8b1d10d0c48351562db445bea718612cb17b98947d653f0888715a5",
-    "src/components/common/BrandDotLogo.tsx": "312e61889c1fe0cf6aded37325710a5b1d34706196c60fc5391c46ad49b6e0cc",
+    "src/components/common/BrandDotLogo.tsx": "e6588df173cd8baf9fdc4d3b78e1802688e6cc53a1061378cdfcae952ef591aa",
     "public/images/common/brand-dot-logo.svg": "9aa94643c4793be541bd61feca1cba08da27a4b4df09077f1d7ebe613bd9a50b"
   }
 }
