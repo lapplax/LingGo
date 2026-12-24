@@ -8,8 +8,8 @@ export interface AdminDotButtonProps
   children: React.ReactNode;
   /** 箭头与点阵扫光方向：left（返回/从右向左）、right（进入/从左向右）、none（无箭头） */
   direction?: 'left' | 'right' | 'none';
-  /** 语义色调：default（标准）、fresh（待初始化琥珀高亮）、archived（已归档弱化只读） */
-  tone?: 'default' | 'fresh' | 'archived';
+  /** 语义色调：default（标准）、subtle（次级轻量）、fresh（待初始化琥珀高亮）、archived（已归档弱化只读） */
+  tone?: 'default' | 'subtle' | 'fresh' | 'archived';
   /** 尺寸：sm（32px）或 md（36px，默认） */
   size?: 'sm' | 'md';
   /** 是否撑满容器宽度 */
@@ -39,11 +39,13 @@ export default function AdminDotButton({
   const isDisabled = disabled || loading;
   const dirClass = direction === 'left' ? 'bbg-dot-btn--left' : 'bbg-dot-btn--right';
   const toneClass =
-    tone === 'fresh'
-      ? 'bbg-dot-btn--fresh'
-      : tone === 'archived'
-        ? 'bbg-dot-btn--archived'
-        : '';
+    tone === 'subtle'
+      ? 'bbg-dot-btn--subtle'
+      : tone === 'fresh'
+        ? 'bbg-dot-btn--fresh'
+        : tone === 'archived'
+          ? 'bbg-dot-btn--archived'
+          : '';
   const sizeClass = size === 'sm' ? 'bbg-dot-btn--sm' : '';
   const widthClass = fullWidth ? 'bbg-dot-btn--full' : '';
 

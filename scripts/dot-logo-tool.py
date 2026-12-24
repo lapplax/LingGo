@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -288,15 +289,12 @@ export default function {name}({{
   accent = "mono",
   label = "{label_escaped}",
 }}: {props_name}) {{
-  const litFill =
-    accent === "gold"
-      ? "{gold_color}"
-      : framed
-        ? "{lit_color}"
-        : "var(--bbg-text, #171716)";
-  const unlitFill = framed
-    ? "{unlit_color}"
-    : "var(--bbg-border, #d4d4d1)";
+  const isGold = accent === "gold";
+  const litFill = isGold ? "{gold_color}" : "var(--bbg-text, #171716)";
+  const unlitFill =
+    isGold && framed ? "{unlit_color}" : "var(--bbg-border, #d4d4d1)";
+  const frameFill = isGold ? "#141413" : "var(--bbg-surface, #ffffff)";
+  const frameStroke = isGold ? "#2e2e2b" : "var(--bbg-border, #e5e5e2)";
 
   return (
     <svg
@@ -313,8 +311,8 @@ export default function {name}({{
           width="93.75"
           height="93.75"
           rx="21.875"
-          fill="#141413"
-          stroke="#2e2e2b"
+          fill={{frameFill}}
+          stroke={{frameStroke}}
           strokeWidth="4.6875"
         />
       )}}
@@ -519,6 +517,7 @@ def sample_grid(
     n: int,
     margin_cells: float,
     threshold: float,
+    preserve_slits: bool = True,
 ) -> list[str]:
     np, _, _ = _require_imaging()
     h, w = full_mask.shape
@@ -536,24 +535,148 @@ def sample_grid(
     x_start = (n - 1) / 2.0 - (b_cols - 1) / 2.0
     y_start = (n - 1) / 2.0 - (b_rows - 1) / 2.0
 
+    v_slit = np.zeros((h, w), dtype=bool)
+    h_slit = np.zeros((h, w), dtype=bool)
+    best_dx = 0.0
+    best_dy = 0.0
+
+    if preserve_slits:
+        max_gap = max(2, int(round(scale * 1.15)))
+        min_len = max(3, int(math.ceil(scale * 1.5)))
+        v_raw = np.zeros((h, w), dtype=bool)
+        h_raw = np.zeros((h, w), dtype=bool)
+        for y in range(y0, y1 + 1):
+            x = x0
+            while x <= x1:
+                if not full_mask[y, x]:
+                    xs = x
+                    while x <= x1 and not full_mask[y, x]:
+                        x += 1
+                    xe = x - 1
+                    if xs > x0 and xe < x1 and full_mask[y, xs - 1] and full_mask[y, xe + 1] and (xe - xs + 1) <= max_gap:
+                        v_raw[y, xs : xe + 1] = True
+                else:
+                    x += 1
+        for x in range(x0, x1 + 1):
+            y = y0
+            while y <= y1:
+                if not full_mask[y, x]:
+                    ys = y
+                    while y <= y1 and not full_mask[y, x]:
+                        y += 1
+                    ye = y - 1
+                    if ys > y0 and ye < y1 and full_mask[ys - 1, x] and full_mask[ye + 1, x] and (ye - ys + 1) <= max_gap:
+                        h_raw[ys : ye + 1, x] = True
+                else:
+                    y += 1
+        for x in range(x0, x1 + 1):
+            y = y0
+            while y <= y1:
+                if v_raw[y, x]:
+                    ys = y
+                    while y <= y1 and v_raw[y, x]:
+                        y += 1
+                    if (y - ys) >= min_len:
+                        v_slit[ys:y, x] = True
+                else:
+                    y += 1
+        for y in range(y0, y1 + 1):
+            x = x0
+            while x <= x1:
+                if h_raw[y, x]:
+                    xs = x
+                    while x <= x1 and h_raw[y, x]:
+                        x += 1
+                    if (x - xs) >= min_len:
+                        h_slit[y, xs:x] = True
+                else:
+                    x += 1
+
+        shifts = [(-0.25 + 0.125 * i) * scale for i in range(5)]
+        best_score_x = -1e9
+        for dx in shifts:
+            sc = 0.0
+            for gy in range(n):
+                iyc = int(round(y0 + (gy - y_start) * scale))
+                if not (0 <= iyc < h):
+                    continue
+                for gx in range(n):
+                    ixc = int(round(x0 + (gx - x_start) * scale + dx))
+                    if 0 <= ixc < w and v_slit[iyc, ixc]:
+                        sc += 1.0
+            sc -= abs(dx / scale) * 0.5
+            if sc > best_score_x:
+                best_score_x, best_dx = sc, dx
+
+        best_score_y = -1e9
+        for dy in shifts:
+            sc = 0.0
+            for gy in range(n):
+                iyc = int(round(y0 + (gy - y_start) * scale + dy))
+                if not (0 <= iyc < h):
+                    continue
+                for gx in range(n):
+                    ixc = int(round(x0 + (gx - x_start) * scale + best_dx))
+                    if 0 <= ixc < w and h_slit[iyc, ixc]:
+                        sc += 1.0
+            sc -= abs(dy / scale) * 0.5
+            if sc > best_score_y:
+                best_score_y, best_dy = sc, dy
+
+    # 二维高斯中心加权 7x7 采样核（sigma=0.28）：优先采样圆点中心，抑制相邻笔画边缘渗入小弯勾空腔
+    gauss_sigma = 0.28
+    gauss_w = [
+        [
+            math.exp(-((kx / 6.0 - 0.5) ** 2 + (ky / 6.0 - 0.5) ** 2) / (2.0 * gauss_sigma * gauss_sigma))
+            for kx in range(7)
+        ]
+        for ky in range(7)
+    ]
+    gauss_sum = sum(sum(row_w) for row_w in gauss_w)
+
     rows: list[str] = []
     for gy in range(n):
         chars: list[str] = []
-        sy_center = y0 + (gy - y_start) * scale
+        sy_center = y0 + (gy - y_start) * scale + best_dy
         sy_vals = np.linspace(sy_center - 0.45 * scale, sy_center + 0.45 * scale, 7)
         for gx in range(n):
-            sx_center = x0 + (gx - x_start) * scale
+            sx_center = x0 + (gx - x_start) * scale + best_dx
             sx_vals = np.linspace(sx_center - 0.45 * scale, sx_center + 0.45 * scale, 7)
-            hits = 0
-            total = 0
-            for sy in sy_vals:
+            w_hits = 0.0
+            v_slit_rows = 0
+            v_bg_rows = 0
+            h_slit_cols = [False] * 7
+            h_bg_cols = [False] * 7
+            for ky, sy in enumerate(sy_vals):
                 iy = int(round(sy))
-                for sx in sx_vals:
+                row_has_vslit = False
+                row_has_bg = False
+                for kx, sx in enumerate(sx_vals):
                     ix = int(round(sx))
-                    total += 1
-                    if 0 <= iy < h and 0 <= ix < w and full_mask[iy, ix]:
-                        hits += 1
-            chars.append("#" if (hits / max(total, 1)) >= threshold else ".")
+                    if 0 <= iy < h and 0 <= ix < w:
+                        if full_mask[iy, ix]:
+                            w_hits += gauss_w[ky][kx]
+                        elif preserve_slits:
+                            if 1 <= kx <= 5:
+                                row_has_bg = True
+                            if 1 <= ky <= 5:
+                                h_bg_cols[kx] = True
+                        if preserve_slits:
+                            if 1 <= kx <= 5 and v_slit[iy, ix]:
+                                row_has_vslit = True
+                            if 1 <= ky <= 5 and h_slit[iy, ix]:
+                                h_slit_cols[kx] = True
+                if row_has_vslit:
+                    v_slit_rows += 1
+                if row_has_bg:
+                    v_bg_rows += 1
+            on = (w_hits / gauss_sum) >= threshold
+            if preserve_slits and on:
+                if (v_slit_rows >= 2 and v_bg_rows >= 5) or (
+                    sum(1 for v in h_slit_cols if v) >= 2 and sum(1 for v in h_bg_cols if v) >= 5
+                ):
+                    on = False
+            chars.append("#" if on else ".")
         rows.append("".join(chars))
     return rows
 
@@ -720,7 +843,7 @@ def cmd_sample(args: argparse.Namespace) -> dict[str, Any]:
     preview_entries: list[tuple[str, list[str], dict[str, float]]] = []
 
     for n in grids:
-        rows = sample_grid(full_mask, bbox, n, args.margin, args.threshold)
+        rows = sample_grid(full_mask, bbox, n, args.margin, args.threshold, preserve_slits=not args.no_preserve_slits)
         metrics = eval_matrix_against_mask(rows, tight_mask)
         geom = resolve_geometry(n, args.pad, args.lit_ratio, args.unlit_ratio)
 
@@ -918,6 +1041,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sample.add_argument("--alpha-threshold", type=int, default=100, help="透明度阈值（默认 >100）")
     p_sample.add_argument("--threshold", type=float, default=0.41, help="7x7 子格面积占比点亮阈值（默认 0.41）")
     p_sample.add_argument("--margin", type=float, default=1.0, help="外围留白格数（默认 1.0）")
+    p_sample.add_argument("--no-preserve-slits", action="store_true", help="关闭内部窄缝自动保通与子像素对齐（回退原始 7x7 面积采样）")
     p_sample.add_argument("--crop", default=None, help="手动限定前景区域 x0,y0,x1,y1（例如去掉外圈只保留主体）")
     p_sample.add_argument("--pad", type=float, default=None, help="自定义 INNER_PAD（默认按 N 自动匹配 LingGo 规范）")
     p_sample.add_argument("--lit-ratio", type=float, default=0.425, help="亮点半径相对步长比例（默认 0.425）")

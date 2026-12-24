@@ -12,6 +12,9 @@
   --bbg-mtai-primary-bg: #363633;
   --bbg-mtai-primary-hover: #242422;
   --bbg-mtai-primary-fg: #fafafa;
+  --mantine-primary-color-filled: var(--bbg-mtai-primary-bg);
+  --mantine-primary-color-filled-hover: var(--bbg-mtai-primary-hover);
+  --mantine-primary-color-contrast: var(--bbg-mtai-primary-fg);
   --bbg-mtai-light-bg: rgba(23, 23, 22, 0.07);
   --bbg-mtai-light-hover: rgba(23, 23, 22, 0.13);
   --bbg-mtai-light-fg: #171716;
@@ -198,6 +201,9 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   --bbg-mtai-primary-bg: #2563eb;
   --bbg-mtai-primary-hover: #1d4ed8;
   --bbg-mtai-primary-fg: #ffffff;
+  --mantine-primary-color-filled: var(--bbg-mtai-primary-bg);
+  --mantine-primary-color-filled-hover: var(--bbg-mtai-primary-hover);
+  --mantine-primary-color-contrast: var(--bbg-mtai-primary-fg);
   --bbg-mtai-light-bg: rgba(37, 99, 235, 0.1);
   --bbg-mtai-light-hover: rgba(37, 99, 235, 0.16);
   --bbg-mtai-light-fg: #1d4ed8;
@@ -243,6 +249,9 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   --bbg-mtai-primary-bg: #f5f5f3;
   --bbg-mtai-primary-hover: #e2e2de;
   --bbg-mtai-primary-fg: #141413;
+  --mantine-primary-color-filled: var(--bbg-mtai-primary-bg);
+  --mantine-primary-color-filled-hover: var(--bbg-mtai-primary-hover);
+  --mantine-primary-color-contrast: var(--bbg-mtai-primary-fg);
   --bbg-mtai-light-bg: rgba(255, 255, 255, 0.09);
   --bbg-mtai-light-hover: rgba(255, 255, 255, 0.15);
   --bbg-mtai-light-fg: #f5f5f3;
@@ -598,6 +607,9 @@ body.bbg-admin-body .border-\[\#dfd6be\] {
   --bbg-mtai-primary-bg: #3b82f6;
   --bbg-mtai-primary-hover: #2563eb;
   --bbg-mtai-primary-fg: #ffffff;
+  --mantine-primary-color-filled: var(--bbg-mtai-primary-bg);
+  --mantine-primary-color-filled-hover: var(--bbg-mtai-primary-hover);
+  --mantine-primary-color-contrast: var(--bbg-mtai-primary-fg);
   --bbg-mtai-light-bg: rgba(59, 130, 246, 0.16);
   --bbg-mtai-light-hover: rgba(59, 130, 246, 0.24);
   --bbg-mtai-light-fg: #93c5fd;

@@ -24,6 +24,7 @@ const sharedComponents = {
   Button: {
     defaultProps: {
       fw: 600,
+      variant: 'filled',
     },
   },
   Modal: {

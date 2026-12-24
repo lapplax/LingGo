@@ -36,6 +36,7 @@ import AdminDotArrowIcon from '@/components/admin/AdminDotArrowIcon';
 import AdminDotButton from '@/components/admin/AdminDotButton';
 import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
 import BrandDotLogo from '@/components/common/BrandDotLogo';
+import DotLogoWorkbench from '@/components/DotLogoWorkbench';
 import LingGoDrawer from '@/components/linggo/LingGoDrawer';
 import {
   DotMatrixInlineLoader,
@@ -171,8 +172,10 @@ const DOC_PAGES: DocPageMeta[] = [
     cliLabel: 'ui-tokens',
     cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
     toc: [
+      { id: 'brand-dot-logo-workbench', label: '在线转点阵体验台' },
       { id: 'brand-dot-logo-variants', label: '四态样式矩阵' },
       { id: 'brand-dot-logo-sizes', label: '多尺寸与静态资源' },
+      { id: 'brand-dot-logo-workflow', label: 'CLI 工具与 Skill 规范' },
     ],
   },
   {
@@ -442,13 +445,22 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
     window.dispatchEvent(new CustomEvent(OPEN_LINGGO_EVENT));
   };
 
+  const getScrollStorageKey = useCallback((urlKey: string) => `linggo_demo_scroll_v1:${urlKey}`, []);
+
   const openLanding = useCallback(() => {
     setViewMode('landing');
-    if (typeof window !== 'undefined' && window.location.search) {
-      window.history.pushState({ doc: null }, '', '/');
+    if (typeof window !== 'undefined') {
+      if (window.location.search) {
+        window.history.pushState({ doc: null }, '', '/');
+      }
+      try {
+        window.sessionStorage.setItem(getScrollStorageKey('/'), '0');
+      } catch {
+        // ignore storage errors
+      }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [getScrollStorageKey]);
 
   const openDoc = useCallback((id: DocId) => {
     setActiveDoc(id);
@@ -458,9 +470,14 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
         window.history.pushState({ doc: id }, '', nextUrl);
       }
+      try {
+        window.sessionStorage.setItem(getScrollStorageKey(nextUrl), '0');
+      } catch {
+        // ignore storage errors
+      }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [getScrollStorageKey]);
 
   useEffect(() => {
     const syncFromLocation = () => {
@@ -475,6 +492,76 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
     window.addEventListener('popstate', syncFromLocation);
     return () => window.removeEventListener('popstate', syncFromLocation);
   }, []);
+
+  // 刷新页面时恢复当前路由的滚动位置，并持续记录当前页面的滚动高度
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentUrlKey = `${window.location.pathname}${window.location.search}`;
+    const storageKey = getScrollStorageKey(currentUrlKey);
+
+    let savedY = 0;
+    try {
+      const raw = window.sessionStorage.getItem(storageKey);
+      const parsed = raw ? Number(raw) : 0;
+      if (Number.isFinite(parsed) && parsed > 0) savedY = parsed;
+    } catch {
+      // ignore storage errors
+    }
+
+    let userInteracted = false;
+    const markInteracted = () => {
+      userInteracted = true;
+    };
+    const restoreTimers: number[] = [];
+
+    if (savedY > 0) {
+      window.addEventListener('wheel', markInteracted, { passive: true, once: true });
+      window.addEventListener('touchstart', markInteracted, { passive: true, once: true });
+      const applyRestore = () => {
+        if (!userInteracted) {
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+        }
+      };
+      const raf = window.requestAnimationFrame(applyRestore);
+      restoreTimers.push(window.setTimeout(applyRestore, 90));
+      restoreTimers.push(window.setTimeout(applyRestore, 220));
+      restoreTimers.push(raf);
+    }
+
+    let rafId: number | null = null;
+    const saveScroll = () => {
+      const key = getScrollStorageKey(`${window.location.pathname}${window.location.search}`);
+      try {
+        window.sessionStorage.setItem(key, String(Math.round(window.scrollY)));
+      } catch {
+        // ignore storage errors
+      }
+    };
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        saveScroll();
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', saveScroll);
+    window.addEventListener('beforeunload', saveScroll);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      for (const id of restoreTimers) {
+        window.clearTimeout(id);
+        window.cancelAnimationFrame(id);
+      }
+      window.removeEventListener('wheel', markInteracted);
+      window.removeEventListener('touchstart', markInteracted);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', saveScroll);
+      window.removeEventListener('beforeunload', saveScroll);
+    };
+  }, [getScrollStorageKey]);
 
   const currentDocIndex = DOC_PAGES.findIndex((p) => p.id === activeDoc);
   const currentDoc = DOC_PAGES[currentDocIndex] ?? DOC_PAGES[0];
@@ -1318,6 +1405,14 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                 {activeDoc === 'logo' && (
                   <>
                     <DocSection
+                      id="brand-dot-logo-workbench"
+                      title="在线转点阵体验台"
+                      description="上传任意品牌 Logo（PNG / WebP / JPG / SVG），在浏览器本地完成 7×7 面积采样、点击精修窄缝、浅深双底多尺寸验收，并一键导出标准 SVG 与零依赖 TSX。"
+                    >
+                      <DotLogoWorkbench />
+                    </DocSection>
+
+                    <DocSection
                       id="brand-dot-logo-variants"
                       title="四态样式矩阵"
                       description="支持 framed（有框 / 无框）与 accent（mono 黑白 / gold 金色）组合；无框黑白态自动跟随亮色与暗色主题语义令牌。"
@@ -1370,6 +1465,58 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                         </Stack>
                       </DocPreview>
                     </DocSection>
+
+                    <DocSection
+                      id="brand-dot-logo-workflow"
+                      title="CLI 工具与 Skill 制作规范"
+                      description="配套脚本 scripts/dot-logo-tool.py 与 skills/dot-matrix-logo/SKILL.md，适合需要量化 IoU / Dice 复评与细缝侦测的严谨生产还原流程。"
+                    >
+                      <Stack gap="md">
+                        <Stack gap="xs">
+                          <CliCopyBar
+                            label="1. 采样"
+                            command="python3 scripts/dot-logo-tool.py sample ui/assets/logo-mark.png --grids 15,19,21,23 --out-dir /tmp/dot-work"
+                          />
+                          <CliCopyBar
+                            label="2. 复评"
+                            command="python3 scripts/dot-logo-tool.py eval ui/assets/logo-mark.png /tmp/dot-work/grid_23.txt --out /tmp/dot-work/eval.png"
+                          />
+                          <CliCopyBar
+                            label="3. 导出"
+                            command='python3 scripts/dot-logo-tool.py emit /tmp/dot-work/grid_23.txt --svg ui/assets/brand-dot-logo.svg --tsx ui/components/BrandDotLogo.tsx --name BrandDotLogo --label "BBGame Logo"'
+                          />
+                        </Stack>
+
+                        <Box className="docs-table-wrap">
+                          <Table horizontalSpacing="md" verticalSpacing="xs">
+                            <Table.Thead>
+                              <Table.Tr>
+                                <Table.Th>网格阶数 N</Table.Th>
+                                <Table.Th>默认边距</Table.Th>
+                                <Table.Th>亮点 / 底纹半径比</Table.Th>
+                                <Table.Th>适用场景</Table.Th>
+                              </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                              {[
+                                { n: '≤ 13', pad: '12.5', ratio: '0.425 / 0.175', use: '粗颗粒点阵符号、极简几何徽标' },
+                                { n: '15 ~ 17', pad: '10.0', ratio: '0.425 / 0.155', use: '中等复杂度图形、无多条细缝字标' },
+                                { n: '18 ~ 19', pad: '9.5', ratio: '0.425 / 0.155', use: '平衡颗粒感与造型精度' },
+                                { n: '20 ~ 21', pad: '9.2', ratio: '0.425 / 0.150', use: '带单条细缝与双内孔的字母标志' },
+                                { n: '≥ 22（推荐 23）', pad: '8.8', ratio: '0.425 / 0.150', use: '高还原复杂轮廓、多条细缝、精确柱宽比' },
+                              ].map((row) => (
+                                <Table.Tr key={row.n}>
+                                  <Table.Td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{row.n}</Table.Td>
+                                  <Table.Td style={{ fontFamily: 'monospace' }}>{row.pad}</Table.Td>
+                                  <Table.Td style={{ fontFamily: 'monospace' }}>{row.ratio}</Table.Td>
+                                  <Table.Td>{row.use}</Table.Td>
+                                </Table.Tr>
+                              ))}
+                            </Table.Tbody>
+                          </Table>
+                        </Box>
+                      </Stack>
+                    </DocSection>
                   </>
                 )}
 
@@ -1385,6 +1532,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                         <Stack gap="md" align="center">
                           <Group gap="sm" wrap="wrap" justify="center">
                             <AdminDotButton direction="right">进入管理</AdminDotButton>
+                            <AdminDotButton direction="none" tone="subtle">次级轻量操作</AdminDotButton>
                             <AdminDotButton direction="right" tone="fresh">开始搭建</AdminDotButton>
                             <AdminDotButton direction="right" tone="archived">进入只读工作台</AdminDotButton>
                           </Group>

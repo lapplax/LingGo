@@ -85,15 +85,12 @@ export default function BrandDotLogo({
   accent = "mono",
   label = "BBGame Logo",
 }: BrandDotLogoProps) {
-  const litFill =
-    accent === "gold"
-      ? "#f6ce18"
-      : framed
-        ? "#f5f5f3"
-        : "var(--bbg-text, #171716)";
-  const unlitFill = framed
-    ? "#30302d"
-    : "var(--bbg-border, #d4d4d1)";
+  const isGold = accent === "gold";
+  const litFill = isGold ? "#f6ce18" : "var(--bbg-text, #171716)";
+  const unlitFill =
+    isGold && framed ? "#30302d" : "var(--bbg-border, #d4d4d1)";
+  const frameFill = isGold ? "#141413" : "var(--bbg-surface, #ffffff)";
+  const frameStroke = isGold ? "#2e2e2b" : "var(--bbg-border, #e5e5e2)";
 
   return (
     <svg
@@ -110,8 +107,8 @@ export default function BrandDotLogo({
           width="93.75"
           height="93.75"
           rx="21.875"
-          fill="#141413"
-          stroke="#2e2e2b"
+          fill={frameFill}
+          stroke={frameStroke}
           strokeWidth="4.6875"
         />
       )}
