@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 530" width="920" height="530" role="img" aria-label="LingGo v1.8 可插拔骨架与扩展槽总览">
+  <defs>
+    <style>
+      .t-title { font: 700 18px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .t-sub { font: 400 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .t-sec { font: 700 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #334155; }
+      .t-card { font: 700 14px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .t-body { font: 400 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .t-code { font: 600 12px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1d4ed8; }
+      .t-pill { font: 600 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="920" height="530" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="t-title">LingGo v1.8 可插拔骨架总览</text>
+  <text x="28" y="56" class="t-sub">前后端彻底解耦：两种接入方式共享同一套服务端与运行时底座，3 条扩展槽对双方均为按需选配</text>
+
+  <!-- Layer 1: Host Access -->
+  <text x="28" y="88" class="t-sec">① 宿主接入层（按需装配，二选一即可）</text>
+  <text x="892" y="88" text-anchor="end" class="t-sub">唯一区别：是否使用官方抽屉 UI 与默认路由</text>
+
+  <rect x="28" y="100" width="420" height="78" rx="10" fill="#f8fafc" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="44" y="124" class="t-card">标准宿主（开箱即用）</text>
+  <rect x="242" y="109" width="190" height="22" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="337" y="124" text-anchor="middle" class="t-code">core + production-starter</text>
+  <text x="44" y="148" class="t-body">落盘官方抽屉 UI、SettingsModal 与 9 组默认 Next.js API 路由</text>
+  <text x="44" y="166" class="t-body">零改造即可上线，需要时同样可插拔下方的 U1 / U2 / U3</text>
+
+  <rect x="472" y="100" width="420" height="78" rx="10" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="488" y="124" class="t-card">重宿主（纯无头自定义）</text>
+  <rect x="752" y="109" width="124" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="814" y="124" text-anchor="middle" class="t-code">linggo add server</text>
+  <text x="488" y="148" class="t-body">只拉服务端骨架，不落盘抽屉 UI；保留宿主自有界面与自定义路由</text>
+  <text x="488" y="166" class="t-body">可选加装 linggo.config.json 声明自定义目录以通过生产校验</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="238" y1="178" x2="238" y2="212" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="682" y1="178" x2="682" y2="212" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+  <!-- Layer 2: 3 Generic Slots (ALL Optional) -->
+  <text x="28" y="206" class="t-sec">② 3 条通用扩展槽（全部按需选配，标准宿主与重宿主均可使用、均不强制）</text>
+
+  <rect x="28" y="218" width="276" height="76" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="44" y="242" class="t-card">U1 上下文槽</text>
+  <rect x="240" y="226" width="50" height="20" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="265" y="240" text-anchor="middle" class="t-pill" fill="#1d4ed8">可选</text>
+  <text x="44" y="264" class="t-code">&lt;TExtras&gt; + meta 透传</text>
+  <text x="44" y="282" class="t-body">透传设备、租户或自定义扩展字段</text>
+
+  <rect x="322" y="218" width="276" height="76" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="338" y="242" class="t-card">U2 中间件与原子原语</text>
+  <rect x="534" y="226" width="50" height="20" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="559" y="240" text-anchor="middle" class="t-pill" fill="#1d4ed8">可选</text>
+  <text x="338" y="264" class="t-code">use() + guards 原子组合</text>
+  <text x="338" y="282" class="t-body">在抢占数据库前拦截或自定义编排</text>
+
+  <rect x="616" y="218" width="276" height="76" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="632" y="242" class="t-card">U3 官方可选插件</text>
+  <rect x="828" y="226" width="50" height="20" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="853" y="240" text-anchor="middle" class="t-pill" fill="#1d4ed8">可选</text>
+  <text x="632" y="264" class="t-code">tool-loopback / pi-runner</text>
+  <text x="632" y="282" class="t-body">独立分发不进默认导出，零路径冲突</text>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="460" y1="294" x2="460" y2="314" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- Layer 3: Server Skeleton -->
+  <rect x="28" y="314" width="864" height="84" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+  <text x="44" y="338" class="t-card">③ 服务端骨架  <tspan class="t-code">server</tspan></text>
+  <text x="876" y="338" text-anchor="end" class="t-sub">零 UI / 零 Mantine 依赖 · 仅依赖 core-runtime + zod</text>
+
+  <rect x="44" y="352" width="196" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="142" y="372" text-anchor="middle" class="t-body">鉴权与多租户 scope 隔离</text>
+
+  <rect x="252" y="352" width="196" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="350" y="372" text-anchor="middle" class="t-body">并发抢占锁与请求幂等</text>
+
+  <rect x="460" y="352" width="204" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="562" y="372" text-anchor="middle" class="t-body">高危确认防重与崩溃恢复</text>
+
+  <rect x="676" y="352" width="200" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="776" y="372" text-anchor="middle" class="t-body">受控配置乐观锁与用量脱敏</text>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="330" y1="398" x2="330" y2="418" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="740" y1="398" x2="740" y2="418" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- Layer 4: Core Runtime (Left) + MySQL Storage (Right) -->
+  <rect x="28" y="418" width="576" height="86" rx="10" fill="#f8fafc" stroke="#059669" stroke-width="1.5"/>
+  <text x="44" y="442" class="t-card">④ 纯运行时内核  <tspan class="t-code">core-runtime</tspan></text>
+  <text x="588" y="442" text-anchor="end" class="t-sub">Wave 1 内存与协议性能底座</text>
+
+  <rect x="44" y="456" width="168" height="34" rx="6" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="128" y="477" text-anchor="middle" class="t-body">C1 图片 LRU + 去重</text>
+
+  <rect x="224" y="456" width="172" height="34" rx="6" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="310" y="477" text-anchor="middle" class="t-body">C2 O(N) 上下文裁剪</text>
+
+  <rect x="408" y="456" width="180" height="34" rx="6" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="498" y="477" text-anchor="middle" class="t-body">C3 seq / 0-SQL 重连流</text>
+
+  <rect x="620" y="418" width="272" height="86" rx="10" fill="#f8fafc" stroke="#059669" stroke-width="1.5"/>
+  <text x="636" y="442" class="t-card">④ MySQL / Prisma 存储层</text>
+  <text x="876" y="442" text-anchor="end" class="t-sub">4 / 6 表</text>
+  <rect x="636" y="456" width="240" height="34" rx="6" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="756" y="477" text-anchor="middle" class="t-body">C4 标量聚合索引 + 批量/孤儿清理</text>
+</svg>

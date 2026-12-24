@@ -183,15 +183,21 @@ export default function LingGoSettingsModal({
     ok: boolean;
     message: string;
   } | null>(null);
+  const [configVersion, setConfigVersion] = useState<number | undefined>(undefined);
+  const [approvedConnections, setApprovedConnections] = useState<
+    Array<{ id: string; label: string; allowedModels: string[] }> | null
+  >(null);
+  const [selectedConnectionId, setSelectedConnectionId] = useState('');
 
   const [usageDays, setUsageDays] = useState<'7' | '30' | 'all'>('30');
-  const [usageScope, setUsageScope] = useState<'all' | 'site'>('all');
+  const [usageScope, setUsageScope] = useState<'self' | 'workspace'>('self');
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
   const [usageSummary, setUsageSummary] = useState<LingGoUsageSummary | null>(null);
   const [usageByModel, setUsageByModel] = useState<LingGoUsageByModel[]>([]);
   const [usageDaily, setUsageDaily] = useState<LingGoUsageDailyPoint[]>([]);
   const [usageRecords, setUsageRecords] = useState<LingGoUsageRecord[]>([]);
+  const [pricingVersion, setPricingVersion] = useState<number | undefined>(undefined);
 
   const [editingPriceModel, setEditingPriceModel] = useState<string | null>(null);
   const [editInputPrice, setEditInputPrice] = useState<number | string>(0);
@@ -237,19 +243,58 @@ export default function LingGoSettingsModal({
       const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, { cache: 'no-store' });
       const json = (await res.json()) as {
         ok?: boolean;
-        config?: AgentConfigAdminView;
+        version?: number;
+        config?:
+          | (AgentConfigAdminView & { connectionId?: string })
+          | { connectionId?: string; model?: string; visionEnabled?: boolean }
+          | null;
+        approvedConnections?: Array<{ id: string; label: string; allowedModels: string[] }>;
         gatewayManagedByDeployment?: boolean;
         message?: string;
       };
-      if (!res.ok || !json.ok || !json.config) {
+      if (!res.ok || !json.ok) {
         setConfigError(json.message || '加载 AI 配置失败');
         return;
       }
+
+      setConfigVersion(typeof json.version === 'number' ? json.version : undefined);
+
+      if (Array.isArray(json.approvedConnections)) {
+        setApprovedConnections(json.approvedConnections);
+        const connId =
+          json.config?.connectionId || json.approvedConnections[0]?.id || '';
+        const matchedConn = json.approvedConnections.find((c) => c.id === connId);
+        const nextModel =
+          json.config?.model || matchedConn?.allowedModels[0] || '';
+        const nextVision = json.config?.visionEnabled ?? false;
+        setSelectedConnectionId(connId);
+        setConfigModel(nextModel);
+        setConfigVisionEnabled(nextVision);
+        setGatewayManagedByDeployment(true);
+        setConfigAdminView({
+          configured: Boolean(connId && nextModel),
+          missing: connId && nextModel ? [] : ['model'],
+          apiBaseUrl: matchedConn?.label ?? '',
+          hasApiKey: true,
+          apiKeyMasked: '受控连接密钥',
+          model: nextModel,
+          visionEnabled: nextVision,
+          source: json.config ? 'database' : 'none',
+        });
+        return;
+      }
+
+      if (!json.config) {
+        setConfigError(json.message || '加载 AI 配置失败');
+        return;
+      }
+      setApprovedConnections(null);
+      const legacyConfig = json.config as AgentConfigAdminView;
       setGatewayManagedByDeployment(Boolean(json.gatewayManagedByDeployment));
-      setConfigAdminView(json.config);
-      setConfigBaseUrl(json.config.apiBaseUrl || '');
-      setConfigModel(json.config.model || '');
-      setConfigVisionEnabled(json.config.visionEnabled);
+      setConfigAdminView(legacyConfig);
+      setConfigBaseUrl(legacyConfig.apiBaseUrl || '');
+      setConfigModel(legacyConfig.model || '');
+      setConfigVisionEnabled(legacyConfig.visionEnabled);
     } catch {
       setConfigError('网络请求失败，无法加载 AI 配置。');
     } finally {
@@ -263,7 +308,7 @@ export default function LingGoSettingsModal({
     try {
       const params = new URLSearchParams({
         days: usageDays,
-        scope: usageScope,
+        view: usageScope,
         siteId: String(activeSiteId),
       });
       const res = await fetch(`${baseApi}/usage?${params.toString()}`, {
@@ -272,7 +317,14 @@ export default function LingGoSettingsModal({
       const json = (await res.json()) as {
         ok?: boolean;
         message?: string;
-        summary?: LingGoUsageSummary;
+        dashboard?: {
+          summary?: LingGoUsageSummary | null;
+          byModel?: LingGoUsageByModel[];
+          daily?: LingGoUsageDailyPoint[];
+          records?: LingGoUsageRecord[];
+          pricingVersion?: number;
+        };
+        summary?: LingGoUsageSummary | unknown[];
         byModel?: LingGoUsageByModel[];
         daily?: LingGoUsageDailyPoint[];
         records?: LingGoUsageRecord[];
@@ -281,10 +333,23 @@ export default function LingGoSettingsModal({
         setUsageError(json.message || '加载用量数据失败');
         return;
       }
-      setUsageSummary(json.summary ?? null);
-      setUsageByModel(Array.isArray(json.byModel) ? json.byModel : []);
-      setUsageDaily(Array.isArray(json.daily) ? json.daily : []);
-      setUsageRecords(Array.isArray(json.records) ? json.records : []);
+      const dash = json.dashboard;
+      if (dash) {
+        setUsageSummary(dash.summary ?? null);
+        setUsageByModel(Array.isArray(dash.byModel) ? dash.byModel : []);
+        setUsageDaily(Array.isArray(dash.daily) ? dash.daily : []);
+        setUsageRecords(Array.isArray(dash.records) ? dash.records : []);
+        setPricingVersion(
+          typeof dash.pricingVersion === 'number' ? dash.pricingVersion : undefined
+        );
+      } else {
+        const legacySummary =
+          json.summary && !Array.isArray(json.summary) ? json.summary : null;
+        setUsageSummary(legacySummary);
+        setUsageByModel(Array.isArray(json.byModel) ? json.byModel : []);
+        setUsageDaily(Array.isArray(json.daily) ? json.daily : []);
+        setUsageRecords(Array.isArray(json.records) ? json.records : []);
+      }
     } catch {
       setUsageError('网络请求失败，无法获取用量统计。');
     } finally {
@@ -309,14 +374,22 @@ export default function LingGoSettingsModal({
     setConfigError(null);
     setConfigTestResult(null);
     try {
+      const bodyPayload = approvedConnections
+        ? {
+            connectionId: selectedConnectionId,
+            model: configModel.trim(),
+          }
+        : {
+            ...(!gatewayManagedByDeployment ? { apiBaseUrl: configBaseUrl.trim() } : {}),
+            ...(!gatewayManagedByDeployment && configApiKey.trim()
+              ? { apiKey: configApiKey.trim() }
+              : {}),
+            model: configModel.trim(),
+          };
       const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(!gatewayManagedByDeployment ? { apiBaseUrl: configBaseUrl.trim() } : {}),
-          ...(!gatewayManagedByDeployment && configApiKey.trim() ? { apiKey: configApiKey.trim() } : {}),
-          model: configModel.trim(),
-        }),
+        body: JSON.stringify(bodyPayload),
       });
       const json = (await res.json()) as { ok?: boolean; message?: string };
       setConfigTestResult({
@@ -335,33 +408,70 @@ export default function LingGoSettingsModal({
     setConfigError(null);
     setConfigSavedNotice(null);
     try {
+      const bodyPayload = approvedConnections
+        ? {
+            connectionId: selectedConnectionId,
+            model: configModel.trim(),
+            visionEnabled: configVisionEnabled,
+            ...(configVersion !== undefined ? { version: configVersion } : {}),
+          }
+        : {
+            ...(!gatewayManagedByDeployment ? { apiBaseUrl: configBaseUrl.trim() } : {}),
+            ...(!gatewayManagedByDeployment && configApiKey.trim()
+              ? { apiKey: configApiKey.trim() }
+              : {}),
+            model: configModel.trim(),
+            visionEnabled: configVisionEnabled,
+          };
       const res = await fetch(`${baseApi}/config?siteId=${activeSiteId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(!gatewayManagedByDeployment ? { apiBaseUrl: configBaseUrl.trim() } : {}),
-          ...(!gatewayManagedByDeployment && configApiKey.trim() ? { apiKey: configApiKey.trim() } : {}),
-          model: configModel.trim(),
-          visionEnabled: configVisionEnabled,
-        }),
+        body: JSON.stringify(bodyPayload),
       });
       const json = (await res.json()) as {
         ok?: boolean;
-        config?: AgentConfigAdminView;
+        version?: number;
+        config?: (AgentConfigAdminView & { connectionId?: string }) | null;
         message?: string;
       };
       if (!res.ok || !json.ok || !json.config) {
         setConfigError(json.message || '保存模型配置失败');
         return;
       }
-      setConfigAdminView(json.config);
-      onConfigSaved({
-        configured: json.config.configured,
-        missing: json.config.missing,
-        model: json.config.model || null,
-        visionEnabled: json.config.visionEnabled,
-        source: json.config.source,
-      });
+      if (typeof json.version === 'number') {
+        setConfigVersion(json.version);
+      }
+      if (approvedConnections) {
+        const nextView: AgentConfigAdminView = {
+          configured: Boolean(selectedConnectionId && configModel.trim()),
+          missing: selectedConnectionId && configModel.trim() ? [] : ['model'],
+          apiBaseUrl:
+            approvedConnections.find((c) => c.id === selectedConnectionId)?.label ?? '',
+          hasApiKey: true,
+          apiKeyMasked: '受控连接密钥',
+          model: configModel.trim(),
+          visionEnabled: configVisionEnabled,
+          source: 'database',
+        };
+        setConfigAdminView(nextView);
+        onConfigSaved({
+          configured: nextView.configured,
+          missing: nextView.missing,
+          model: nextView.model || null,
+          visionEnabled: nextView.visionEnabled,
+          source: 'database',
+        });
+      } else {
+        const legacySaved = json.config as AgentConfigAdminView;
+        setConfigAdminView(legacySaved);
+        onConfigSaved({
+          configured: legacySaved.configured,
+          missing: legacySaved.missing,
+          model: legacySaved.model || null,
+          visionEnabled: legacySaved.visionEnabled,
+          source: legacySaved.source,
+        });
+      }
       setConfigApiKey('');
       setConfigSavedNotice('配置已保存并立即生效。');
     } catch {
@@ -389,6 +499,7 @@ export default function LingGoSettingsModal({
           model,
           inputPer1M: inputVal,
           outputPer1M: outputVal,
+          ...(pricingVersion !== undefined ? { version: pricingVersion } : {}),
         }),
       });
       if (res.ok) {
@@ -643,59 +754,107 @@ export default function LingGoSettingsModal({
                       </Alert>
                     )}
 
-                    <TextInput
-                      label="API Base URL"
-                      description={gatewayManagedByDeployment ? "由部署配置管理，后台只读" : "兼容 OpenAI /v1/responses 的网关地址"}
-                      readOnly={gatewayManagedByDeployment}
-                      placeholder="https://ai.example.com/v1"
-                      required
-                      value={configBaseUrl}
-                      onChange={setConfigBaseUrl}
-                      wrapInput={(children) => (
-                        <div className="relative">
-                          {children}
-                          <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+                    {approvedConnections ? (
+                      <>
+                        <div className="space-y-1">
+                          <div className="text-xs font-medium text-[var(--bbg-text,#171716)]">
+                            已批准网关连接 <span className="text-red-500">*</span>
+                          </div>
+                          <div className="text-[11px] text-[var(--bbg-text-muted,#73736e)]">
+                            生产模式仅允许选择当前工作区已授权的连接，密钥由服务端托管
+                          </div>
+                          <Select
+                            className="w-full"
+                            value={selectedConnectionId}
+                            onChange={(nextConnId) => {
+                              setSelectedConnectionId(nextConnId);
+                              const conn = approvedConnections.find((c) => c.id === nextConnId);
+                              if (conn && !conn.allowedModels.includes(configModel)) {
+                                setConfigModel(conn.allowedModels[0] || '');
+                              }
+                            }}
+                            data={approvedConnections.map((c) => ({
+                              value: c.id,
+                              label: c.label,
+                            }))}
+                          />
                         </div>
-                      )}
-                    />
 
-                    <PasswordInput
-                      label="API Key"
-                      disabled={gatewayManagedByDeployment}
-                      description={
-                        gatewayManagedByDeployment ? "由部署 Secret 注入，后台不可修改" : configAdminView?.hasApiKey
-                          ? `当前已配置（${configAdminView.apiKeyMasked}），留空则保留原密钥`
-                          : '将私有保存于数据库，不会暴露给前台'
-                      }
-                      placeholder={
-                        configAdminView?.hasApiKey
-                          ? '留空保持原有 API Key 不变'
-                          : '请输入 API Key'
-                      }
-                      value={configApiKey}
-                      onChange={setConfigApiKey}
-                      wrapInput={(children) => (
-                        <div className="relative">
-                          {children}
-                          <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+                        <div className="space-y-1">
+                          <div className="text-xs font-medium text-[var(--bbg-text,#171716)]">
+                            默认模型名称 <span className="text-red-500">*</span>
+                          </div>
+                          <div className="text-[11px] text-[var(--bbg-text-muted,#73736e)]">
+                            仅可从该连接授权的模型白名单中选择
+                          </div>
+                          <Select
+                            className="w-full"
+                            value={configModel}
+                            onChange={setConfigModel}
+                            data={(
+                              approvedConnections.find((c) => c.id === selectedConnectionId)
+                                ?.allowedModels ?? (configModel ? [configModel] : [])
+                            ).map((m) => ({ value: m, label: m }))}
+                          />
                         </div>
-                      )}
-                    />
+                      </>
+                    ) : (
+                      <>
+                        <TextInput
+                          label="API Base URL"
+                          description={gatewayManagedByDeployment ? "由部署配置管理，后台只读" : "兼容 OpenAI /v1/responses 的网关地址"}
+                          readOnly={gatewayManagedByDeployment}
+                          placeholder="https://ai.example.com/v1"
+                          required
+                          value={configBaseUrl}
+                          onChange={setConfigBaseUrl}
+                          wrapInput={(children) => (
+                            <div className="relative">
+                              {children}
+                              <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+                            </div>
+                          )}
+                        />
 
-                    <TextInput
-                      label="默认模型名称"
-                      description="需支持 /v1/responses 与 Tool Calling"
-                      placeholder="例如 deepseek-v4.1-flash / gpt-5 / claude-sonnet-4-5"
-                      required
-                      value={configModel}
-                      onChange={setConfigModel}
-                      wrapInput={(children) => (
-                        <div className="relative">
-                          {children}
-                          <LingGoDotPerimeterOverlay radius={8} hoverOnly />
-                        </div>
-                      )}
-                    />
+                        <PasswordInput
+                          label="API Key"
+                          disabled={gatewayManagedByDeployment}
+                          description={
+                            gatewayManagedByDeployment ? "由部署 Secret 注入，后台不可修改" : configAdminView?.hasApiKey
+                              ? `当前已配置（${configAdminView.apiKeyMasked}），留空则保留原密钥`
+                              : '将私有保存于数据库，不会暴露给前台'
+                          }
+                          placeholder={
+                            configAdminView?.hasApiKey
+                              ? '留空保持原有 API Key 不变'
+                              : '请输入 API Key'
+                          }
+                          value={configApiKey}
+                          onChange={setConfigApiKey}
+                          wrapInput={(children) => (
+                            <div className="relative">
+                              {children}
+                              <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+                            </div>
+                          )}
+                        />
+
+                        <TextInput
+                          label="默认模型名称"
+                          description="需支持 /v1/responses 与 Tool Calling"
+                          placeholder="例如 deepseek-v4.1-flash / gpt-5 / claude-sonnet-4-5"
+                          required
+                          value={configModel}
+                          onChange={setConfigModel}
+                          wrapInput={(children) => (
+                            <div className="relative">
+                              {children}
+                              <LingGoDotPerimeterOverlay radius={8} hoverOnly />
+                            </div>
+                          )}
+                        />
+                      </>
+                    )}
 
                     <div className="relative rounded-xl border border-[var(--bbg-skel-card-border)] bg-[var(--bbg-skel-sub-bg)] p-3">
                       <LingGoDotPerimeterOverlay radius={12} hoverOnly />
@@ -712,7 +871,13 @@ export default function LingGoSettingsModal({
                         <Button
                               variant="default"
                           loading={configTesting}
-                          disabled={configSaving || !configBaseUrl.trim() || !configModel.trim()}
+                          disabled={
+                            configSaving ||
+                            !configModel.trim() ||
+                            (approvedConnections
+                              ? !selectedConnectionId
+                              : !configBaseUrl.trim())
+                          }
                           onClick={() => void handleTestConfig()}
                         >
                           测试连通性
@@ -720,7 +885,13 @@ export default function LingGoSettingsModal({
                         <LingGoDotPerimeterOverlay
                           radius={6}
                           hoverOnly
-                          disabled={configSaving || !configBaseUrl.trim() || !configModel.trim()}
+                          disabled={
+                            configSaving ||
+                            !configModel.trim() ||
+                            (approvedConnections
+                              ? !selectedConnectionId
+                              : !configBaseUrl.trim())
+                          }
                         />
                       </span>
                       <span className="relative inline-flex">
@@ -729,9 +900,11 @@ export default function LingGoSettingsModal({
                           loading={configSaving}
                           disabled={
                             configTesting ||
-                            !configBaseUrl.trim() ||
                             !configModel.trim() ||
-                            (!configAdminView?.hasApiKey && !configApiKey.trim())
+                            (approvedConnections
+                              ? !selectedConnectionId
+                              : !configBaseUrl.trim() ||
+                                (!configAdminView?.hasApiKey && !configApiKey.trim()))
                           }
                           onClick={() => void handleSaveConfig()}
                         >
@@ -742,9 +915,11 @@ export default function LingGoSettingsModal({
                           hoverOnly
                           disabled={
                             configTesting ||
-                            !configBaseUrl.trim() ||
                             !configModel.trim() ||
-                            (!configAdminView?.hasApiKey && !configApiKey.trim())
+                            (approvedConnections
+                              ? !selectedConnectionId
+                              : !configBaseUrl.trim() ||
+                                (!configAdminView?.hasApiKey && !configApiKey.trim()))
                           }
                         />
                       </span>
@@ -770,12 +945,12 @@ export default function LingGoSettingsModal({
                     {showScopeFilter && (
                       <SegmentedControl
                           value={usageScope}
-                        onChange={(v) => setUsageScope(v as 'all' | 'site')}
+                        onChange={(v) => setUsageScope(v as 'self' | 'workspace')}
                         data={[
-                          { label: '全部站点', value: 'all' },
+                          { label: '个人明细', value: 'self' },
                           {
-                            label: activeSiteName ? `仅当前站点` : '当前站点',
-                            value: 'site',
+                            label: activeSiteName ? `${activeSiteName} 汇总` : '工作区汇总',
+                            value: 'workspace',
                           },
                         ]}
                       />
@@ -1104,10 +1279,13 @@ export default function LingGoSettingsModal({
                   {showScopeFilter && (
                     <SegmentedControl
                       value={usageScope}
-                      onChange={(v) => setUsageScope(v as 'all' | 'site')}
+                      onChange={(v) => setUsageScope(v as 'self' | 'workspace')}
                       data={[
-                        { label: '全部站点', value: 'all' },
-                        { label: '当前站点', value: 'site' },
+                        { label: '个人明细', value: 'self' },
+                        {
+                          label: activeSiteName ? `${activeSiteName} 汇总` : '工作区汇总',
+                          value: 'workspace',
+                        },
                       ]}
                     />
                   )}
@@ -1139,7 +1317,8 @@ export default function LingGoSettingsModal({
                     </div>
                     {filteredRecords.map((rec) => {
                       const canJump =
-                        Boolean(onSelectConversation) && rec.siteId === activeSiteId;
+                        Boolean(onSelectConversation) &&
+                        String(rec.siteId) === String(activeSiteId);
                       const displayTitle = rec.userPrompt || rec.conversationTitle;
                       const titleHint =
                         rec.userPrompt && rec.userPrompt !== rec.conversationTitle

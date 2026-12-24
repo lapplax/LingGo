@@ -66,6 +66,7 @@ export interface AgentPendingActionView<TDiffLine = LingGoDiffLine> {
   errorMessage?: string | null;
   writtenToDraft?: boolean;
   preview?: AgentPendingActionPreview<TDiffLine>;
+  meta?: Record<string, unknown>;
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -88,6 +89,7 @@ export interface AgentMessageView<TDiffLine = LingGoDiffLine> {
   pendingActions: AgentPendingActionView<TDiffLine>[];
   thinking?: string;
   runStats?: AgentRunStats;
+  meta?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -208,6 +210,12 @@ export type AgentStreamEvent<
       testInteractions: boolean;
     }
   | {
+      type: 'custom';
+      event: string;
+      payload: unknown;
+      seq?: number;
+    }
+  | {
       type: 'done';
       assistantMessage: AgentMessageView<TDiffLine>;
       messages?: AgentMessageView<TDiffLine>[];
@@ -220,3 +228,10 @@ export type AgentStreamEvent<
       message: string;
       code?: string;
     };
+
+export type SequencedAgentStreamEvent<
+  TDraftSummary = object,
+  TDiffLine = LingGoDiffLine,
+> = AgentStreamEvent<TDraftSummary, TDiffLine> & {
+  seq?: number;
+};

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { AgentStreamEvent } from './types';
+import type { AgentStreamEvent, SequencedAgentStreamEvent } from './types';
 import { parseScopeIdOrThrow } from './scope';
 
 export type AgentRunStatus = 'running' | 'completed' | 'error' | 'aborted';
@@ -9,8 +9,14 @@ type ClientVerifyRequestEvent = Extract<
   { type: 'client_verify_request' }
 >;
 
+export interface ActiveRunEventEntry {
+  seq: number;
+  event: SequencedAgentStreamEvent;
+  encoded?: Uint8Array;
+}
+
 interface RunSubscriber {
-  onEvent: (event: AgentStreamEvent) => void;
+  onEvent: (event: SequencedAgentStreamEvent, encoded?: Uint8Array) => void;
   onEnd: () => void;
 }
 
@@ -24,12 +30,15 @@ export interface ActiveAgentRun {
   status: AgentRunStatus;
   abortController: AbortController;
   events: AgentStreamEvent[];
+  eventEntries: ActiveRunEventEntry[];
+  nextSeq: number;
   pendingVerifyRequests: Map<string, ClientVerifyRequestEvent>;
   subscribers: Set<RunSubscriber>;
   cleanupTimer?: ReturnType<typeof setTimeout>;
 }
 
 const FINISHED_RUN_TTL_MS = 60_000;
+const sharedTextEncoder = new TextEncoder();
 
 const globalStore = globalThis as typeof globalThis & {
   __linggoAgentRunManager?: Map<number, ActiveAgentRun>;
@@ -40,6 +49,13 @@ function getRunMap(): Map<number, ActiveAgentRun> {
     globalStore.__linggoAgentRunManager = new Map();
   }
   return globalStore.__linggoAgentRunManager;
+}
+
+function encodeStreamEntry(entry: ActiveRunEventEntry): Uint8Array {
+  if (!entry.encoded) {
+    entry.encoded = sharedTextEncoder.encode(`${JSON.stringify(entry.event)}\n`);
+  }
+  return entry.encoded;
 }
 
 export function getActiveRun(
@@ -79,6 +95,8 @@ export function createActiveRun(params: {
     status: 'running',
     abortController: new AbortController(),
     events: [],
+    eventEntries: [],
+    nextSeq: 1,
     pendingVerifyRequests: new Map(),
     subscribers: new Set(),
   };
@@ -88,26 +106,53 @@ export function createActiveRun(params: {
 }
 
 export function emitRunEvent(run: ActiveAgentRun, event: AgentStreamEvent): void {
+  let sequencedEvent: SequencedAgentStreamEvent;
+  let preEncoded: Uint8Array | undefined;
+
   if (event.type === 'client_verify_request') {
     run.pendingVerifyRequests.set(event.requestId, event);
-  } else if (event.type === 'text_delta' || event.type === 'thinking_delta') {
+  }
+
+  if (event.type === 'text_delta' || event.type === 'thinking_delta') {
+    const seq = run.nextSeq++;
+    sequencedEvent = { ...event, seq };
+    preEncoded = sharedTextEncoder.encode(`${JSON.stringify(sequencedEvent)}\n`);
+
     const last = run.events[run.events.length - 1];
     if (last && last.type === event.type) {
       last.delta += event.delta;
     } else {
       run.events.push({ ...event });
     }
+    run.eventEntries.push({ seq, event: sequencedEvent, encoded: preEncoded });
   } else {
+    const seq = run.nextSeq++;
+    sequencedEvent = { ...event, seq };
     run.events.push(event);
+    const entry: ActiveRunEventEntry = { seq, event: sequencedEvent };
+    preEncoded = encodeStreamEntry(entry);
+    run.eventEntries.push(entry);
   }
 
   for (const sub of Array.from(run.subscribers)) {
     try {
-      sub.onEvent(event);
+      sub.onEvent(sequencedEvent, preEncoded);
     } catch {
       // ignore closed subscriber
     }
   }
+}
+
+export function emitCustomRunEvent(
+  run: ActiveAgentRun,
+  event: string,
+  payload: unknown
+): void {
+  emitRunEvent(run, {
+    type: 'custom',
+    event,
+    payload,
+  });
 }
 
 export function clearPendingVerifyRequest(
@@ -119,17 +164,29 @@ export function clearPendingVerifyRequest(
 
 export function subscribeToRun(
   run: ActiveAgentRun,
-  subscriber: RunSubscriber
+  subscriber: RunSubscriber,
+  options?: { afterSeq?: number }
 ): () => void {
-  for (const event of run.events) {
+  const afterSeq =
+    typeof options?.afterSeq === 'number' && Number.isFinite(options.afterSeq) && options.afterSeq > 0
+      ? Math.floor(options.afterSeq)
+      : 0;
+
+  const replayedVerifyIds = new Set<string>();
+  for (const entry of run.eventEntries) {
+    if (entry.seq <= afterSeq) continue;
+    if (entry.event.type === 'client_verify_request') {
+      replayedVerifyIds.add(entry.event.requestId);
+    }
     try {
-      subscriber.onEvent(event);
+      subscriber.onEvent(entry.event, encodeStreamEntry(entry));
     } catch {
       return () => {};
     }
   }
 
   for (const verifyEvt of run.pendingVerifyRequests.values()) {
+    if (replayedVerifyIds.has(verifyEvt.requestId)) continue;
     try {
       subscriber.onEvent(verifyEvt);
     } catch {
@@ -214,9 +271,9 @@ export function clearActiveRun(conversationId: number): void {
 
 export function createRunNdjsonResponse(
   run: ActiveAgentRun,
-  requestSignal: AbortSignal
+  requestSignal: AbortSignal,
+  options?: { afterSeq?: number }
 ): Response {
-  const encoder = new TextEncoder();
   let unsubscribe = () => {};
   let closed = false;
 
@@ -246,19 +303,25 @@ export function createRunNdjsonResponse(
 
       requestSignal.addEventListener('abort', onClientDisconnect, { once: true });
 
-      unsubscribe = subscribeToRun(run, {
-        onEvent(event) {
-          if (closed) return;
-          try {
-            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-          } catch {
+      unsubscribe = subscribeToRun(
+        run,
+        {
+          onEvent(event, encoded) {
+            if (closed) return;
+            try {
+              controller.enqueue(
+                encoded ?? sharedTextEncoder.encode(`${JSON.stringify(event)}\n`)
+              );
+            } catch {
+              closeStream();
+            }
+          },
+          onEnd() {
             closeStream();
-          }
+          },
         },
-        onEnd() {
-          closeStream();
-        },
-      });
+        options
+      );
     },
     cancel() {
       closed = true;

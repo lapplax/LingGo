@@ -9,6 +9,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   LgAlert as Alert,
@@ -47,6 +48,7 @@ import LingGoMarkdown from './LingGoMarkdown';
 import LingGoPendingActionCard from './LingGoPendingActionCard';
 import { extractQuickActions } from './quick-actions';
 import LingGoSettingsModal from './LingGoSettingsModal';
+import { LingGoStreamingStore } from './streaming-store';
 import {
   AgentThinkingIndicator,
   CollapsedProcessGroup,
@@ -280,6 +282,599 @@ function usePassthroughLoadingState(rawLoading: boolean): boolean {
   return rawLoading;
 }
 
+type LingGoThemeConfig = (typeof LINGGO_THEMES)[LingGoThemeKey];
+
+const HISTORY_LIST_ROW_STYLE: React.CSSProperties = {
+  contentVisibility: 'auto',
+  containIntrinsicSize: 'auto 34px',
+};
+
+const MESSAGE_ROW_STYLE: React.CSSProperties = {
+  contentVisibility: 'auto',
+  containIntrinsicSize: 'auto 88px',
+};
+
+const StreamingMessagePanel = React.memo(function StreamingMessagePanel({
+  store,
+  model,
+  theme,
+  confirmingActionId,
+  describePendingAction,
+  renderPendingActionPreview,
+  onDecision,
+  onStreamingFrame,
+}: {
+  store: LingGoStreamingStore;
+  model?: string | null;
+  theme: LingGoThemeConfig;
+  confirmingActionId: number | null;
+  describePendingAction?: (action: AgentPendingActionView) => LingGoPendingActionDescription | null;
+  renderPendingActionPreview?: (action: AgentPendingActionView) => React.ReactNode;
+  onDecision: (actionId: number, decision: 'confirm' | 'cancel') => void;
+  onStreamingFrame: () => void;
+}) {
+  const snap = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+
+  useLayoutEffect(() => {
+    onStreamingFrame();
+  }, [snap.text, snap.timeline, snap.pending, onStreamingFrame]);
+
+  return (
+    <div className="flex flex-col items-start">
+      <div className="w-full px-0.5 py-0.5 text-neutral-900 dark:text-neutral-100">
+        {!snap.text && (
+          <AgentThinkingIndicator
+            model={model}
+            elapsedSec={snap.elapsedSec}
+            timeline={snap.timeline}
+            accentClass={theme.iconClass}
+          />
+        )}
+        <InterleavedTimelineBlock
+          entries={snap.timeline}
+          pendingActions={snap.pending}
+          isStreaming={true}
+          theme={theme}
+        />
+        {snap.text && (
+          <div className="mt-2">
+            <LingGoMarkdown
+              content={extractQuickActions(snap.text).displayContent}
+            />
+          </div>
+        )}
+        {snap.pending.map((action) => (
+          <LingGoPendingActionCard
+            key={action.id}
+            action={action}
+            submittingId={confirmingActionId}
+            describePendingAction={describePendingAction}
+            renderPendingActionPreview={renderPendingActionPreview}
+            onDecision={onDecision}
+          />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+const LingGoHistoryMessagesList = React.memo(function LingGoHistoryMessagesList({
+  messages,
+  streaming,
+  activeConvId,
+  isConfigured,
+  rewindingMessageId,
+  confirmingActionId,
+  timelineByMessageId,
+  runStatsByMessageId,
+  theme,
+  stripUserContent,
+  describePendingAction,
+  renderPendingActionPreview,
+  onSendPrompt,
+  onRewindAndEdit,
+  onPendingDecision,
+  onPreviewMedia,
+  onPreviewDoc,
+}: {
+  messages: AgentMessageView[];
+  streaming: boolean;
+  activeConvId: number | null;
+  isConfigured: boolean;
+  rewindingMessageId: number | null;
+  confirmingActionId: number | null;
+  timelineByMessageId: Record<number, TimelineEntry[]>;
+  runStatsByMessageId: Record<number, AgentRunStats>;
+  theme: LingGoThemeConfig;
+  stripUserContent: (content: string) => string;
+  describePendingAction?: (action: AgentPendingActionView) => LingGoPendingActionDescription | null;
+  renderPendingActionPreview?: (action: AgentPendingActionView) => React.ReactNode;
+  onSendPrompt: (text: string) => void;
+  onRewindAndEdit: (msg: AgentMessageView) => void;
+  onPendingDecision: (actionId: number, decision: 'confirm' | 'cancel') => void;
+  onPreviewMedia: (media: { url: string; filename: string; isVideo?: boolean }) => void;
+  onPreviewDoc: (att: AgentAttachment) => void;
+}) {
+  const grouped = useMemo(
+    () => buildDisplayMessageGroups(messages, streaming),
+    [messages, streaming]
+  );
+
+  return (
+    <>
+      {grouped.map((item, gIdx) => {
+        if (item.kind === 'process_group') {
+          const nextItem = grouped[gIdx + 1];
+          if (
+            nextItem &&
+            nextItem.kind === 'message' &&
+            nextItem.msg.role === 'assistant' &&
+            timelineByMessageId[nextItem.msg.id]
+          ) {
+            return null;
+          }
+          const isInterruptedTail = !streaming && gIdx === grouped.length - 1;
+          const hasDraftWriteInSteps = item.steps.some((s) =>
+            s.toolEvents.some((ev) => ev.writtenToDraft)
+          );
+          return (
+            <React.Fragment key={item.id}>
+              <CollapsedProcessGroup steps={item.steps} theme={theme} />
+              {isInterruptedTail && (
+                <div className="rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-[#6e4e18] dark:bg-[#241c10]">
+                  <div className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-neutral-700 dark:text-neutral-200">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      上次执行意外中断（可能因服务重启或连接异常）
+                      {hasDraftWriteInSteps ? '，中断前已写入的改动已保留' : ''}
+                      。
+                    </span>
+                  </div>
+                  <div className="mt-2">
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      color="orange"
+                      disabled={!isConfigured || streaming}
+                      onClick={() =>
+                        onSendPrompt(
+                          '刚才执行中途因刷新页面中断了，请基于当前最新状态继续完成刚才未完成的任务，并告诉我最终结果。'
+                        )
+                      }
+                    >
+                      继续完成上次任务
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </React.Fragment>
+          );
+        }
+
+        const { msg, originalIndex: msgIdx } = item;
+        const isUser = msg.role === 'user';
+        const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
+        const parsedAssistant = isUser
+          ? null
+          : extractQuickActions(msg.content || '');
+        const userDisplayText = isUser ? stripUserContent(msg.content) : '';
+        const imageAttachmentsCount = msg.attachments.filter(
+          (att) =>
+            att.kind !== 'font' &&
+            !isDocumentAttachment(att) &&
+            !isVideoAttachment(att)
+        ).length;
+
+        const renderAttachmentChips = (alignRight: boolean) =>
+          msg.attachments.length > 0 ? (
+            <div
+              className={`flex flex-wrap gap-2 ${
+                alignRight ? 'max-w-[88%] justify-end' : 'mb-2 justify-start'
+              }`}
+            >
+              {msg.attachments.map((att, idx) =>
+                att.kind === 'font' ? (
+                  <span
+                    key={`${att.filename}-${idx}`}
+                    title={att.filename}
+                    className="flex min-w-0 max-w-[230px] items-center gap-2 rounded-xl border border-current/20 px-2.5 py-2 text-xs"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{att.filename}</span>
+                  </span>
+                ) : isDocumentAttachment(att) ? (
+                  <button
+                    key={`${att.filename}-${idx}`}
+                    type="button"
+                    title={att.filename}
+                    onClick={() => onPreviewDoc(att)}
+                    className="flex max-w-[230px] cursor-pointer items-center gap-2 rounded-xl border border-neutral-200/90 bg-white/95 px-2.5 py-2 text-left shadow-xs transition hover:border-neutral-300 dark:border-white/10 dark:bg-[#1a1d24] dark:hover:border-white/20"
+                  >
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/5">
+                      {isSpreadsheetFilename(att.filename) ? (
+                        <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <FileText className="h-4 w-4 text-amber-600 dark:text-[#ffd31a]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11.5px] font-medium text-neutral-900 dark:text-neutral-100">
+                        {att.filename}
+                      </div>
+                      {att.summary && (
+                        <div className="truncate text-[10px] text-neutral-500 dark:text-neutral-400">
+                          {att.summary}
+                          {att.truncated ? ' · 已截断' : ''}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ) : isVideoAttachment(att) ? (
+                  <button
+                    key={`${att.url || att.filename}-${idx}`}
+                    type="button"
+                    title={att.filename}
+                    onClick={() =>
+                      att.url &&
+                      onPreviewMedia({
+                        url: att.url,
+                        filename: att.filename,
+                        isVideo: true,
+                      })
+                    }
+                    className="flex max-w-[230px] cursor-pointer items-center gap-2 rounded-xl border border-neutral-200/90 bg-white/95 px-2.5 py-2 text-left shadow-xs transition hover:border-neutral-300 dark:border-white/10 dark:bg-[#1a1d24] dark:hover:border-white/20"
+                  >
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/5">
+                      <Film className="h-4 w-4 text-amber-600 dark:text-[#ffd31a]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11.5px] font-medium text-neutral-900 dark:text-neutral-100">
+                        {att.filename}
+                      </div>
+                      <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
+                        点击播放预览视频
+                      </div>
+                    </div>
+                  </button>
+                ) : (
+                  <button
+                    key={`${att.url || att.filename}-${idx}`}
+                    type="button"
+                    title={`点击查看大图：${att.filename}`}
+                    onClick={() =>
+                      att.url &&
+                      onPreviewMedia({ url: att.url, filename: att.filename })
+                    }
+                    className="group/img relative block cursor-pointer overflow-hidden rounded-xl border border-black/10 bg-black/5 shadow-xs transition hover:brightness-105 dark:border-white/10 dark:bg-white/5"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={att.url}
+                      alt={att.filename}
+                      className={
+                        imageAttachmentsCount === 1
+                          ? 'block max-h-40 w-auto max-w-[240px] object-cover'
+                          : 'block h-20 w-24 object-cover'
+                      }
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 via-black/40 to-transparent px-2 pb-1 pt-3 text-left text-[10px] text-white opacity-0 transition-opacity group-hover/img:opacity-100">
+                      {att.filename}
+                    </div>
+                  </button>
+                )
+              )}
+            </div>
+          ) : null;
+
+        if (isUser) {
+          return (
+            <div
+              key={msg.id}
+              style={MESSAGE_ROW_STYLE}
+              className="group flex flex-col items-end gap-1.5"
+            >
+              {renderAttachmentChips(true)}
+              <div className="flex w-full items-end justify-end gap-1.5">
+                {msg.id > 0 && activeConvId && !streaming && (
+                  <ActionIcon
+                    title="撤回并重新编辑"
+                    size="xs"
+                    variant="subtle"
+                    className="mb-1 shrink-0 opacity-45 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                    loading={rewindingMessageId === msg.id}
+                    disabled={
+                      rewindingMessageId !== null && rewindingMessageId !== msg.id
+                    }
+                    onClick={() => onRewindAndEdit(msg)}
+                    aria-label="撤回并重新编辑"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </ActionIcon>
+                )}
+                {userDisplayText &&
+                  (() => {
+                    const blocks = parseUserQuoteBlocks(userDisplayText);
+                    const hasQuote = blocks.some((b) => b.type === 'quote');
+                    if (!hasQuote) {
+                      return (
+                        <div className={theme.userBubbleClass}>
+                          <LingGoDotPerimeterOverlay radius={16} hoverOnly />
+                          <div className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                            {userDisplayText}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className={theme.userBubbleClass}>
+                        <LingGoDotPerimeterOverlay radius={16} hoverOnly />
+                        <div className="flex flex-col gap-1.5">
+                          {blocks.map((block, idx) =>
+                            block.type === 'quote' ? (
+                              <div
+                                key={idx}
+                                title={block.content}
+                                className="inline-flex max-w-full items-start gap-1 rounded-[6px] border border-[#c7ddf5]/80 bg-[#e8f1fb]/80 px-2 py-0.5 text-[11.5px] leading-snug text-[#1d5fa7] dark:border-[#324660]/80 dark:bg-[#1f2c3d]/90 dark:text-[#7cc4ff]"
+                              >
+                                <span className="shrink-0 font-serif text-[13px] font-semibold leading-none opacity-85">
+                                  “
+                                </span>
+                                <span className="line-clamp-2 whitespace-pre-wrap break-words">
+                                  {block.content}
+                                </span>
+                              </div>
+                            ) : (
+                              <div
+                                key={idx}
+                                className="whitespace-pre-wrap break-words text-[13px] leading-relaxed"
+                              >
+                                {block.content}
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={msg.id}
+            style={MESSAGE_ROW_STYLE}
+            className="flex flex-col items-start"
+          >
+            <div className="w-full px-0.5 py-0.5 text-neutral-900 dark:text-neutral-100">
+              {renderAttachmentChips(false)}
+
+              {timelineByMessageId[msg.id] ? (
+                <InterleavedTimelineBlock
+                  entries={timelineByMessageId[msg.id]}
+                  pendingActions={msg.pendingActions}
+                  isStreaming={false}
+                  theme={theme}
+                />
+              ) : msg.thinking ? (
+                <InterleavedTimelineBlock
+                  entries={[
+                    {
+                      kind: 'thinking',
+                      id: `msg_think_${msg.id}`,
+                      content: msg.thinking,
+                    },
+                    ...(msg.toolEvents.length > 0
+                      ? [
+                          {
+                            kind: 'tools' as const,
+                            id: `msg_tools_${msg.id}`,
+                            events: msg.toolEvents,
+                          },
+                        ]
+                      : []),
+                  ]}
+                  pendingActions={msg.pendingActions}
+                  isStreaming={false}
+                  theme={theme}
+                />
+              ) : (
+                <ToolEventsBlock
+                  events={msg.toolEvents}
+                  pendingActions={msg.pendingActions}
+                  theme={theme}
+                />
+              )}
+
+              {(() => {
+                const truncatedInfo = extractTruncatedNotice(
+                  parsedAssistant?.displayContent || ''
+                );
+                return (
+                  <>
+                    {truncatedInfo.body && (
+                      <LingGoMarkdown content={truncatedInfo.body} />
+                    )}
+                    {truncatedInfo.noticeText && (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50/75 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200">
+                        <span>{truncatedInfo.noticeText}</span>
+                        <button
+                          type="button"
+                          disabled={streaming || !isConfigured}
+                          onClick={() => onSendPrompt('继续')}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
+                        >
+                          继续生成
+                        </button>
+                      </div>
+                    )}
+                    {!streaming &&
+                      gIdx === grouped.length - 1 &&
+                      !truncatedInfo.body.trim() &&
+                      !truncatedInfo.noticeText &&
+                      msg.pendingActions.length === 0 &&
+                      msg.attachments.length === 0 &&
+                      (!parsedAssistant || parsedAssistant.actions.length === 0) && (
+                        <div className="mt-2.5 rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-amber-500/35 dark:bg-amber-950/30">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900 dark:text-amber-200">
+                            <span>
+                              {msg.toolEvents.some((ev) => ev.writtenToDraft)
+                                ? '上一轮执行在中途中断（部分修改已写入草稿），尚未输出最终总结。'
+                                : '上一轮执行在中途中断，尚未输出最终回复。'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={streaming || !isConfigured}
+                              onClick={() =>
+                                onSendPrompt(
+                                  '刚才执行中途中断了，请基于当前最新状态继续完成刚才未完成的任务，并告诉我最终结果。'
+                                )
+                              }
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
+                            >
+                              继续完成上次任务
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                  </>
+                );
+              })()}
+
+              {isLatestAssistant &&
+                !streaming &&
+                parsedAssistant &&
+                parsedAssistant.actions.length > 0 &&
+                (() => {
+                  const timelineEntries = timelineByMessageId[msg.id] ?? [];
+                  const hasErrorTool =
+                    msg.toolEvents.some((ev) => ev.status === 'error') ||
+                    timelineEntries.some(
+                      (entry) =>
+                        entry.kind === 'tools' &&
+                        entry.events.some((ev) => ev.status === 'error')
+                    ) ||
+                    /执行异常|执行失败/.test(parsedAssistant.displayContent);
+                  const hasDescriptions = parsedAssistant.actions.some((a) =>
+                    Boolean(a.description)
+                  );
+
+                  return (
+                    <div
+                      className={`relative mt-2.5 rounded-xl p-2.5 text-xs ${
+                        hasErrorTool
+                          ? 'bg-amber-50/75 dark:bg-[#241c10]'
+                          : 'bg-neutral-50/80 dark:bg-[#161615]'
+                      }`}
+                    >
+                      <LingGoDotPerimeterOverlay
+                        radius={12}
+                        tone={hasErrorTool ? 'amber' : 'default'}
+                      />
+                      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
+                        {hasErrorTool ? (
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        ) : (
+                          <Sparkles className={`h-3.5 w-3.5 shrink-0 ${theme.iconClass}`} />
+                        )}
+                        <span>
+                          {hasErrorTool ? '异常处理 · 请选择下一步' : '可选下一步'}
+                        </span>
+                      </div>
+                      {hasDescriptions ? (
+                        <div className="space-y-1.5">
+                          {parsedAssistant.actions.map((act, idx) => (
+                            <button
+                              key={`${act.label}-${idx}`}
+                              type="button"
+                              disabled={!isConfigured || streaming}
+                              onClick={() => onSendPrompt(act.message)}
+                              className={`group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                hasErrorTool
+                                  ? 'border-amber-300/90 bg-white/90 hover:border-amber-500 hover:bg-amber-50/60 dark:border-[#5e461c] dark:bg-[#171511] dark:hover:border-amber-400/80 dark:hover:bg-[#221c12]'
+                                  : 'border-neutral-300/90 bg-white/90 hover:border-neutral-500 hover:bg-neutral-50 dark:border-[#3d3d3b] dark:bg-[#131313] dark:hover:border-[#9b9b98] dark:hover:bg-[#1a1a19]'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[12px] font-medium text-neutral-900 dark:text-neutral-100">
+                                  {act.label}
+                                </div>
+                                {act.description && (
+                                  <div className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                                    {act.description}
+                                  </div>
+                                )}
+                              </div>
+                              <Send className="h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neutral-700 dark:group-hover:text-neutral-200" />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {parsedAssistant.actions.map((act, idx) => (
+                            <Button
+                              key={`${act.label}-${idx}`}
+                              size="compact-xs"
+                              variant="light"
+                              color={hasErrorTool ? 'orange' : theme.mantineColor}
+                              disabled={!isConfigured || streaming}
+                              onClick={() => onSendPrompt(act.message)}
+                            >
+                              {act.label}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+              {msg.pendingActions.map((action) => (
+                <LingGoPendingActionCard
+                  key={action.id}
+                  action={action}
+                  submittingId={confirmingActionId}
+                  describePendingAction={describePendingAction}
+                  renderPendingActionPreview={renderPendingActionPreview}
+                  onDecision={onPendingDecision}
+                />
+              ))}
+            </div>
+            {(runStatsByMessageId[msg.id] ?? msg.runStats) &&
+              (() => {
+                const st = (runStatsByMessageId[msg.id] ?? msg.runStats)!;
+                return (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 font-mono text-[10px] font-light tabular-nums tracking-[0.04em] text-neutral-400 dark:text-[#636360]">
+                    <span>{st.model}</span>
+                    <span>/</span>
+                    <span>{formatRunDuration(st.durationMs)}</span>
+                    {st.totalTokens > 0 && (
+                      <>
+                        <span>/</span>
+                        <span>
+                          {formatTokenCount(st.inputTokens)} IN ·{' '}
+                          {formatTokenCount(st.outputTokens)} OUT (
+                          {formatTokenCount(st.totalTokens)})
+                        </span>
+                      </>
+                    )}
+                    {st.steps > 1 && (
+                      <>
+                        <span>/</span>
+                        <span>{st.steps} STEPS</span>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+          </div>
+        );
+      })}
+    </>
+  );
+});
+
 const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function LingGoDrawer(
   {
     apiBasePath = '/api/linggo',
@@ -348,10 +943,12 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
   const [uploadingImage, setUploadingImage] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [streamingText, setStreamingText] = useState('');
-  const [streamingTimeline, setStreamingTimeline] = useState<TimelineEntry[]>([]);
-  const [streamingPending, setStreamingPending] = useState<AgentPendingActionView[]>([]);
-  const [streamingElapsedSec, setStreamingElapsedSec] = useState(0);
+  const streamingStoreRef = useRef<LingGoStreamingStore | null>(null);
+  if (!streamingStoreRef.current) {
+    streamingStoreRef.current = new LingGoStreamingStore();
+  }
+  const streamingStore = streamingStoreRef.current;
+  const lastEventSeqRef = useRef<number>(0);
   const [runStatsByMessageId, setRunStatsByMessageId] = useState<Record<number, AgentRunStats>>({});
   const [timelineByMessageId, setTimelineByMessageId] = useState<Record<number, TimelineEntry[]>>({});
   const [agentThemeKey, setAgentThemeKey] = useState<LingGoThemeKey>('mtai');
@@ -402,10 +999,6 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
   const attachToActiveRunRef = useRef<(convId: number, startedAt?: number) => Promise<void>>(
     async () => {}
   );
-  const streamingTextRef = useRef('');
-  const streamingTimelineRef = useRef<TimelineEntry[]>([]);
-  const streamingToolsRef = useRef<AgentToolEvent[]>([]);
-  const streamingPendingRef = useRef<AgentPendingActionView[]>([]);
   const verifyQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const onClientVerifyRequestRef = useRef(onClientVerifyRequest);
@@ -418,6 +1011,12 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
   useEffect(() => {
     drawerWidthRef.current = drawerWidth;
   }, [drawerWidth]);
+
+  useEffect(() => {
+    return () => {
+      streamingStore.reset(0);
+    };
+  }, [streamingStore]);
 
   useEffect(() => {
     activeConvIdRef.current = activeConvId;
@@ -681,9 +1280,8 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       setActiveConvId(null);
       setMessages([]);
       setErrorMsg(null);
-      setStreamingText('');
-      setStreamingTimeline([]);
-      setStreamingPending([]);
+      lastEventSeqRef.current = 0;
+      streamingStore.reset(0);
       streamingRef.current = false;
       setStreaming(false);
     });
@@ -839,14 +1437,14 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
   useEffect(() => {
     if (!streaming) return;
     const started = streamingStartedAtRef.current || Date.now();
-    setStreamingElapsedSec(Math.max(0, Math.floor((Date.now() - started) / 1000)));
+    streamingStore.setElapsedSec(Math.max(0, Math.floor((Date.now() - started) / 1000)));
     const timer = window.setInterval(() => {
-      setStreamingElapsedSec(Math.max(0, Math.floor((Date.now() - started) / 1000)));
+      streamingStore.setElapsedSec(Math.max(0, Math.floor((Date.now() - started) / 1000)));
     }, 1000);
     return () => {
       window.clearInterval(timer);
     };
-  }, [streaming]);
+  }, [streaming, streamingStore]);
 
   const rawShowConvListSkeleton = opened && loadingConvList && conversations.length === 0;
   const rawShowChatSkeleton =
@@ -905,10 +1503,15 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
     showChatSkeleton,
     messages.length,
     streaming,
-    streamingText,
-    streamingTimeline,
     jumpToBottom,
   ]);
+
+  const handleStreamingFrame = useCallback(() => {
+    if (!isNearBottomRef.current) return;
+    jumpToBottom();
+    const el = scrollViewportRef.current;
+    if (el) savedScrollTopRef.current = el.scrollTop;
+  }, [jumpToBottom]);
 
   const detachLocalStreamForSwitch = useCallback(() => {
     if (!streamingRef.current) return;
@@ -916,16 +1519,11 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
     abortRef.current?.abort();
     abortRef.current = null;
     streamingRef.current = false;
-    streamingTextRef.current = '';
-    streamingTimelineRef.current = [];
-    streamingToolsRef.current = [];
-    streamingPendingRef.current = [];
+    lastEventSeqRef.current = 0;
+    streamingStore.reset(0);
     setStreaming(false);
     setStopping(false);
-    setStreamingText('');
-    setStreamingTimeline([]);
-    setStreamingPending([]);
-  }, []);
+  }, [streamingStore]);
 
   const handleSelectConversation = useCallback(
     (nextId: number) => {
@@ -1102,6 +1700,11 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
     let buffer = '';
 
     const handleStreamEvent = (evt: AgentStreamEvent) => {
+      const seq = (evt as { seq?: number }).seq;
+      if (typeof seq === 'number' && Number.isFinite(seq) && seq > lastEventSeqRef.current) {
+        lastEventSeqRef.current = seq;
+      }
+
       if (evt.type === 'meta') {
         resolvedConvId = evt.conversationId;
         if (activeConvIdRef.current !== evt.conversationId) {
@@ -1142,100 +1745,32 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       }
 
       if (evt.type === 'text_delta') {
-        const nextText = streamingTextRef.current + evt.delta;
-        streamingTextRef.current = nextText;
-        setStreamingText(nextText);
+        streamingStore.appendTextDelta(evt.delta);
         return;
       }
 
       if (evt.type === 'thinking_delta') {
-        const prev = streamingTimelineRef.current;
-        const last = prev[prev.length - 1];
-        const nextTimeline: TimelineEntry[] =
-          last && last.kind === 'thinking'
-            ? [...prev.slice(0, -1), { ...last, content: last.content + evt.delta }]
-            : [
-                ...prev,
-                {
-                  kind: 'thinking',
-                  id: `think_${prev.length}_${Date.now()}`,
-                  content: evt.delta,
-                },
-              ];
-        streamingTimelineRef.current = nextTimeline;
-        setStreamingTimeline(nextTimeline);
+        streamingStore.appendThinkingDelta(evt.delta);
         return;
       }
 
       if (evt.type === 'tool_start') {
-        const newTool: AgentToolEvent = {
+        streamingStore.pushToolStart({
           callId: evt.callId,
           toolName: evt.toolName,
           title: evt.title,
           status: 'running',
-        };
-        streamingToolsRef.current = [...streamingToolsRef.current, newTool];
-        const prev = streamingTimelineRef.current;
-        const last = prev[prev.length - 1];
-        const nextTimeline: TimelineEntry[] =
-          last && last.kind === 'tools'
-            ? [...prev.slice(0, -1), { ...last, events: [...last.events, newTool] }]
-            : [
-                ...prev,
-                {
-                  kind: 'tools',
-                  id: `tools_${prev.length}_${Date.now()}`,
-                  events: [newTool],
-                },
-              ];
-        streamingTimelineRef.current = nextTimeline;
-        setStreamingTimeline(nextTimeline);
+        });
         return;
       }
 
       if (evt.type === 'tool_result') {
-        const prevTools = streamingToolsRef.current;
-        const tIdx = prevTools.findIndex((t) => t.callId === evt.event.callId);
-        streamingToolsRef.current =
-          tIdx === -1
-            ? [...prevTools, evt.event]
-            : prevTools.map((t, i) => (i === tIdx ? evt.event : t));
-        const prev = streamingTimelineRef.current;
-        let updated = false;
-        const nextTimeline = prev.map((entry) => {
-          if (entry.kind !== 'tools') return entry;
-          const eIdx = entry.events.findIndex((t) => t.callId === evt.event.callId);
-          if (eIdx === -1) return entry;
-          updated = true;
-          return {
-            ...entry,
-            events: entry.events.map((t, i) => (i === eIdx ? evt.event : t)),
-          };
-        });
-        if (!updated) {
-          const last = nextTimeline[nextTimeline.length - 1];
-          if (last && last.kind === 'tools') {
-            nextTimeline[nextTimeline.length - 1] = {
-              ...last,
-              events: [...last.events, evt.event],
-            };
-          } else {
-            nextTimeline.push({
-              kind: 'tools',
-              id: `tools_${nextTimeline.length}_${Date.now()}`,
-              events: [evt.event],
-            });
-          }
-        }
-        streamingTimelineRef.current = nextTimeline;
-        setStreamingTimeline(nextTimeline);
+        streamingStore.updateToolResult(evt.event);
         return;
       }
 
       if (evt.type === 'pending_action') {
-        const nextPending = [...streamingPendingRef.current, evt.action];
-        streamingPendingRef.current = nextPending;
-        setStreamingPending(nextPending);
+        streamingStore.pushPendingAction(evt.action);
         return;
       }
 
@@ -1268,33 +1803,30 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       }
 
       if (evt.type === 'done') {
+        streamingStore.flushNow();
         if (evt.runStats && evt.assistantMessage?.id) {
           const stats = evt.runStats;
           const msgId = evt.assistantMessage.id;
           setRunStatsByMessageId((prev) => ({ ...prev, [msgId]: stats }));
         }
-        if (streamingTimelineRef.current.length > 0 && evt.assistantMessage?.id) {
-          const savedTimeline = streamingTimelineRef.current;
+        const finalTimeline = streamingStore.getCurrentTimeline();
+        if (finalTimeline.length > 0 && evt.assistantMessage?.id) {
           const msgId = evt.assistantMessage.id;
-          setTimelineByMessageId((prev) => ({ ...prev, [msgId]: savedTimeline }));
+          setTimelineByMessageId((prev) => ({ ...prev, [msgId]: finalTimeline }));
         }
         if (Array.isArray(evt.messages)) {
           setMessages(evt.messages);
         } else {
           setMessages((prev) => [...prev, evt.assistantMessage]);
         }
-        streamingTextRef.current = '';
-        streamingTimelineRef.current = [];
-        streamingToolsRef.current = [];
-        streamingPendingRef.current = [];
-        setStreamingText('');
-        setStreamingTimeline([]);
-        setStreamingPending([]);
+        lastEventSeqRef.current = 0;
+        streamingStore.reset(0);
         onDoneSideEffectRef.current?.(evt);
         return;
       }
 
       if (evt.type === 'error') {
+        streamingStore.flushNow();
         setErrorMsg(evt.message);
       }
     };
@@ -1395,22 +1927,22 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       }
 
       try {
+        const afterSeq = lastEventSeqRef.current;
+        const seqQuery = afterSeq > 0 ? `${scopeQuery ? `${scopeQuery}&` : '?'}afterSeq=${afterSeq}` : scopeQuery;
         const streamRes = await fetch(
-          `${baseApi}/conversations/${convId}/stream${scopeQuery}`,
+          `${baseApi}/conversations/${convId}/stream${seqQuery}`,
           {
             cache: 'no-store',
             signal: controller.signal,
           }
         );
         if (streamRes.ok && streamRes.body) {
-          // 服务端 /stream 会从 run 起点重放所有事件，先清空本地已收缓冲避免重复
-          streamingTextRef.current = '';
-          streamingTimelineRef.current = [];
-          streamingToolsRef.current = [];
-          streamingPendingRef.current = [];
-          setStreamingText('');
-          setStreamingTimeline([]);
-          setStreamingPending([]);
+          if (afterSeq <= 0) {
+            // 服务端从头重放所有事件时，先清空本地缓冲避免重复
+            streamingStore.reset(
+              Math.max(0, Math.floor((Date.now() - (streamingStartedAtRef.current || Date.now())) / 1000))
+            );
+          }
 
           const nextConvId = await consumeAgentNdjsonStream(streamRes.body, convId);
           return { recovered: true, convId: nextConvId ?? convId };
@@ -1468,18 +2000,12 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
     setErrorMsg(null);
     streamingRef.current = true;
     streamingStartedAtRef.current = startedAt || Date.now();
-    streamingTextRef.current = '';
-    streamingTimelineRef.current = [];
-    streamingToolsRef.current = [];
-    streamingPendingRef.current = [];
-    setStreaming(true);
-    setStopping(false);
-    setStreamingElapsedSec(
+    lastEventSeqRef.current = 0;
+    streamingStore.reset(
       Math.max(0, Math.floor((Date.now() - streamingStartedAtRef.current) / 1000))
     );
-    setStreamingText('');
-    setStreamingTimeline([]);
-    setStreamingPending([]);
+    setStreaming(true);
+    setStopping(false);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -1540,15 +2066,10 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
     } finally {
       abortRef.current = null;
       streamingRef.current = false;
-      streamingTextRef.current = '';
-      streamingTimelineRef.current = [];
-      streamingToolsRef.current = [];
-      streamingPendingRef.current = [];
+      lastEventSeqRef.current = 0;
+      streamingStore.reset(0);
       setStreaming(false);
       setStopping(false);
-      setStreamingText('');
-      setStreamingTimeline([]);
-      setStreamingPending([]);
     }
   };
 
@@ -1564,16 +2085,10 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       isNearBottomRef.current = true;
       streamingRef.current = true;
       streamingStartedAtRef.current = Date.now();
-      streamingTextRef.current = '';
-      streamingTimelineRef.current = [];
-      streamingToolsRef.current = [];
-      streamingPendingRef.current = [];
+      lastEventSeqRef.current = 0;
+      streamingStore.reset(0);
       setStreaming(true);
       setStopping(false);
-      setStreamingElapsedSec(0);
-      setStreamingText('');
-      setStreamingTimeline([]);
-      setStreamingPending([]);
 
       const sentAttachments = overrideAttachments ? [...overrideAttachments] : [...attachments];
       if (!overrideText) setInputValue('');
@@ -1669,10 +2184,11 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
             detachingForSwitchRef.current = false;
             return;
           }
-          const partialText = streamingTextRef.current;
-          const partialTimeline = streamingTimelineRef.current;
-          const partialTools = streamingToolsRef.current;
-          const partialPending = streamingPendingRef.current;
+          streamingStore.flushNow();
+          const partialText = streamingStore.getCurrentText();
+          const partialTimeline = streamingStore.getCurrentTimeline();
+          const partialTools = streamingStore.getCurrentTools();
+          const partialPending = streamingStore.getCurrentPending();
           if (partialText.trim() || partialTools.length > 0 || partialTimeline.length > 0) {
             const stoppedMsgId = optimisticIdRef.current--;
             if (partialTimeline.length > 0) {
@@ -1698,9 +2214,9 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
         } else {
           const rawErrMsg = err instanceof Error ? err.message : String(err);
           const hadPartialOutput =
-            Boolean(streamingTextRef.current.trim()) ||
-            streamingTimelineRef.current.length > 0 ||
-            streamingToolsRef.current.length > 0;
+            Boolean(streamingStore.getCurrentText().trim()) ||
+            streamingStore.getCurrentTimeline().length > 0 ||
+            streamingStore.getCurrentTools().length > 0;
 
           if (resolvedConvId) {
             const rec = await tryRecoverConversationStream(
@@ -1760,19 +2276,14 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       } finally {
         abortRef.current = null;
         streamingRef.current = false;
-        streamingTextRef.current = '';
-        streamingTimelineRef.current = [];
-        streamingToolsRef.current = [];
-        streamingPendingRef.current = [];
+        lastEventSeqRef.current = 0;
+        streamingStore.reset(0);
         setStreaming(false);
         setStopping(false);
-        setStreamingText('');
-        setStreamingTimeline([]);
-        setStreamingPending([]);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [inputValue, streaming, configStatus, attachments, activeConvId, messages, baseApi, scopeId, pageContext, loadConversations, reportClientError]
+    [inputValue, streaming, configStatus, attachments, activeConvId, messages, baseApi, scopeId, pageContext, loadConversations, reportClientError, streamingStore]
   );
 
   useImperativeHandle(
@@ -1886,6 +2397,35 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
       setConfirmingActionId(null);
     }
   };
+
+  const handleSendRef = useRef(handleSend);
+  handleSendRef.current = handleSend;
+  const handleRewindRef = useRef(handleRewindAndEdit);
+  handleRewindRef.current = handleRewindAndEdit;
+  const handlePendingDecisionRef = useRef(handlePendingDecision);
+  handlePendingDecisionRef.current = handlePendingDecision;
+
+  const handleSendStable = useCallback((prompt: string) => {
+    void handleSendRef.current(prompt);
+  }, []);
+  const handleRewindStable = useCallback((msg: AgentMessageView) => {
+    void handleRewindRef.current(msg);
+  }, []);
+  const handlePendingDecisionStable = useCallback(
+    (actionId: number, decision: 'confirm' | 'cancel') => {
+      void handlePendingDecisionRef.current(actionId, decision);
+    },
+    []
+  );
+  const handlePreviewMediaStable = useCallback(
+    (media: { url: string; filename: string; isVideo?: boolean }) => {
+      setPreviewMedia(media);
+    },
+    []
+  );
+  const handlePreviewDocStable = useCallback((att: AgentAttachment) => {
+    setPreviewDoc(att);
+  }, []);
 
   const showLeftSidebar = sidebarOpen && drawerWidth >= 520;
   const filteredConversations = useMemo(() => {
@@ -2038,6 +2578,7 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                   return (
                     <div
                       key={c.id}
+                      style={HISTORY_LIST_ROW_STYLE}
                       onClick={() => handleSelectConversation(c.id)}
                       role="button"
                       tabIndex={0}
@@ -2261,509 +2802,37 @@ const LingGoDrawer = forwardRef<LingGoDrawerHandle, LingGoDrawerProps>(function 
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 pb-4">
-                  {(() => {
-                    const grouped = buildDisplayMessageGroups(messages, streaming);
-                    return grouped.map((item, gIdx) => {
-                      if (item.kind === 'process_group') {
-                        const nextItem = grouped[gIdx + 1];
-                        if (
-                          nextItem &&
-                          nextItem.kind === 'message' &&
-                          nextItem.msg.role === 'assistant' &&
-                          timelineByMessageId[nextItem.msg.id]
-                        ) {
-                          return null;
-                        }
-                        const isInterruptedTail =
-                          !streaming && gIdx === grouped.length - 1;
-                        const hasDraftWriteInSteps = item.steps.some((s) =>
-                          s.toolEvents.some((ev) => ev.writtenToDraft)
-                        );
-                        return (
-                          <React.Fragment key={item.id}>
-                            <CollapsedProcessGroup
-                              steps={item.steps}
-                              theme={theme}
-                            />
-                            {isInterruptedTail && (
-                              <div className="rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-[#6e4e18] dark:bg-[#241c10]">
-                                <div className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-neutral-700 dark:text-neutral-200">
-                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                                  <span>
-                                    上次执行意外中断（可能因服务重启或连接异常）
-                                    {hasDraftWriteInSteps
-                                      ? '，中断前已写入的改动已保留'
-                                      : ''}
-                                    。
-                                  </span>
-                                </div>
-                                <div className="mt-2">
-                                  <Button
-                                    size="compact-xs"
-                                    variant="light"
-                                    color="orange"
-                                    disabled={!isConfigured || streaming}
-                                    onClick={() =>
-                                      void handleSend(
-                                        '刚才执行中途因刷新页面中断了，请基于当前最新状态继续完成刚才未完成的任务，并告诉我最终结果。'
-                                      )
-                                    }
-                                  >
-                                    继续完成上次任务
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-                          </React.Fragment>
-                        );
-                      }
-                      const { msg, originalIndex: msgIdx } = item;
-                      const isUser = msg.role === 'user';
-                      const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
-                      const parsedAssistant = isUser
-                        ? null
-                        : extractQuickActions(msg.content || '');
-                      const userDisplayText = isUser ? stripUserContent(msg.content) : '';
-                      const imageAttachmentsCount = msg.attachments.filter(
-                        (att) => att.kind !== 'font' && !isDocumentAttachment(att) && !isVideoAttachment(att)
-                      ).length;
-
-                      const renderAttachmentChips = (alignRight: boolean) =>
-                        msg.attachments.length > 0 ? (
-                          <div
-                            className={`flex flex-wrap gap-2 ${
-                              alignRight ? 'max-w-[88%] justify-end' : 'mb-2 justify-start'
-                            }`}
-                          >
-                            {msg.attachments.map((att, idx) =>
-                              att.kind === 'font' ? (
-                                <span
-                                  key={`${att.filename}-${idx}`}
-                                  title={att.filename}
-                                  className="flex min-w-0 max-w-[230px] items-center gap-2 rounded-xl border border-current/20 px-2.5 py-2 text-xs"
-                                >
-                                  <FileText className="h-4 w-4 shrink-0" />
-                                  <span className="truncate">{att.filename}</span>
-                                </span>
-                              ) : isDocumentAttachment(att) ? (
-                                <button
-                                  key={`${att.filename}-${idx}`}
-                                  type="button"
-                                  title={att.filename}
-                                  onClick={() => setPreviewDoc(att)}
-                                  className="flex max-w-[230px] cursor-pointer items-center gap-2 rounded-xl border border-neutral-200/90 bg-white/95 px-2.5 py-2 text-left shadow-xs transition hover:border-neutral-300 dark:border-white/10 dark:bg-[#1a1d24] dark:hover:border-white/20"
-                                >
-                                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/5">
-                                    {isSpreadsheetFilename(att.filename) ? (
-                                      <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                                    ) : (
-                                      <FileText className="h-4 w-4 text-amber-600 dark:text-[#ffd31a]" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[11.5px] font-medium text-neutral-900 dark:text-neutral-100">
-                                      {att.filename}
-                                    </div>
-                                    {att.summary && (
-                                      <div className="truncate text-[10px] text-neutral-500 dark:text-neutral-400">
-                                        {att.summary}
-                                        {att.truncated ? ' · 已截断' : ''}
-                                      </div>
-                                    )}
-                                  </div>
-                                </button>
-                              ) : isVideoAttachment(att) ? (
-                                <button
-                                  key={`${att.url || att.filename}-${idx}`}
-                                  type="button"
-                                  title={att.filename}
-                                  onClick={() =>
-                                    att.url &&
-                                    setPreviewMedia({
-                                      url: att.url,
-                                      filename: att.filename,
-                                      isVideo: true,
-                                    })
-                                  }
-                                  className="flex max-w-[230px] cursor-pointer items-center gap-2 rounded-xl border border-neutral-200/90 bg-white/95 px-2.5 py-2 text-left shadow-xs transition hover:border-neutral-300 dark:border-white/10 dark:bg-[#1a1d24] dark:hover:border-white/20"
-                                >
-                                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-white/5">
-                                    <Film className="h-4 w-4 text-amber-600 dark:text-[#ffd31a]" />
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[11.5px] font-medium text-neutral-900 dark:text-neutral-100">
-                                      {att.filename}
-                                    </div>
-                                    <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
-                                      点击播放预览视频
-                                    </div>
-                                  </div>
-                                </button>
-                              ) : (
-                                <button
-                                  key={`${att.url || att.filename}-${idx}`}
-                                  type="button"
-                                  title={`点击查看大图：${att.filename}`}
-                                  onClick={() =>
-                                    att.url &&
-                                    setPreviewMedia({ url: att.url, filename: att.filename })
-                                  }
-                                  className="group/img relative block cursor-pointer overflow-hidden rounded-xl border border-black/10 bg-black/5 shadow-xs transition hover:brightness-105 dark:border-white/10 dark:bg-white/5"
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={att.url}
-                                    alt={att.filename}
-                                    className={
-                                      imageAttachmentsCount === 1
-                                        ? 'block max-h-40 w-auto max-w-[240px] object-cover'
-                                        : 'block h-20 w-24 object-cover'
-                                    }
-                                  />
-                                  <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 via-black/40 to-transparent px-2 pb-1 pt-3 text-left text-[10px] text-white opacity-0 transition-opacity group-hover/img:opacity-100">
-                                    {att.filename}
-                                  </div>
-                                </button>
-                              )
-                            )}
-                          </div>
-                        ) : null;
-
-                      if (isUser) {
-                        return (
-                          <div key={msg.id} className="group flex flex-col items-end gap-1.5">
-                            {renderAttachmentChips(true)}
-                            <div className="flex w-full items-end justify-end gap-1.5">
-                              {msg.id > 0 && activeConvId && !streaming && (
-                                <ActionIcon title="撤回并重新编辑"
-                                    size="xs"
-                                    variant="subtle"
-                                    className="mb-1 shrink-0 opacity-45 transition-opacity group-hover:opacity-100 focus:opacity-100"
-                                    loading={rewindingMessageId === msg.id}
-                                    disabled={
-                                      rewindingMessageId !== null && rewindingMessageId !== msg.id
-                                    }
-                                    onClick={() => void handleRewindAndEdit(msg)}
-                                    aria-label="撤回并重新编辑"
-                                  >
-                                    <RotateCcw className="h-3 w-3" />
-                                  </ActionIcon>
-                              )}
-                              {userDisplayText && (() => {
-                                const blocks = parseUserQuoteBlocks(userDisplayText);
-                                const hasQuote = blocks.some((b) => b.type === 'quote');
-                                if (!hasQuote) {
-                                  return (
-                                    <div className={theme.userBubbleClass}>
-                                      <LingGoDotPerimeterOverlay radius={16} hoverOnly />
-                                      <div className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                                        {userDisplayText}
-                                      </div>
-                                    </div>
-                                  );
-                                }
-                                return (
-                                  <div className={theme.userBubbleClass}>
-                                    <LingGoDotPerimeterOverlay radius={16} hoverOnly />
-                                    <div className="flex flex-col gap-1.5">
-                                      {blocks.map((block, idx) =>
-                                        block.type === 'quote' ? (
-                                          <div
-                                            key={idx}
-                                            title={block.content}
-                                            className="inline-flex max-w-full items-start gap-1 rounded-[6px] border border-[#c7ddf5]/80 bg-[#e8f1fb]/80 px-2 py-0.5 text-[11.5px] leading-snug text-[#1d5fa7] dark:border-[#324660]/80 dark:bg-[#1f2c3d]/90 dark:text-[#7cc4ff]"
-                                          >
-                                            <span className="shrink-0 font-serif text-[13px] font-semibold leading-none opacity-85">
-                                              “
-                                            </span>
-                                            <span className="line-clamp-2 whitespace-pre-wrap break-words">
-                                              {block.content}
-                                            </span>
-                                          </div>
-                                        ) : (
-                                          <div
-                                            key={idx}
-                                            className="whitespace-pre-wrap break-words text-[13px] leading-relaxed"
-                                          >
-                                            {block.content}
-                                          </div>
-                                        )
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })()}
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div key={msg.id} className="flex flex-col items-start">
-                          <div className="w-full px-0.5 py-0.5 text-neutral-900 dark:text-neutral-100">
-                            {renderAttachmentChips(false)}
-
-                            {timelineByMessageId[msg.id] ? (
-                              <InterleavedTimelineBlock
-                                entries={timelineByMessageId[msg.id]}
-                                pendingActions={msg.pendingActions}
-                                isStreaming={false}
-                                theme={theme}
-                              />
-                            ) : msg.thinking ? (
-                              <InterleavedTimelineBlock
-                                entries={[
-                                  {
-                                    kind: 'thinking',
-                                    id: `msg_think_${msg.id}`,
-                                    content: msg.thinking,
-                                  },
-                                  ...(msg.toolEvents.length > 0
-                                    ? [
-                                        {
-                                          kind: 'tools' as const,
-                                          id: `msg_tools_${msg.id}`,
-                                          events: msg.toolEvents,
-                                        },
-                                      ]
-                                    : []),
-                                ]}
-                                pendingActions={msg.pendingActions}
-                                isStreaming={false}
-                                theme={theme}
-                              />
-                            ) : (
-                              <ToolEventsBlock
-                                events={msg.toolEvents}
-                                pendingActions={msg.pendingActions}
-                                theme={theme}
-                              />
-                            )}
-
-                            {(() => {
-                              const truncatedInfo = extractTruncatedNotice(
-                                parsedAssistant?.displayContent || ''
-                              );
-                              return (
-                                <>
-                                  {truncatedInfo.body && (
-                                    <LingGoMarkdown content={truncatedInfo.body} />
-                                  )}
-                                  {truncatedInfo.noticeText && (
-                                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50/75 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200">
-                                      <span>{truncatedInfo.noticeText}</span>
-                                      <button
-                                        type="button"
-                                        disabled={streaming || !isConfigured}
-                                        onClick={() => {
-                                          void handleSend('继续');
-                                        }}
-                                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
-                                      >
-                                        继续生成
-                                      </button>
-                                    </div>
-                                  )}
-                                  {!streaming &&
-                                    gIdx === grouped.length - 1 &&
-                                    !truncatedInfo.body.trim() &&
-                                    !truncatedInfo.noticeText &&
-                                    msg.pendingActions.length === 0 &&
-                                    msg.attachments.length === 0 &&
-                                    (!parsedAssistant || parsedAssistant.actions.length === 0) && (
-                                      <div className="mt-2.5 rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-amber-500/35 dark:bg-amber-950/30">
-                                        <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900 dark:text-amber-200">
-                                          <span>
-                                            {msg.toolEvents.some((ev) => ev.writtenToDraft)
-                                              ? '上一轮执行在中途中断（部分修改已写入草稿），尚未输出最终总结。'
-                                              : '上一轮执行在中途中断，尚未输出最终回复。'}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            disabled={streaming || !isConfigured}
-                                            onClick={() => {
-                                              void handleSend(
-                                                '刚才执行中途中断了，请基于当前最新状态继续完成刚才未完成的任务，并告诉我最终结果。'
-                                              );
-                                            }}
-                                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/80 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 transition hover:bg-amber-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400/40 dark:bg-[#1e1d1a] dark:text-amber-200 dark:hover:bg-amber-900/40"
-                                          >
-                                            继续完成上次任务
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-                                </>
-                              );
-                            })()}
-
-                            {isLatestAssistant &&
-                              !streaming &&
-                              parsedAssistant &&
-                              parsedAssistant.actions.length > 0 && (() => {
-                                const timelineEntries = timelineByMessageId[msg.id] ?? [];
-                                const hasErrorTool =
-                                  msg.toolEvents.some((ev) => ev.status === 'error') ||
-                                  timelineEntries.some(
-                                    (entry) =>
-                                      entry.kind === 'tools' &&
-                                      entry.events.some((ev) => ev.status === 'error')
-                                  ) ||
-                                  /执行异常|执行失败/.test(parsedAssistant.displayContent);
-                                const hasDescriptions = parsedAssistant.actions.some((a) =>
-                                  Boolean(a.description)
-                                );
-
-                                return (
-                                  <div
-                                    className={`relative mt-2.5 rounded-xl p-2.5 text-xs ${
-                                      hasErrorTool
-                                        ? 'bg-amber-50/75 dark:bg-[#241c10]'
-                                        : 'bg-neutral-50/80 dark:bg-[#161615]'
-                                    }`}
-                                  >
-                                    <LingGoDotPerimeterOverlay
-                                      radius={12}
-                                      tone={hasErrorTool ? 'amber' : 'default'}
-                                    />
-                                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
-                                      {hasErrorTool ? (
-                                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                                      ) : (
-                                        <Sparkles className={`h-3.5 w-3.5 shrink-0 ${theme.iconClass}`} />
-                                      )}
-                                      <span>
-                                        {hasErrorTool ? '异常处理 · 请选择下一步' : '可选下一步'}
-                                      </span>
-                                    </div>
-                                    {hasDescriptions ? (
-                                      <div className="space-y-1.5">
-                                        {parsedAssistant.actions.map((act, idx) => (
-                                          <button
-                                            key={`${act.label}-${idx}`}
-                                            type="button"
-                                            disabled={!isConfigured || streaming}
-                                            onClick={() => void handleSend(act.message)}
-                                            className={`group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                                              hasErrorTool
-                                                ? 'border-amber-300/90 bg-white/90 hover:border-amber-500 hover:bg-amber-50/60 dark:border-[#5e461c] dark:bg-[#171511] dark:hover:border-amber-400/80 dark:hover:bg-[#221c12]'
-                                                : 'border-neutral-300/90 bg-white/90 hover:border-neutral-500 hover:bg-neutral-50 dark:border-[#3d3d3b] dark:bg-[#131313] dark:hover:border-[#9b9b98] dark:hover:bg-[#1a1a19]'
-                                            }`}
-                                          >
-                                            <div className="min-w-0 flex-1">
-                                              <div className="text-[12px] font-medium text-neutral-900 dark:text-neutral-100">
-                                                {act.label}
-                                              </div>
-                                              {act.description && (
-                                                <div className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                                                  {act.description}
-                                                </div>
-                                              )}
-                                            </div>
-                                            <Send className="h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neutral-700 dark:group-hover:text-neutral-200" />
-                                          </button>
-                                        ))}
-                                      </div>
-                                    ) : (
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {parsedAssistant.actions.map((act, idx) => (
-                                          <Button
-                                            key={`${act.label}-${idx}`}
-                                            size="compact-xs"
-                                            variant="light"
-                                            color={hasErrorTool ? 'orange' : theme.mantineColor}
-                                            disabled={!isConfigured || streaming}
-                                            onClick={() => void handleSend(act.message)}
-                                          >
-                                            {act.label}
-                                          </Button>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-
-                            {msg.pendingActions.map((action) => (
-                              <LingGoPendingActionCard
-                                key={action.id}
-                                action={action}
-                                submittingId={confirmingActionId}
-                                describePendingAction={describePendingAction}
-                                renderPendingActionPreview={renderPendingActionPreview}
-                                onDecision={(id, decision) =>
-                                  void handlePendingDecision(id, decision)
-                                }
-                              />
-                            ))}
-                          </div>
-                          {(runStatsByMessageId[msg.id] ?? msg.runStats) && (() => {
-                            const st = (runStatsByMessageId[msg.id] ?? msg.runStats)!;
-                            return (
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 font-mono text-[10px] font-light tabular-nums tracking-[0.04em] text-neutral-400 dark:text-[#636360]">
-                                <span>{st.model}</span>
-                                <span>/</span>
-                                <span>{formatRunDuration(st.durationMs)}</span>
-                                {st.totalTokens > 0 && (
-                                  <>
-                                    <span>/</span>
-                                    <span>
-                                      {formatTokenCount(st.inputTokens)} IN · {formatTokenCount(st.outputTokens)} OUT ({formatTokenCount(st.totalTokens)})
-                                    </span>
-                                  </>
-                                )}
-                                {st.steps > 1 && (
-                                  <>
-                                    <span>/</span>
-                                    <span>{st.steps} STEPS</span>
-                                  </>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      );
-                    });
-                  })()}
+                  <LingGoHistoryMessagesList
+                    messages={messages}
+                    streaming={streaming}
+                    activeConvId={activeConvId}
+                    isConfigured={isConfigured}
+                    rewindingMessageId={rewindingMessageId}
+                    confirmingActionId={confirmingActionId}
+                    timelineByMessageId={timelineByMessageId}
+                    runStatsByMessageId={runStatsByMessageId}
+                    theme={theme}
+                    stripUserContent={stripUserContent}
+                    describePendingAction={describePendingAction}
+                    renderPendingActionPreview={renderPendingActionPreview}
+                    onSendPrompt={handleSendStable}
+                    onRewindAndEdit={handleRewindStable}
+                    onPendingDecision={handlePendingDecisionStable}
+                    onPreviewMedia={handlePreviewMediaStable}
+                    onPreviewDoc={handlePreviewDocStable}
+                  />
 
                   {streaming && (
-                    <div className="flex flex-col items-start">
-                      <div className="w-full px-0.5 py-0.5 text-neutral-900 dark:text-neutral-100">
-                        {!streamingText && (
-                          <AgentThinkingIndicator
-                            model={configStatus?.model}
-                            elapsedSec={streamingElapsedSec}
-                            timeline={streamingTimeline}
-                            accentClass={theme.iconClass}
-                          />
-                        )}
-                        <InterleavedTimelineBlock
-                          entries={streamingTimeline}
-                          pendingActions={streamingPending}
-                          isStreaming={true}
-                          theme={theme}
-                        />
-                        {streamingText && (
-                          <div className="mt-2">
-                            <LingGoMarkdown
-                              content={extractQuickActions(streamingText).displayContent}
-                            />
-                          </div>
-                        )}
-                        {streamingPending.map((action) => (
-                          <LingGoPendingActionCard
-                            key={action.id}
-                            action={action}
-                            submittingId={confirmingActionId}
-                            describePendingAction={describePendingAction}
-                            renderPendingActionPreview={renderPendingActionPreview}
-                            onDecision={(id, decision) =>
-                              void handlePendingDecision(id, decision)
-                            }
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    <StreamingMessagePanel
+                      store={streamingStore}
+                      model={configStatus?.model}
+                      theme={theme}
+                      confirmingActionId={confirmingActionId}
+                      describePendingAction={describePendingAction}
+                      renderPendingActionPreview={renderPendingActionPreview}
+                      onDecision={handlePendingDecisionStable}
+                      onStreamingFrame={handleStreamingFrame}
+                    />
                   )}
 
                   <div ref={scrollBottomRef} />

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 564" width="920" height="564" role="img" aria-label="LingGo v1.8 文件落盘目录树与归属边界">
+  <defs>
+    <style>
+      .t-title { font: 700 18px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .t-sub { font: 400 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .t-h2 { font: 700 14px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .t-path { font: 600 12px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+      .t-desc { font: 400 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .t-badge { font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .t-cmd { font: 600 12px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1d4ed8; }
+    </style>
+  </defs>
+
+  <rect width="920" height="564" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="28" y="36" class="t-title">LingGo v1.8 文件落盘目录树与归属边界</text>
+  <text x="28" y="56" class="t-sub">严格遵循 registry.json：managed 随 sync 升级，owned 归宿主自由定制且永不覆盖</text>
+
+  <!-- Left Column: Standard Host -->
+  <rect x="28" y="74" width="424" height="448" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="44" y="98" class="t-h2">标准宿主（全量开箱 + 按需插件）</text>
+  <text x="44" y="116" class="t-cmd">linggo add production-starter  (可选加装 addon-*)</text>
+
+  <!-- Left Rows -->
+  <rect x="44" y="130" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="147" class="t-path">src/lib/linggo-core/</text>
+  <rect x="358" y="136" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="392" y="149" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="54" y="164" class="t-desc">core-runtime：pi-runtime / context-pruner / run-manager</text>
+
+  <rect x="44" y="178" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="195" class="t-path">src/lib/linggo-server/</text>
+  <rect x="358" y="184" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="392" y="197" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="54" y="212" class="t-desc">server：10 个核心服务端文件（含 middleware / guards）</text>
+
+  <rect x="44" y="226" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="243" class="t-path">src/components/linggo/</text>
+  <rect x="358" y="232" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="392" y="245" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="54" y="260" class="t-desc">core + dot-wipe：抽屉 UI、SettingsModal 与扫光动效</text>
+
+  <rect x="44" y="274" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="291" class="t-path">src/app/tokens.css + components/*</text>
+  <rect x="358" y="280" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="392" y="293" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="54" y="308" class="t-desc">ui-tokens：视觉令牌 + 点阵按钮/箭头 + public 图片</text>
+
+  <rect x="44" y="322" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="339" class="t-path">src/lib/linggo-adapter/</text>
+  <rect x="366" y="328" width="60" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="396" y="341" text-anchor="middle" class="t-badge" fill="#047857">owned</text>
+  <text x="54" y="356" class="t-desc">宿主鉴权上下文、mysql-store 与业务工具注册表</text>
+
+  <rect x="44" y="370" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="387" class="t-path">src/app/api/linggo/</text>
+  <rect x="366" y="376" width="60" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="396" y="389" text-anchor="middle" class="t-badge" fill="#047857">owned</text>
+  <text x="54" y="404" class="t-desc">9 组生产 Next.js App Router 路由入口</text>
+
+  <rect x="44" y="418" width="392" height="42" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="54" y="435" class="t-path">prisma/ (schema 片段 + migrations)</text>
+  <rect x="366" y="424" width="60" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="396" y="437" text-anchor="middle" class="t-badge" fill="#047857">owned</text>
+  <text x="54" y="452" class="t-desc">linggo-production.mysql.prisma + v1.7 / v1.8 迁移 SQL</text>
+
+  <rect x="44" y="466" width="392" height="44" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-dasharray="5 3"/>
+  <text x="54" y="483" class="t-path">src/lib/.../addons/</text>
+  <rect x="306" y="472" width="46" height="18" rx="4" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="329" y="485" text-anchor="middle" class="t-badge" fill="#475569">可选</text>
+  <rect x="358" y="472" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="392" y="485" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="54" y="502" class="t-desc">linggo-server/addons 或 linggo-adapter/addons（按需加装）</text>
+
+  <!-- Right Column: Heavy Host -->
+  <rect x="468" y="74" width="424" height="448" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="484" y="98" class="t-h2">重宿主（最小无头底座 + 按需插件）</text>
+  <text x="484" y="116" class="t-cmd">linggo add server  (后续按需加装 addon-*)</text>
+
+  <!-- Right Rows -->
+  <rect x="484" y="130" width="392" height="50" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="494" y="149" class="t-path">src/lib/linggo-core/</text>
+  <rect x="798" y="137" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="832" y="150" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="494" y="169" class="t-desc">core-runtime：仅随 server 自动拉取，零 UI / 零 Mantine</text>
+
+  <rect x="484" y="186" width="392" height="50" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="494" y="205" class="t-path">src/lib/linggo-server/</text>
+  <rect x="798" y="193" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="832" y="206" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="494" y="225" class="t-desc">10 个核心服务端文件；不落盘 components/linggo 抽屉</text>
+
+  <rect x="484" y="242" width="392" height="54" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-dasharray="5 3"/>
+  <text x="494" y="261" class="t-path">src/lib/linggo-server/addons/</text>
+  <rect x="738" y="249" width="54" height="18" rx="4" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="765" y="262" text-anchor="middle" class="t-badge" fill="#475569">可选</text>
+  <rect x="798" y="249" width="68" height="18" rx="4" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="832" y="262" text-anchor="middle" class="t-badge" fill="#1d4ed8">managed</text>
+  <text x="494" y="282" class="t-desc">tool-loopback.ts / pi-runner.ts；不装也不影响 server 编译</text>
+
+  <rect x="484" y="302" width="392" height="54" rx="6" fill="#ffffff" stroke="#6ee7b7" stroke-dasharray="5 3"/>
+  <text x="494" y="321" class="t-path">linggo.config.json</text>
+  <rect x="746" y="309" width="54" height="18" rx="4" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="773" y="322" text-anchor="middle" class="t-badge" fill="#475569">可选</text>
+  <rect x="806" y="309" width="60" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="836" y="322" text-anchor="middle" class="t-badge" fill="#047857">owned</text>
+  <text x="494" y="342" class="t-desc">声明自定义 routeDirs / adapterDir / prismaMigrationsDir</text>
+
+  <rect x="484" y="362" width="392" height="56" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="494" y="381" class="t-path">src/&lt;宿主自定义路径&gt;/</text>
+  <rect x="806" y="369" width="60" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="836" y="382" text-anchor="middle" class="t-badge" fill="#047857">owned</text>
+  <text x="494" y="402" class="t-desc">宿主自有 UI、自定义 API 路由、鉴权与数据库适配器</text>
+
+  <text x="484" y="500" class="t-sub">注：两侧加装 addons/* 均独立落盘，与 server 零路径冲突</text>
+
+  <!-- Footer Legend -->
+  <text x="28" y="546" class="t-sub">提示：若标准宿主后续想局部升级后端而不覆盖 UI 改动，可直接执行  node scripts/linggo.mjs sync --items server --target &lt;宿主目录&gt;</text>
+</svg>

@@ -1,5 +1,27 @@
 # LingGo Kit 变更记录
 
+## 1.8.0 · 2026-12-24
+
+通用宿主底座解耦、`U1/U2/U3` 扩展槽、Waves 1–3 全栈性能优化与 shadcn 式零 Clone 分发就绪。
+
+- **双层底座与双宿主架构（`core-runtime` + `server`）**：从 `core` 拆出零 React/UI 绑定的纯运行时 `core-runtime`，并新增 `server`（鉴权上下文、并发抢占锁、幂等重连、崩溃恢复、`guards.ts` 原子原语与 `use()` 洋葱中间件）。标准生产宿主（`production-starter`）与无头重宿主（`server`）共享同一套服务端契约，且 `linggo sync --items server` 支持仅升级后端不碰宿主 UI。
+- **三条通用扩展槽与官方可选插件（23 个分发模块）**：
+  - `U1` 泛型上下文 `LingGoRequestContext<TExtras>` 与消息/确认卡 `meta` 透传；
+  - `U2` `LingGoExecutionMiddleware<TExtras>`（`/confirm` 拦截在 `claimPendingAction` 之前执行）与 `guards` 原子原语；
+  - `U3` 独立可选插件 `addon-tool-loopback`（确认后回环写入 `role: "tool"`）与 `addon-pi-runner`（标准 `pi-agent-core` + `C1/C2` 执行器）。
+- **Wave 1 性能与 MySQL 4→6 表迁移**：新增上下文动态裁剪（`C1`）、视觉附件缩略/分辨率档位控制（`C2`）、运行中 `/stream` 0-SQL 内存热流与 `afterSeq` 增量重放（`C3`）及 `LINGGO_SKIP_RECOVER` 开关；补齐 `v17_4_to_6_tables_mysql.sql`、`v18` Prisma/FK 双模式迁移脚本，修复 `relationMode = "prisma"` 下 `rewindConversation` 遗留孤儿 `LingGoPendingAction` 问题，并对齐 `LingGoSettingsModal` 双模配置持久化。
+- **Wave 2 前端抽屉与渲染引擎性能重构（战场 A）**：
+  - 新增 `streaming-store.ts` 外置流式状态与 `rAF` 帧合批，`LingGoDrawer` 历史消息列表与流式输出通过 `React.memo` 与 `useSyncExternalStore` 彻底隔离，并补充 `content-visibility: auto` 与 `?afterSeq=N` 增量恢复；
+  - 新增 `markdown-blocks.ts` 顶层语法块切分与 512 项有界 LRU 块级缓存，`LingGoMarkdown` 流式仅重解析尾块；
+  - `LingGoDotPerimeterOverlay` 抽离全局单例暗色主题 `MutationObserver`、`hoverOnly` 懒挂载 `<canvas>` / `ResizeObserver` 并复用静态 `Path2D`；`DotMatrixLoading` 新增 `120ms` 防闪烁延迟显示以消除快响应首屏骨架卡顿。
+- **Wave 3 Addons 算子与流式传输优化（战场 B & D）**：
+  - `vision-hybrid/pixel_match.py` 新增可选 NumPy 2D FFT 互相关 + 积分图粗搜与向量化精搜/红点/色彩阈值检测（缺 NumPy 时无缝回退 Pillow），`vision_ocr.swift` 默认启用 Neural Engine/GPU 加速并保留 `--cpu-only` 开关；
+  - `vision-locate/slice-matcher.ts` 新增零拷贝 RGBA 裁切（`cropRgba`/`resizeRgba`）、紧凑 `Int32Array` 采样点、Branch-and-Bound 早停与 4 路并发；`vision-diff/pixel-diff.ts` 支持单遍解码、相同帧零差异短路、`compressionLevel` 默认 `1` 与 `emitDiffImage` 可选关闭；
+  - `doc-parser/parser.ts` 对 `.xlsx` 优先采用 `ExcelJS.stream.xlsx.WorkbookReader` 流式提前截断；`net-observer/net_observer.py` 新增 `parse_pcap_stream` 二进制 pcap 流直解、`threading.Condition` 毫秒级唤醒与 `protocol-map.json` `mtime` 缓存；`game-qa-kit/state_engine.py` 复用持久 `adb shell` 点击通道与硬链接截图复用；`live-viewport/mjpeg-stream.ts` 采用零拷贝 `Uint8Array` 分片推流与抓帧耗时帧率补偿。
+- **宿主引导、架构图示与零 Clone 静态远程 Registry**：
+  - 为 `registry.json` 核心条目增加内联 `docs`，新增 `linggo init`（探测生成 `linggo.config.json`）、[宿主接入指南](docs/host-integration-guide.zh.md)、[`skills/linggo-host/SKILL.md`](skills/linggo-host/SKILL.md) 与 3 张系统架构/目录/流转 SVG（`docs/assets/`）；
+  - 新增 `scripts/build-registry-dist.mjs`、`scripts/lib/remote-registry.mjs` 与 `linggo build-registry`，支持 CLI 与 `linggo-mcp.mjs` 通过 `--registry` / `LINGGO_REGISTRY` / `linggo.config.json`（私有源配合 `LINGGO_REGISTRY_TOKEN`）远程拉取静态 Registry 并逐文件校验 SHA-256。
+
 ## 1.6.2 · 2026-12-21
 
 - 局部同步、追加安装和旧版 UI 双锁同步只更新本次核对过的受控文件，避免覆盖其他模块的本地修改。旧版 UI 初始化与回流会展开组合包依赖。

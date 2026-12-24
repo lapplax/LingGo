@@ -20,7 +20,7 @@ import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Deque, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, BinaryIO, Deque, Dict, Iterable, List, Optional, Set, Tuple
 
 DEFAULT_GAME_PORT = 17001
 HEARTBEAT_MSG_IDS: Set[int] = {0x0068}
@@ -310,6 +310,125 @@ def decode_frames_from_payload(
     return frames
 
 
+def _read_exact(stream: BinaryIO, n: int) -> bytes:
+    """Read exactly n bytes from a binary stream unless EOF occurs early."""
+    chunks: List[bytes] = []
+    remaining = n
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _extract_ipv4_slice(linktype: int, pkt_data: bytes) -> bytes:
+    """Strip link-layer header based on pcap linktype and return IPv4 packet slice."""
+    n = len(pkt_data)
+    if linktype == 1:  # DLT_EN10MB
+        if n < 14:
+            return b""
+        eth_type = struct.unpack(">H", pkt_data[12:14])[0]
+        offset = 14
+        while eth_type in (0x8100, 0x88A8) and offset + 4 <= n:
+            eth_type = struct.unpack(">H", pkt_data[offset + 2 : offset + 4])[0]
+            offset += 4
+        if eth_type != 0x0800:
+            return b""
+        return pkt_data[offset:]
+    if linktype == 0:  # DLT_NULL (4B BSD loopback)
+        if n < 4:
+            return b""
+        return pkt_data[4:]
+    if linktype == 101:  # DLT_RAW
+        return pkt_data
+    if linktype in (149, 258):  # DLT_PKTAP / APPLE_PKTAP
+        if n < 8:
+            return b""
+        pth_len = struct.unpack("<I", pkt_data[:4])[0]
+        if pth_len < 4 or pth_len >= n:
+            return b""
+        inner_dlt = struct.unpack("<I", pkt_data[4:8])[0]
+        return _extract_ipv4_slice(inner_dlt, pkt_data[pth_len:])
+    return b""
+
+
+def parse_pcap_stream(
+    stream: BinaryIO,
+    game_port: int = DEFAULT_GAME_PORT,
+    use_wall_clock: bool = False,
+) -> Iterable[GameFrame]:
+    """Stream-parse binary `tcpdump -w -` / pcap stream without hex formatting overhead."""
+    ghdr = _read_exact(stream, 24)
+    if len(ghdr) < 24:
+        return
+    magic = ghdr[:4]
+    if magic == b"\xd4\xc3\xb2\xa1":
+        endian, ns_res = "<", False
+    elif magic == b"\xa1\xb2\xc3\xd4":
+        endian, ns_res = ">", False
+    elif magic == b"\x4d\x3c\xb2\xa1":
+        endian, ns_res = "<", True
+    elif magic == b"\xa1\xb2\x3c\x4d":
+        endian, ns_res = ">", True
+    else:
+        return
+
+    linktype = struct.unpack(f"{endian}I", ghdr[20:24])[0]
+    pkt_hdr_fmt = f"{endian}IIII"
+
+    while True:
+        phdr = _read_exact(stream, 16)
+        if len(phdr) < 16:
+            break
+        ts_sec, ts_sub, incl_len, _orig_len = struct.unpack(pkt_hdr_fmt, phdr)
+        if incl_len > 10_000_000:
+            break
+        pkt_data = _read_exact(stream, incl_len)
+        if len(pkt_data) < incl_len:
+            break
+
+        ip_bytes = _extract_ipv4_slice(linktype, pkt_data)
+        if len(ip_bytes) < 20 or (ip_bytes[0] >> 4) != 4:
+            continue
+        ihl = (ip_bytes[0] & 0x0F) * 4
+        if len(ip_bytes) < ihl + 20 or ip_bytes[9] != 6:
+            continue
+
+        src_port, dst_port = struct.unpack(">HH", ip_bytes[ihl : ihl + 4])
+        if dst_port == game_port:
+            direction = "C2S"
+        elif src_port == game_port:
+            direction = "S2C"
+        else:
+            continue
+
+        payload = extract_tcp_payload(ip_bytes)
+        if not payload:
+            continue
+
+        total_len = struct.unpack(">H", ip_bytes[2:4])[0]
+        tcp_hdr_len = ((ip_bytes[ihl + 12] >> 4) & 0x0F) * 4
+        declared_payload_len = max(len(payload), total_len - ihl - tcp_hdr_len)
+
+        sub_denom = 1_000_000_000.0 if ns_res else 1_000_000.0
+        pkt_ts = ts_sec + (ts_sub / sub_denom)
+        ts = time.time() if use_wall_clock else pkt_ts
+        tm = time.localtime(int(pkt_ts))
+        usec = int((ts_sub / (1000.0 if ns_res else 1.0)) % 1_000_000)
+        ts_str = f"{tm.tm_hour:02d}:{tm.tm_min:02d}:{tm.tm_sec:02d}.{usec:06d}"
+
+        for frame in decode_frames_from_payload(
+            direction=direction,
+            payload=payload,
+            ts=ts,
+            ts_str=ts_str,
+            declared_len=declared_payload_len,
+        ):
+            yield frame
+
+
 def parse_tcpdump_lines(
     lines: Iterable[str],
     game_port: int = DEFAULT_GAME_PORT,
@@ -440,9 +559,9 @@ class NetObserver:
         self.game_port = game_port
         self.game_host = game_host
         self.interface = _detect_default_interface() if interface == "auto" else interface
-        self._proc: Optional[subprocess.Popen[str]] = None
+        self._proc: Optional[subprocess.Popen[bytes]] = None
         self._thread: Optional[threading.Thread] = None
-        self._lock = threading.Lock()
+        self._cond = threading.Condition()
         self._frames: Deque[GameFrame] = deque(maxlen=max_history)
         self._running = False
         self.available = False
@@ -461,10 +580,11 @@ class NetObserver:
             "-i",
             self.interface,
             "-nn",
-            "-l",
-            "-x",
+            "-U",
             "-s",
             "0",
+            "-w",
+            "-",
             bpf_filter,
         ]
         try:
@@ -472,8 +592,8 @@ class NetObserver:
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
+                text=False,
+                bufsize=0,
             )
         except OSError as exc:
             self.available = False
@@ -485,7 +605,7 @@ class NetObserver:
             err_msg = ""
             try:
                 if self._proc.stderr is not None:
-                    err_msg = self._proc.stderr.read().strip()
+                    err_msg = self._proc.stderr.read().decode("utf-8", errors="replace").strip()
             except Exception:
                 pass
             for pipe in (self._proc.stdout, self._proc.stderr):
@@ -508,20 +628,23 @@ class NetObserver:
     def _reader_loop(self) -> None:
         assert self._proc is not None and self._proc.stdout is not None
         try:
-            for frame in parse_tcpdump_lines(
+            for frame in parse_pcap_stream(
                 self._proc.stdout,
                 game_port=self.game_port,
                 use_wall_clock=True,
             ):
-                with self._lock:
+                with self._cond:
                     self._frames.append(frame)
+                    self._cond.notify_all()
                 if not self._running:
                     break
         except Exception:
             pass
 
     def stop(self) -> None:
-        self._running = False
+        with self._cond:
+            self._running = False
+            self._cond.notify_all()
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -541,7 +664,7 @@ class NetObserver:
         self.stop()
 
     def get_frames_since(self, since_ts: float) -> List[GameFrame]:
-        with self._lock:
+        with self._cond:
             return [f for f in self._frames if f.ts >= since_ts]
 
     def wait_for_click_ack(
@@ -563,24 +686,33 @@ class NetObserver:
             }
 
         ignored = HEARTBEAT_MSG_IDS if ignore_msg_ids is None else ignore_msg_ids
-        deadline = time.time() + timeout
+        deadline = time.monotonic() + timeout
         last_exchanges: List[PairedExchange] = []
         last_pushes: List[GameFrame] = []
 
         while True:
-            frames = self.get_frames_since(since_ts)
-            exchanges, pushes = pair_frames(frames, ignore_msg_ids=ignored)
-            last_exchanges = exchanges
-            last_pushes = pushes
-            if exchanges and all(ex.resp_ts is not None for ex in exchanges):
-                # Brief grace window (80ms) to catch immediate follow-up server pushes
-                time.sleep(0.08)
-                frames = self.get_frames_since(since_ts)
-                last_exchanges, last_pushes = pair_frames(frames, ignore_msg_ids=ignored)
-                break
-            if time.time() >= deadline:
-                break
-            time.sleep(poll_interval)
+            with self._cond:
+                frames = [f for f in self._frames if f.ts >= since_ts]
+                exchanges, pushes = pair_frames(frames, ignore_msg_ids=ignored)
+                last_exchanges = exchanges
+                last_pushes = pushes
+                if exchanges and all(ex.resp_ts is not None for ex in exchanges):
+                    # Brief grace window (80ms) to catch immediate follow-up server pushes
+                    grace_deadline = time.monotonic() + 0.08
+                    while True:
+                        rem_grace = grace_deadline - time.monotonic()
+                        if rem_grace <= 0:
+                            break
+                        self._cond.wait(timeout=rem_grace)
+                    frames = [f for f in self._frames if f.ts >= since_ts]
+                    last_exchanges, last_pushes = pair_frames(frames, ignore_msg_ids=ignored)
+                    break
+
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not self._running:
+                    break
+                wait_slice = remaining if poll_interval <= 0 else remaining
+                self._cond.wait(timeout=wait_slice)
 
         triggered = len(last_exchanges) > 0
         acked = triggered and any(ex.resp_ts is not None for ex in last_exchanges)
@@ -621,6 +753,7 @@ def parse_pcap_file(
 
 DEFAULT_PROTOCOL_MAP_PATH = Path(__file__).resolve().parents[1] / "artifacts" / "protocol-map.json"
 _MAP_LOCK = threading.Lock()
+_PROTOCOL_MAP_CACHE: Dict[Path, Tuple[int, Dict[str, Any]]] = {}
 
 
 def classify_net_calibration(
@@ -661,14 +794,20 @@ def record_step_protocol(
     field1_vals = [ex.get("field1") for ex in exchanges if ex.get("field1") is not None]
 
     with _MAP_LOCK:
+        resolved_path = map_path.resolve()
         existing: Dict[str, Any] = {}
-        if map_path.exists():
-            try:
-                loaded = json.loads(map_path.read_text(encoding="utf-8"))
+        try:
+            st = resolved_path.stat()
+            cached = _PROTOCOL_MAP_CACHE.get(resolved_path)
+            if cached is not None and cached[0] == st.st_mtime_ns:
+                existing = dict(cached[1])
+            else:
+                loaded = json.loads(resolved_path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
                     existing = loaded
-            except (OSError, json.JSONDecodeError):
-                existing = {}
+                    _PROTOCOL_MAP_CACHE[resolved_path] = (st.st_mtime_ns, dict(existing))
+        except (OSError, json.JSONDecodeError):
+            existing = {}
 
         prev = existing.get(reason)
         entry: Dict[str, Any] = dict(prev) if isinstance(prev, dict) else {}
@@ -685,11 +824,15 @@ def record_step_protocol(
         entry["last_seen_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         existing[reason] = entry
 
-        map_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = map_path.with_name(f".{map_path.name}.{os.getpid()}.tmp")
+        resolved_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = resolved_path.with_name(f".{resolved_path.name}.{os.getpid()}.tmp")
         try:
             tmp_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            os.replace(tmp_path, map_path)
+            os.replace(tmp_path, resolved_path)
+            try:
+                _PROTOCOL_MAP_CACHE[resolved_path] = (resolved_path.stat().st_mtime_ns, dict(existing))
+            except OSError:
+                _PROTOCOL_MAP_CACHE.pop(resolved_path, None)
         finally:
             tmp_path.unlink(missing_ok=True)
 

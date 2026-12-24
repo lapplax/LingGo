@@ -1,6 +1,6 @@
 # LingGo Kit（灵构 Agent & UI 开箱即用套件）
 
-一套面向 **Next.js App Router / React** 项目的源码复制分发套件，收口为 **UI（视觉底座与后台控件） / Core（Agent 运行时与抽屉） / Addons（8 个工具插件） / Templates（起步模板）** 三层结构，由根目录 `registry.json` 统一声明依赖与受控边界，通过单一 CLI `scripts/linggo.mjs` 完成安装、同步、差异比对、回流与校验。
+一套面向 **Next.js App Router / React** 项目的源码复制分发套件，按 **UI（视觉底座与后台控件） / Core Runtime（零 UI 运行时内核） / Server（多租户生产服务端骨架） / Addons（10 个按需插件） / Templates（起步模板）** 模块化组织，由根目录 `registry.json` 统一声明依赖与受控边界，通过单一 CLI `scripts/linggo.mjs` 完成安装、同步、差异比对、回流与校验。
 
 ---
 
@@ -12,8 +12,17 @@
 
 ```bash
 node scripts/linggo.mjs list
+node scripts/linggo.mjs init --target /path/to/project          # 自动探测目录生成 linggo.config.json
+node scripts/linggo.mjs add production-starter --target /path/to/project
+# 或纯无头重宿主：
+node scripts/linggo.mjs add server --target /path/to/project
+# 仅本地开发演示（零鉴权）：
 node scripts/linggo.mjs add core-starter --target /path/to/project
 ```
+
+> **快速上手文档**：
+> - 开发者接入、选型表与 `U1 / U2 / U3` 扩展槽最小代码模板：见 **[宿主接入与扩展指南](./docs/host-integration-guide.zh.md)**
+> - 在宿主项目里使用 AI 助手协作接入/升级：加载 **[`skills/linggo-host/SKILL.md`](./skills/linggo-host/SKILL.md)** 或连接 **`scripts/linggo-mcp.mjs`**
 
 也可继续使用向后兼容的旧入口 `node scripts/install.mjs /path/to/project`（默认等价于 `add core-starter --no-lock`；`--core-only` 安装核心、抽屉与对应的公共 UI 依赖；`--upgrade-core` 升级受控核心并自动备份至 `.linggo-backup/`）。目标已存在时默认拒绝覆盖。
 
@@ -26,12 +35,21 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 | 仓库目录 | 定位 | 下游默认落盘目录 | 归属策略 | 升级时行为 |
 | :--- | :--- | :--- | :--- | :--- |
 | `ui/` | 主题令牌、点阵按钮/箭头、全屏扫光唯一源 `dot-wipe`、后台表单控件 `ui-controls` | `src/app/globals-custom.css`、`src/components/admin/*`、`src/components/common/*`、`src/components/linggo/LingGoDotWipeOverlay.tsx`、`src/controls/*` | **`managed`** | SHA-256 护栏同步；本地改动默认拦停（`--force` 先备份再覆盖） |
-| `src/lib/linggo-core/` | 后端 Agent 运行时、流式 NDJSON、计费、上下文压缩 | `src/lib/linggo-core/` | **`managed`** | 整目录备份后重建（保留同目录其他受控项） |
+| `src/lib/linggo-core/` | 纯 Agent 运行时内核（`core-runtime`：流式增量、图片 LRU、$O(N)$ 裁剪、计费，零 UI 依赖） | `src/lib/linggo-core/` | **`managed`** | 整目录备份后重建（保留同目录其他受控项） |
+| `src/lib/linggo-server/` | 多租户生产服务端骨架（`server`：鉴权/租户隔离、抢占幂等、`use()` 中间件与 `guards` 原语，零 UI 依赖） | `src/lib/linggo-server/` | **`managed`** | 按清单受控同步；可独立于前端 UI 局部升级 |
 | `src/components/linggo/` | 悬浮按钮、侧边栏抽屉、确认卡片、设置弹窗、动态骨架屏 | `src/components/linggo/` | **`managed`** | 整目录备份后重建（与 `dot-wipe` 共存不冲突） |
-| `addons/` | 8 个独立可选工具与 QA 插件 | `src/lib/linggo-adapter/addons/*`、`src/components/common/*`、`tools/linggo-addons/*` | **`managed`**（`doc-parser/route.ts` 覆写为 `owned`） | 按需单独安装与升级 |
-| `templates/` | 宿主接入起步模板（`adapter`、`api/linggo`、`LingGoMount`、`RouteDotWipe`、`prisma`） | `src/lib/linggo-adapter/`、`src/app/api/linggo/`、`src/components/LingGoMount.tsx` 等 | **`owned`** | 拷入后归宿主自由改造，`sync` 永远跳过不覆盖 |
+| `addons/` & `src/lib/linggo-server/addons/` | 10 个独立可选插件（8 个前端/工具包 + `addon-tool-loopback` / `addon-pi-runner`） | `src/lib/linggo-adapter/addons/*`、`src/lib/linggo-server/addons/*`、`tools/linggo-addons/*` | **`managed`**（`doc-parser/route.ts` 覆写为 `owned`） | 按需单独安装与升级，互不冲突 |
+| `templates/` | 宿主接入起步模板（`core-starter` / `production-starter`、`LingGoMount`、`RouteDotWipe`、`prisma`） | `src/lib/linggo-adapter/`、`src/app/api/linggo/`、`prisma/` 等 | **`owned`** | 拷入后归宿主自由改造，`sync` 永远跳过不覆盖 |
 
-> **核心铁律**：永远不要把业务工具、数据库查询或权限校验写进 `src/lib/linggo-core/`、`src/components/linggo/` 或 `ui/`。所有业务代码都放在 `src/lib/linggo-adapter/`、`src/app/api/linggo/` 或你项目自己的业务目录里，这样后续执行 `linggo.mjs sync` 升级时不会与业务冲突。
+> **核心铁律**：永远不要把业务工具、数据库查询或权限校验写进 `src/lib/linggo-core/`、`src/lib/linggo-server/`、`src/components/linggo/` 或 `ui/`。所有业务代码都放在 `src/lib/linggo-adapter/`、`src/app/api/linggo/` 或你项目自己的业务目录里，并通过 `U1/U2/U3` 扩展槽接入，这样后续执行 `linggo.mjs sync` 升级时不会与业务冲突。
+
+### 架构总览与核心请求流（v1.8）
+
+![LingGo v1.8 可插拔骨架总览](./docs/assets/linggo-v18-architecture.svg)
+
+![LingGo v1.8 文件落盘目录树与归属边界](./docs/assets/linggo-v18-file-tree.svg)
+
+![LingGo v1.8 核心请求流时序](./docs/assets/linggo-v18-request-flow.svg)
 
 ---
 
@@ -39,7 +57,7 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 
 ```text
 ./
-├── registry.json                    # 统一分发清单（18 个 Item、拓扑依赖、落盘路径、managed/owned 边界）
+├── registry.json                    # 统一分发清单（23 个 Item、拓扑依赖、落盘路径、managed/owned 边界）
 ├── package.deps.json                # 核心必填与可选依赖版本参考清单
 ├── ui/                              # 【UI 层】视觉底座、点阵动效与通用后台表单控件（全仓唯一源）
 │   ├── styles/                      # tokens.css、mantine-overrides.css 与兼容入口 globals-custom.css
@@ -47,9 +65,10 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 │   ├── effects/                     # DotMatrixLoading / LingGoDotWipeOverlay（dot-wipe 唯一源）
 │   ├── controls/                    # 6 个通用后台表单控件（ui-controls，原 addons/admin-controls）
 │   └── assets/                      # logo-mark.png / brand-dot-logo.svg
-├── src/                             # 【Core 层】零业务耦合 Agent 内核与专属抽屉 UI
-│   ├── lib/linggo-core/             # 后端运行时、流式协议、计费与上下文压缩
-│   └── components/linggo/           # 抽屉、消息流、确认卡片、设置弹窗、动态骨架屏
+├── src/                             # 【Core & Server 层】零业务耦合内核、多租户服务端与可选抽屉 UI
+│   ├── lib/linggo-core/             # core-runtime：纯运行时、增量流、图片 LRU 与上下文裁剪
+│   ├── lib/linggo-server/           # server：鉴权、抢占幂等、use() 中间件、guards 与 addons/
+│   └── components/linggo/           # core 专属抽屉、消息流、确认卡片、设置弹窗、动态骨架屏
 ├── addons/                          # 【Addons 层】8 个完全可选工具与 QA 插件（详见 addons/README.md）
 │   ├── image-tools/                 # 看图元数据 + 像素/百分比裁图（image_inspect / image_crop）
 │   ├── vision-locate/               # 1px 级子图模板匹配定位（image_match_slices）
@@ -67,8 +86,10 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 │   ├── route-dot-wipe/              # Next.js / React Router 路由扫光封装模板
 │   └── prisma/linggo.prisma         # 生产持久化 Prisma 表结构片段
 ├── scripts/
-│   ├── linggo.mjs                   # 统一 CLI（list / add / sync / diff / push-back / verify）
-│   ├── linggo-mcp.mjs               # stdio MCP 服务，共 6 个工具
+│   ├── linggo.mjs                   # 统一 CLI（list / init / add / sync / diff / push-back / verify / build-registry，支持 --registry）
+│   ├── linggo-mcp.mjs               # stdio MCP 服务，共 6 个工具（支持本地源码与 --registry 远程源）
+│   ├── build-registry-dist.mjs      # 生成静态可托管 Registry 产物（index.json / items/*.json / llms.txt + SHA-256）
+│   ├── lib/remote-registry.mjs      # 远程静态 Registry 拉取与 SHA-256 完整性校验
 │   ├── dot-logo-tool.py             # 点阵 Logo 制作 CLI（sample / eval / emit，对齐 LingGoMark 语言）
 │   ├── lib/registry-engine.mjs      # 统一分发引擎（依赖展开、双锁联动、整目录备份回退）
 │   ├── install.mjs                  # 旧版核心安装/升级入口（薄封装，100% 向后兼容）
@@ -77,6 +98,7 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 │   ├── check-consumer.mjs           # 独立消费者与插件类型检查
 │   └── check-upgrade.mjs            # 老项目升级与备份回退演练
 ├── skills/
+│   ├── linggo-host/SKILL.md         # 宿主项目接入、扩展槽集成与生产校验 AI 规范
 │   ├── linggo-ui/SKILL.md           # LingGo UI 起盘与多项目安全同步规范
 │   └── dot-matrix-logo/SKILL.md     # 品牌图标高保真点阵化与导出规范
 └── demo/                            # 交互式全能力展厅（左侧目录导航 + 右侧单主题画廊）
@@ -96,7 +118,7 @@ node scripts/linggo.mjs add core-starter --target /path/to/project
 在 LingGo 仓库根目录下执行（把 `<目标项目>` 换成你的实际路径）：
 
 ```bash
-# 查看全部 18 个可分发模块
+# 查看全部 23 个可分发模块
 node scripts/linggo.mjs list
 
 # 一键安装 Agent 起步模板（自动拓扑展开 dot-wipe -> ui-tokens -> core -> core-starter）
@@ -292,7 +314,12 @@ node scripts/linggo.mjs push-back --target <目标项目> --apply
 
 # 确定性校验（锁文件哈希、CSS 引入、AdminThemeProvider、原版 LingGoDrawer、持久化规范）
 node scripts/linggo.mjs verify --target <目标项目>
+
+# 构建静态远程 Registry（供无本地 clone 宿主通过 --registry <url> 或 LINGGO_REGISTRY 拉取）
+node scripts/linggo.mjs build-registry --out dist/registry
 ```
+
+> 若宿主机器未克隆本仓库，可先执行 `node linggo.mjs init --target <目标项目> --registry <静态源URL>`，之后 `add` / `sync` / `diff` / `verify` 会自动读取 `linggo.config.json` 中的远程地址（私有源配合 `LINGGO_REGISTRY_TOKEN`）并逐文件校验 SHA-256；详见 [宿主接入与扩展指南](docs/host-integration-guide.zh.md#五无本地-clone静态托管与---registry-远程拉取)。
 
 ### 局部同步与历史项目回退
 
@@ -308,7 +335,7 @@ node scripts/install.mjs /path/to/project --rollback-core <备份时间戳>
 
 ### 通过 MCP 接入
 
-在客户端配置 stdio 服务，命令为 `node`，参数为本机 `scripts/linggo-mcp.mjs` 的绝对路径。先用 `linggo_list_items` 选模块，再用 `linggo_get_item` 查看依赖、文件映射和源码。需要目标项目的工具请传 `targetDir` 绝对目录，`force` 等开关使用布尔值。
+在客户端配置 stdio 服务，命令为 `node`，参数为本机 `scripts/linggo-mcp.mjs` 的绝对路径（无本地仓库的宿主可加传 `"--registry", "https://..."` 或设置环境变量 `LINGGO_REGISTRY` / `LINGGO_REGISTRY_TOKEN`）。先用 `linggo_list_items` 选模块，再用 `linggo_get_item` 查看依赖、文件映射和源码（含 `docs` 接入提示）。需要目标项目的工具请传 `targetDir` 绝对目录，`force` 等开关使用布尔值。
 
 - `linggo_plan_install` 只读预演。`files` 对应安装时的 `plannedWrites`，已安装且未变的传递依赖会跳过。若存在文件冲突，工具返回 `isError`。`depCheck` 分别列出缺少的必填依赖、可选依赖和系统要求。`hasPackageJson` 为 `false` 时未检查 npm 依赖。
 - `linggo_add_items` 的 `written` 列出实际写入的相对路径，预演时为空。`linggo_sync` 升级已安装模块。两个工具都支持 `dryRun`。`linggo_verify_and_diff` 返回校验结果与差异列表，检查本地改动时请同时查看 `diff.dirty`。

@@ -2,9 +2,12 @@ import Foundation
 import Vision
 import ImageIO
 
-let args = CommandLine.arguments
-guard args.count == 2 || (args.count == 3 && args[1] == "--json") else {
-    FileHandle.standardError.write(Data("usage: vision_ocr <image>|--json <image>|--server\n".utf8))
+let rawArgs = Array(CommandLine.arguments.dropFirst())
+let cpuOnly = rawArgs.contains("--cpu-only")
+let positionalArgs = rawArgs.filter { $0 != "--cpu-only" }
+
+guard positionalArgs.count == 1 || (positionalArgs.count == 2 && positionalArgs[0] == "--json") else {
+    FileHandle.standardError.write(Data("usage: vision_ocr [--cpu-only] <image>|--json <image>|--server\n".utf8))
     exit(2)
 }
 
@@ -12,8 +15,8 @@ let request = VNRecognizeTextRequest()
 request.recognitionLevel = .accurate
 request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
 request.usesLanguageCorrection = false
-// Keep emulator rendering and OCR off the same GPU execution path.
-request.usesCPUOnly = true
+// 默认允许 Neural Engine / GPU 加速；需要规避模拟器 GPU 争抢时传 --cpu-only
+request.usesCPUOnly = cpuOnly
 
 struct OcrItem: Codable {
     let text: String
@@ -93,7 +96,7 @@ func formatRaw(_ width: Int, _ height: Int, _ items: [OcrItem]) -> String {
     return lines.joined(separator: "\n") + "\n"
 }
 
-if args[1] == "--server" {
+if positionalArgs[0] == "--server" {
     // Keep the recognition model warm across frames; stdout is JSON-lines only.
     while let line = readLine() {
         var response: [String: Any] = [:]
@@ -129,9 +132,9 @@ if args[1] == "--server" {
             exit(3)
         }
     }
-} else if args[1] == "--json" {
+} else if positionalArgs[0] == "--json" {
     do {
-        let res = try recognizeItems(args[2])
+        let res = try recognizeItems(positionalArgs[1])
         let payload = OcrPayload(
             ok: true,
             width: res.width,
@@ -155,7 +158,7 @@ if args[1] == "--server" {
     }
 } else {
     do {
-        let res = try recognizeItems(args[1])
+        let res = try recognizeItems(positionalArgs[0])
         print(formatRaw(res.width, res.height, res.items), terminator: "")
     } catch {
         FileHandle.standardError.write(Data("Vision failed: \(error)\n".utf8))

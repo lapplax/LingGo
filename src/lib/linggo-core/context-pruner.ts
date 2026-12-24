@@ -169,7 +169,10 @@ export function pruneAgentContext(
     return it;
   });
 
-  let totalChars = nextItems.reduce((sum, it) => sum + estimateItemChars(it), 0);
+  const charLens = nextItems.map((it) => estimateItemChars(it));
+  let totalChars = 0;
+  for (let i = 0; i < charLens.length; i++) totalChars += charLens[i];
+
   if (totalChars > maxTotalChars) {
     nextItems = nextItems.map((it, idx) => {
       if (
@@ -178,16 +181,20 @@ export function pruneAgentContext(
         it.output.length > 900
       ) {
         foldedToolOutputs += 1;
-        return { ...it, output: foldLargeToolOutputJson(it.output) };
+        const foldedItem = { ...it, output: foldLargeToolOutputJson(it.output) };
+        const nextLen = estimateItemChars(foldedItem);
+        totalChars += nextLen - charLens[idx];
+        charLens[idx] = nextLen;
+        return foldedItem;
       }
       return it;
     });
-    totalChars = nextItems.reduce((sum, it) => sum + estimateItemChars(it), 0);
   }
 
-  while (totalChars > maxTotalChars && nextItems.length > 6) {
+  let startIdx = 0;
+  while (totalChars > maxTotalChars && nextItems.length - startIdx > 6) {
     let nextSafeCut = -1;
-    for (let i = 1; i < nextItems.length - 4; i++) {
+    for (let i = startIdx + 1; i < nextItems.length - 4; i++) {
       const it = nextItems[i];
       if (it.type === 'message' && it.role === 'user') {
         const isSysInject =
@@ -201,10 +208,16 @@ export function pruneAgentContext(
         }
       }
     }
-    if (nextSafeCut <= 0) break;
-    droppedEarlyItems += nextSafeCut;
-    nextItems = nextItems.slice(nextSafeCut);
-    totalChars = nextItems.reduce((sum, it) => sum + estimateItemChars(it), 0);
+    if (nextSafeCut <= startIdx) break;
+    for (let i = startIdx; i < nextSafeCut; i++) {
+      totalChars -= charLens[i];
+    }
+    droppedEarlyItems += nextSafeCut - startIdx;
+    startIdx = nextSafeCut;
+  }
+
+  if (startIdx > 0) {
+    nextItems = nextItems.slice(startIdx);
   }
 
   return {
@@ -362,6 +375,9 @@ export function prunePiAgentMessages(
     )
   );
 
+  const charLens = new Array<number>(messages.length);
+  let totalChars = 0;
+
   let nextMessages: AgentMessage[] = messages.map((msg, idx) => {
     if (msg.role === 'user' && Array.isArray(msg.content)) {
       let changed = false;
@@ -378,7 +394,11 @@ export function prunePiAgentMessages(
           return part;
         }
       );
-      return changed ? { ...msg, content: nextParts } : msg;
+      const resMsg = changed ? { ...msg, content: nextParts } : msg;
+      const len = estimatePiMessageChars(resMsg);
+      charLens[idx] = len;
+      totalChars += len;
+      return resMsg;
     }
 
     if (msg.role === 'toolResult') {
@@ -410,64 +430,85 @@ export function prunePiAgentMessages(
           return part;
         }
       );
-      return changed ? { ...tr, content: nextParts } : tr;
+      const resMsg = changed ? { ...tr, content: nextParts } : tr;
+      const len = estimatePiMessageChars(resMsg);
+      charLens[idx] = len;
+      totalChars += len;
+      return resMsg;
     }
 
-    if (msg.role === 'assistant' && !protectedAssistantToolCallSet.has(idx)) {
+    if (msg.role === 'assistant') {
       const am = msg as AssistantMessage;
+      const allowFoldArgs = !protectedAssistantToolCallSet.has(idx);
       let changed = false;
+      let msgChars = 24;
       const nextBlocks = am.content.map((block) => {
+        if (block.type === 'text') {
+          msgChars += block.text.length;
+          return block;
+        }
+        if (block.type === 'thinking') {
+          msgChars += block.thinking.length;
+          return block;
+        }
         if (block.type === 'toolCall') {
           const serializedLen = JSON.stringify(block.arguments ?? {}).length;
-          if (serializedLen > foldArgsThreshold) {
+          if (allowFoldArgs && serializedLen > foldArgsThreshold) {
             changed = true;
             foldedToolCallArgs += 1;
+            const foldedArgs = foldLargeToolCallArgs(block.arguments ?? {});
+            msgChars += block.name.length + JSON.stringify(foldedArgs).length + 32;
             const folded: ToolCall = {
               ...block,
-              arguments: foldLargeToolCallArgs(block.arguments ?? {}),
+              arguments: foldedArgs,
             };
             return folded;
           }
+          msgChars += block.name.length + serializedLen + 32;
+          return block;
         }
         return block;
       });
+      charLens[idx] = msgChars;
+      totalChars += msgChars;
       return changed ? { ...am, content: nextBlocks } : am;
     }
 
+    const len = estimatePiMessageChars(msg);
+    charLens[idx] = len;
+    totalChars += len;
     return msg;
   });
 
-  let totalChars = nextMessages.reduce(
-    (sum, m) => sum + estimatePiMessageChars(m),
-    0
-  );
   if (totalChars > maxTotalChars) {
-    const leadingSystems: AgentMessage[] = [];
     let bodyStart = 0;
     while (
       bodyStart < nextMessages.length &&
       nextMessages[bodyStart].role === 'system'
     ) {
-      leadingSystems.push(nextMessages[bodyStart]);
       bodyStart += 1;
     }
-    let body = nextMessages.slice(bodyStart);
-    while (totalChars > maxTotalChars && body.length > 6) {
+    let curStart = bodyStart;
+    while (totalChars > maxTotalChars && nextMessages.length - curStart > 6) {
       let nextUserCut = -1;
-      for (let i = 1; i < body.length - 4; i++) {
-        if (body[i].role === 'user') {
+      for (let i = curStart + 1; i < nextMessages.length - 4; i++) {
+        if (nextMessages[i].role === 'user') {
           nextUserCut = i;
           break;
         }
       }
-      if (nextUserCut <= 0) break;
-      droppedEarlyItems += nextUserCut;
-      body = body.slice(nextUserCut);
-      nextMessages = [...leadingSystems, ...body];
-      totalChars = nextMessages.reduce(
-        (sum, m) => sum + estimatePiMessageChars(m),
-        0
-      );
+      if (nextUserCut <= curStart) break;
+      for (let i = curStart; i < nextUserCut; i++) {
+        totalChars -= charLens[i];
+      }
+      droppedEarlyItems += nextUserCut - curStart;
+      curStart = nextUserCut;
+    }
+    if (curStart > bodyStart) {
+      nextMessages = [
+        ...nextMessages.slice(0, bodyStart),
+        ...nextMessages.slice(curStart),
+      ];
     }
   }
 

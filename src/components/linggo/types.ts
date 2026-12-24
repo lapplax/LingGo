@@ -36,10 +36,10 @@ export interface LingGoUsageSummary {
   totalTokens: number;
   totalDurationMs: number;
   avgDurationMs: number;
-  totalSteps: number;
+  totalSteps?: number;
   totalToolCalls: number;
   estimatedCostUsd: number;
-  usdToCny: number;
+  usdToCny?: number;
 }
 
 export interface LingGoUsageByModel {
@@ -48,7 +48,7 @@ export interface LingGoUsageByModel {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
-  avgDurationMs: number;
+  avgDurationMs?: number;
   estimatedCostUsd: number;
   inputPer1M: number;
   outputPer1M: number;
@@ -66,11 +66,11 @@ export interface LingGoUsageDailyPoint {
 }
 
 export interface LingGoUsageRecord {
-  id: number;
+  id: number | string;
   conversationId: number;
   conversationTitle: string;
-  userPrompt?: string;
-  siteId: number;
+  userPrompt?: string | null;
+  siteId: number | string;
   siteName: string;
   model: string;
   inputTokens: number;

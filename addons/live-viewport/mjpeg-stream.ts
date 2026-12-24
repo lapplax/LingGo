@@ -20,16 +20,17 @@ export interface MjpegStreamOptions {
   boundary?: string;
 }
 
-function buildChunk(frame: Buffer, contentType: string, boundary: string): Buffer {
-  const header = Buffer.from(
-    `--${boundary}\r\nContent-Type: ${contentType}\r\nContent-Length: ${frame.length}\r\n\r\n`,
+const CRLF_BYTES = new Uint8Array([13, 10]);
+
+function buildPartHeader(length: number, contentType: string, boundary: string): Uint8Array {
+  return Buffer.from(
+    `--${boundary}\r\nContent-Type: ${contentType}\r\nContent-Length: ${length}\r\n\r\n`,
     "ascii"
   );
-  return Buffer.concat([header, frame, Buffer.from("\r\n", "ascii")]);
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
@@ -48,6 +49,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
  * - 客户端连上才开始抓帧，断开立刻停止
  * - 首帧优先发磁盘最新截图实现秒开
  * - isBusy() 为 true 时自动让路，改读磁盘帧不抢设备锁
+ * - 分片直推 Uint8Array 视图，避免每帧 Buffer.concat 整帧内存拷贝，并扣减抓帧耗时维持稳定帧率
  */
 export function createMjpegStreamResponse(
   signal: AbortSignal,
@@ -61,10 +63,12 @@ export function createMjpegStreamResponse(
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const safeEnqueue = (chunk: Buffer) => {
+      const enqueueFrame = (frame: Buffer, contentType: string): boolean => {
         if (closed || signal.aborted) return false;
         try {
-          controller.enqueue(new Uint8Array(chunk));
+          controller.enqueue(buildPartHeader(frame.length, contentType, boundary));
+          controller.enqueue(new Uint8Array(frame.buffer, frame.byteOffset, frame.byteLength));
+          controller.enqueue(CRLF_BYTES);
           return true;
         } catch {
           closed = true;
@@ -88,7 +92,7 @@ export function createMjpegStreamResponse(
       const initial = await options.getDiskFrame();
       if (initial) {
         lastDiskUpdatedAt = initial.updatedAt;
-        safeEnqueue(buildChunk(initial.buffer, initial.contentType ?? "image/png", boundary));
+        enqueueFrame(initial.buffer, initial.contentType ?? "image/png");
       }
 
       while (!closed && !signal.aborted) {
@@ -97,23 +101,28 @@ export function createMjpegStreamResponse(
           const disk = await options.getDiskFrame();
           if (disk && disk.updatedAt !== lastDiskUpdatedAt) {
             lastDiskUpdatedAt = disk.updatedAt;
-            safeEnqueue(buildChunk(disk.buffer, disk.contentType ?? "image/png", boundary));
+            enqueueFrame(disk.buffer, disk.contentType ?? "image/png");
           }
           await sleep(busyWaitMs, signal);
           continue;
         }
 
+        const captureStartMs = Date.now();
         const live = await options.captureLiveFrame();
         if (live) {
-          if (!safeEnqueue(buildChunk(live.buffer, live.contentType ?? "image/png", boundary))) {
+          if (!enqueueFrame(live.buffer, live.contentType ?? "image/png")) {
             break;
           }
-          await sleep(intervalMs, signal);
+          const elapsedMs = Date.now() - captureStartMs;
+          const remainingMs = Math.max(0, intervalMs - elapsedMs);
+          if (remainingMs > 0) {
+            await sleep(remainingMs, signal);
+          }
         } else {
           const disk = await options.getDiskFrame();
           if (disk && disk.updatedAt !== lastDiskUpdatedAt) {
             lastDiskUpdatedAt = disk.updatedAt;
-            safeEnqueue(buildChunk(disk.buffer, disk.contentType ?? "image/png", boundary));
+            enqueueFrame(disk.buffer, disk.contentType ?? "image/png");
           }
           await sleep(retryWaitMs, signal);
         }

@@ -3,43 +3,72 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
+import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const require = createRequire(import.meta.url);
 
-// 使用仓库 demo 中已安装的 typescript 将 linggo-core/scope.ts 与 linggo-server/*.ts 临时转译为 ESM，兼容任意 Node 20+
-const ts = require(path.join(repoRoot, 'demo/node_modules/typescript'));
+// 优先复用 demo 或 nextjs-production 中的 typescript；在无 node_modules 的干净 git archive 下回退至 Node 内置 stripTypeScriptTypes
+function loadOptionalTypescript() {
+  for (const rel of ['demo/node_modules/typescript', 'examples/nextjs-production/node_modules/typescript']) {
+    const abs = path.join(repoRoot, rel);
+    if (fs.existsSync(abs)) {
+      try {
+        return require(abs);
+      } catch {
+        // try next candidate
+      }
+    }
+  }
+  return null;
+}
+
+const ts = loadOptionalTypescript();
 
 function compileTsModulesToTemp() {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'linggo-v17-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'linggo-v18-test-'));
   const files = [
     'src/lib/linggo-core/scope.ts',
+    'src/lib/linggo-core/types.ts',
+    'src/lib/linggo-core/history.ts',
+    'src/lib/linggo-core/pricing.ts',
+    'src/lib/linggo-core/context-pruner.ts',
     'src/lib/linggo-core/run-manager.ts',
     'src/lib/linggo-server/biz-key.ts',
     'src/lib/linggo-server/errors.ts',
     'src/lib/linggo-server/types.ts',
     'src/lib/linggo-server/request.ts',
+    'src/lib/linggo-server/middleware.ts',
+    'src/lib/linggo-server/guards.ts',
     'src/lib/linggo-server/handlers.ts',
     'src/lib/linggo-server/confirm-handler.ts',
     'src/lib/linggo-server/config-usage-handlers.ts',
+    'src/lib/linggo-server/addons/tool-loopback.ts',
     'src/lib/linggo-server/index.ts',
   ];
 
   for (const rel of files) {
     const abs = path.join(repoRoot, rel);
     const src = fs.readFileSync(abs, 'utf8');
-    const out = ts.transpileModule(src, {
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-      },
-      fileName: abs,
-    });
+    let jsText;
+    if (ts) {
+      const out = ts.transpileModule(src, {
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          moduleResolution: ts.ModuleResolutionKind.Bundler,
+        },
+        fileName: abs,
+      });
+      jsText = out.outputText;
+    } else if (typeof stripTypeScriptTypes === 'function') {
+      jsText = stripTypeScriptTypes(src, { mode: 'strip' });
+    } else {
+      throw new Error('需要 demo/node_modules/typescript 或 Node >= 22.13 stripTypeScriptTypes');
+    }
     // 补齐相对导入的 .mjs 扩展名
-    const rewritten = out.outputText.replace(
+    const rewritten = jsText.replace(
       /(from\s+['"])(\.\.?\/[^'"]+)(['"])/g,
       (_, a, spec, b) => (spec.endsWith('.mjs') ? `${a}${spec}${b}` : `${a}${spec}.mjs${b}`)
     );
@@ -52,7 +81,13 @@ function compileTsModulesToTemp() {
 
 const tmpOut = compileTsModulesToTemp();
 const scopeMod = await import(pathToFileURL(path.join(tmpOut, 'src/lib/linggo-core/scope.mjs')).href);
+const historyMod = await import(pathToFileURL(path.join(tmpOut, 'src/lib/linggo-core/history.mjs')).href);
+const prunerMod = await import(pathToFileURL(path.join(tmpOut, 'src/lib/linggo-core/context-pruner.mjs')).href);
+const runMgrMod = await import(pathToFileURL(path.join(tmpOut, 'src/lib/linggo-core/run-manager.mjs')).href);
 const serverMod = await import(pathToFileURL(path.join(tmpOut, 'src/lib/linggo-server/index.mjs')).href);
+const loopbackMod = await import(
+  pathToFileURL(path.join(tmpOut, 'src/lib/linggo-server/addons/tool-loopback.mjs')).href
+);
 
 // 构造支持多用户、多工作区隔离的内存异步仓储（模拟 MySQL forContext 契约）
 function createMockProductionStore({ available = true } = {}) {
@@ -417,4 +452,415 @@ test('MySQL 跨版本 DDL 静态检查：utf8mb4_bin、STORED 生成列与非外
   const execSection = sql.split('CREATE TABLE IF NOT EXISTS `LingGoToolExecution`')[1];
   assert.doesNotMatch(runSection, /FOREIGN KEY/);
   assert.doesNotMatch(execSection, /FOREIGN KEY/);
+});
+
+test('C2 context-pruner: O(N) 裁剪保持原有图像剔除、大 JSON 折叠与首轮边界裁剪语义', () => {
+  const largeJson = JSON.stringify({
+    ok: true,
+    summary: 'done',
+    sectionId: 'sec_1',
+    hugePayload: 'x'.repeat(2500),
+  });
+  const items = [
+    {
+      type: 'message',
+      role: 'user',
+      content: [
+        { type: 'input_text', text: 'first turn' },
+        { type: 'input_image', image_url: 'https://example.com/1.png' },
+      ],
+    },
+    { type: 'function_call', call_id: 'c1', name: 'tool_a', arguments: '{}' },
+    { type: 'function_call_output', call_id: 'c1', output: largeJson },
+    {
+      type: 'message',
+      role: 'user',
+      content: [
+        { type: 'input_text', text: 'second turn' },
+        { type: 'input_image', image_url: 'https://example.com/2.png' },
+        { type: 'input_image', image_url: 'https://example.com/3.png' },
+      ],
+    },
+    { type: 'message', role: 'assistant', content: 'reply 2' },
+    { type: 'message', role: 'user', content: 'third turn' },
+    { type: 'message', role: 'assistant', content: 'reply 3' },
+    { type: 'message', role: 'user', content: 'fourth turn' },
+    { type: 'message', role: 'assistant', content: 'reply 4' },
+  ];
+
+  const pruned = prunerMod.pruneAgentContext(items, {
+    maxImages: 2,
+    keepRecentToolOutputs: 0,
+    foldToolOutputThreshold: 1000,
+    maxTotalChars: 400,
+  });
+  assert.equal(pruned.strippedImages, 1);
+  assert.equal(pruned.foldedToolOutputs, 1);
+  assert.ok(pruned.droppedEarlyItems >= 1);
+  assert.equal(pruned.items[0].role, 'user');
+});
+
+test('C3 run-manager + /stream: seq 自增、afterSeq 增量重放、custom 事件与 0-SQL 内存快路径', async () => {
+  const active = runMgrMod.createActiveRun({
+    runId: 'run_c3_test',
+    conversationId: 88,
+    ownerSub: 't1:alice',
+    siteId: 't1:tg',
+    userMessageId: 10,
+  });
+  runMgrMod.emitRunEvent(active, { type: 'meta', conversationId: 88, title: 'C3', userMessageId: 10, runId: 'run_c3_test' });
+  runMgrMod.emitRunEvent(active, { type: 'text_delta', delta: 'hello ' });
+  runMgrMod.emitRunEvent(active, { type: 'text_delta', delta: 'world' });
+  runMgrMod.emitCustomRunEvent(active, 'gm.snapshot', { step: 2 });
+  runMgrMod.finishRun(active, 'completed');
+
+  assert.equal(active.eventEntries.length, 4);
+  assert.deepEqual(
+    active.eventEntries.map((e) => e.seq),
+    [1, 2, 3, 4]
+  );
+
+  let detailQueryCount = 0;
+  let existsQueryCount = 0;
+  const mockStore = {
+    isAvailable: () => true,
+    forContext: () => ({
+      async getConversationDetail() {
+        detailQueryCount += 1;
+        return null;
+      },
+      async conversationExists() {
+        existsQueryCount += 1;
+        return true;
+      },
+    }),
+  };
+
+  const resolveContext = createTestResolver();
+  const streamHandler = serverMod.createConversationStreamHandler({ resolveContext, store: mockStore });
+  const res = await streamHandler.GET(
+    new Request('http://localhost/api/linggo/conversations/88/stream?scopeId=tg&afterSeq=2', {
+      headers: { 'x-test-session': 'alice' },
+    }),
+    { params: Promise.resolve({ id: '88' }) }
+  );
+  assert.equal(res.status, 200);
+  const replayed = (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(detailQueryCount, 0, '命中活跃运行内存快路径时不应查询 getConversationDetail');
+  assert.equal(existsQueryCount, 0, '命中活跃运行内存快路径时不应查询 conversationExists');
+  assert.deepEqual(
+    replayed.map((e) => e.seq),
+    [3, 4],
+    'afterSeq=2 应仅增量重放 seq > 2 的剩余事件'
+  );
+  assert.equal(replayed[0].delta, 'world');
+  assert.equal(replayed[1].type, 'custom');
+  assert.equal(replayed[1].event, 'gm.snapshot');
+  runMgrMod.clearActiveRun(88);
+});
+
+test('v1.8 扩展槽 U1/U2/U3: TExtras 透传、use(middleware) 在 claimPendingAction 前拦截、confirm decision/action 兼容、addon-tool-loopback 与 /usage dashboard', async () => {
+  let pendingRow = {
+    id: 501,
+    conversationId: 77,
+    messageId: 12,
+    callId: 'call_ext_501',
+    ownerSub: 't1:alice',
+    scopeId: 't1:tg',
+    operationId: 'op_501',
+    toolName: 'archive_sensitive_action',
+    toolVersion: '1',
+    targetRef: 'doc:9',
+    targetVersion: '1',
+    toolTitle: '归档敏感操作',
+    args: { archived: true },
+    status: 'pending',
+    resultSummary: null,
+    errorMessage: null,
+    expiresAt: new Date(Date.now() + 60_000),
+  };
+  let claimCalls = 0;
+  const appendedMessages = [];
+  const kvStore = new Map();
+
+  const mockStore = {
+    isAvailable: () => true,
+    forContext(ctx) {
+      return {
+        async listConversations() {
+          return { items: [], nextCursor: null };
+        },
+        async createConversation() {
+          throw new Error('unused');
+        },
+        async getConversationDetail() {
+          return null;
+        },
+        async saveTextChatTurn() {
+          throw new Error('unused');
+        },
+        async getPendingAction(id) {
+          return id === pendingRow.id && ctx.scopeId === pendingRow.scopeId ? pendingRow : null;
+        },
+        async cancelPendingAction(id) {
+          if (id !== pendingRow.id) return null;
+          pendingRow = { ...pendingRow, status: 'cancelled' };
+          return {
+            id: pendingRow.id,
+            conversationId: pendingRow.conversationId,
+            messageId: pendingRow.messageId,
+            callId: pendingRow.callId,
+            operationId: pendingRow.operationId,
+            toolName: pendingRow.toolName,
+            toolTitle: pendingRow.toolTitle,
+            args: pendingRow.args,
+            status: 'cancelled',
+            expiresAt: pendingRow.expiresAt.toISOString(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+        },
+        async claimPendingAction(input) {
+          claimCalls += 1;
+          pendingRow = { ...pendingRow, status: 'executing' };
+          return pendingRow;
+        },
+        async completeToolExecution(input) {
+          pendingRow = {
+            ...pendingRow,
+            status: input.pendingActionStatus ?? 'confirmed',
+            resultSummary: input.resultSummary ?? null,
+          };
+          return {
+            id: pendingRow.id,
+            conversationId: pendingRow.conversationId,
+            messageId: pendingRow.messageId,
+            callId: pendingRow.callId,
+            operationId: pendingRow.operationId,
+            toolName: pendingRow.toolName,
+            toolTitle: pendingRow.toolTitle,
+            args: pendingRow.args,
+            status: pendingRow.status,
+            resultSummary: pendingRow.resultSummary ?? undefined,
+            expiresAt: pendingRow.expiresAt.toISOString(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+        },
+        async appendMessage(input) {
+          appendedMessages.push(input);
+          return {
+            id: 900 + appendedMessages.length,
+            conversationId: input.conversationId,
+            role: input.role,
+            content: input.content,
+            callId: input.callId ?? null,
+            toolEvents: [],
+            attachments: [],
+            pendingActions: [],
+            meta: input.meta ?? undefined,
+            createdAt: new Date().toISOString(),
+          };
+        },
+        async getKvSetting(key) {
+          return kvStore.get(key) ?? null;
+        },
+        async putKvSetting(key, value, expectedVersion) {
+          const prev = kvStore.get(key);
+          const curVer = prev?.version ?? 0;
+          if (expectedVersion !== undefined && expectedVersion !== curVer) {
+            throw new serverMod.LingGoHttpError('CONFLICT', 'version mismatch', 409);
+          }
+          const next = {
+            scopeId: ctx.scopeId,
+            settingKey: key,
+            value,
+            version: curVer + 1,
+            updatedAt: new Date().toISOString(),
+          };
+          kvStore.set(key, next);
+          return next;
+        },
+        async getSelfUsage() {
+          return [
+            {
+              runId: 'run_u1',
+              conversationId: 77,
+              conversationTitle: '私人标题不应出现在workspace',
+              userPrompt: '私人提问',
+              status: 'completed',
+              model: 'gpt-5-mini',
+              inputTokens: 1000,
+              outputTokens: 500,
+              totalTokens: 1500,
+              durationMs: 1200,
+              steps: 2,
+              toolCount: 1,
+              estimatedCostUsd: null,
+              partial: false,
+              startedAt: new Date().toISOString(),
+              finishedAt: new Date().toISOString(),
+            },
+          ];
+        },
+        async getWorkspaceUsageSummary() {
+          return [
+            {
+              dateUtc: new Date().toISOString().slice(0, 10),
+              model: 'gpt-5-mini',
+              runCount: 3,
+              partialCount: 0,
+              inputTokens: 3000,
+              outputTokens: 1000,
+              totalTokens: 4000,
+              durationMs: 3600,
+              estimatedCostUsd: null,
+            },
+          ];
+        },
+      };
+    },
+  };
+
+  // 自定义上下文携带 TExtras（verifiedDeviceId + isArchived）
+  const resolveContextWithExtras = async (req, requestedScopeId) => ({
+    requestId: serverMod.createRequestId(req),
+    actor: { sub: 't1:alice' },
+    scopeId: 't1:tg',
+    requestedScopeId,
+    extras: {
+      isArchived: req.headers.get('x-archived') === '1',
+      verifiedDeviceId: req.headers.get('x-device-id') || undefined,
+    },
+    can: () => true,
+  });
+
+  // 1) before 中间件（归档锁 / DeviceGuard）在 claimPendingAction 之前拦截 -> PendingAction 仍为 pending，claimCalls=0
+  const archiveAndDeviceGuard = async (mwCtx, next) => {
+    if (mwCtx.ctx.extras?.isArchived) {
+      throw new serverMod.LingGoHttpError('FORBIDDEN', '对象已归档锁止', 403);
+    }
+    if (!mwCtx.ctx.extras?.verifiedDeviceId) {
+      throw new serverMod.LingGoHttpError('FORBIDDEN', '缺少设备鉴权', 403);
+    }
+    mwCtx.extraReceipt.deviceId = mwCtx.ctx.extras.verifiedDeviceId;
+    mwCtx.extraReceipt.ok = 'attempted_overwrite'; // 不应覆盖保留字段 ok
+    await next();
+  };
+
+  const confirmHandler = serverMod.createConfirmHandler({
+    resolveContext: resolveContextWithExtras,
+    store: mockStore,
+    middlewares: [archiveAndDeviceGuard, loopbackMod.createToolLoopbackMiddleware()],
+    tools: [
+      {
+        name: 'archive_sensitive_action',
+        title: '归档敏感操作',
+        risk: 'destructive',
+        buildBizOpKey: () => 'arch:501',
+        execute: async () => ({
+          outcome: 'succeeded',
+          receiptId: 'rcpt_501',
+          summary: '已执行并回执',
+        }),
+      },
+    ],
+  });
+
+  // action & decision 不一致返回 400
+  const mismatchRes = await confirmHandler.POST(
+    new Request('http://localhost/api/linggo/confirm', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-device-id': 'dev-1' },
+      body: JSON.stringify({ actionId: 501, action: 'confirm', decision: 'cancel' }),
+    })
+  );
+  assert.equal(mismatchRes.status, 400);
+
+  // 归档拦截 403，PendingAction 保持 pending，claimPendingAction 从未触发
+  const blockedRes = await confirmHandler.POST(
+    new Request('http://localhost/api/linggo/confirm', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-archived': '1', 'x-device-id': 'dev-1' },
+      body: JSON.stringify({ actionId: 501, decision: 'confirm' }),
+    })
+  );
+  assert.equal(blockedRes.status, 403);
+  assert.equal(claimCalls, 0);
+  assert.equal(pendingRow.status, 'pending');
+
+  // 正常用 decision='confirm' 放行：合并 extraReceipt（保留 ok=true），并触发 addon-tool-loopback 写入 role='tool'
+  const okConfirmRes = await confirmHandler.POST(
+    new Request('http://localhost/api/linggo/confirm', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-device-id': 'dev-99' },
+      body: JSON.stringify({ actionId: 501, decision: 'confirm' }),
+    })
+  );
+  assert.equal(okConfirmRes.status, 200);
+  const okJson = await okConfirmRes.json();
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.deviceId, 'dev-99');
+  assert.equal(appendedMessages.length, 1);
+  assert.equal(appendedMessages[0].role, 'tool');
+  assert.equal(appendedMessages[0].callId, 'call_ext_501');
+
+  // 2) history.toAgentMessageView 兼容独立 thinking / metaJson
+  const msgView = historyMod.toAgentMessageView(
+    {
+      id: 1,
+      conversationId: 77,
+      role: 'assistant',
+      content: 'ok',
+      callId: null,
+      functionCallsJson: null,
+      toolEventsJson: null,
+      attachmentsJson: null,
+      thinking: 'chain of thought',
+      metaJson: JSON.stringify({ card: 'game_snapshot', step: 3 }),
+      createdAt: new Date(),
+    },
+    new Map()
+  );
+  assert.equal(msgView.thinking, 'chain of thought');
+  assert.deepEqual(msgView.meta, { card: 'game_snapshot', step: 3 });
+
+  // 3) /usage GET 返回 dashboard & workspace records 严格为空，PUT 支持单模型与全量更新
+  const usageHandlers = serverMod.createUsageHandlers({
+    resolveContext: resolveContextWithExtras,
+    store: mockStore,
+  });
+
+  const putSingle = await usageHandlers.PUT(
+    new Request('http://localhost/api/linggo/usage', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'gpt-5-mini', inputPer1M: 2.0, outputPer1M: 8.0 }),
+    })
+  );
+  assert.equal(putSingle.status, 200);
+  const putJson = await putSingle.json();
+  assert.equal(putJson.rates['gpt-5-mini'].inputPer1M, 2.0);
+
+  const getSelf = await usageHandlers.GET(
+    new Request('http://localhost/api/linggo/usage?view=self&days=30')
+  );
+  assert.equal(getSelf.status, 200);
+  const selfJson = await getSelf.json();
+  assert.ok(selfJson.dashboard);
+  assert.equal(selfJson.dashboard.records.length, 1);
+  assert.equal(selfJson.dashboard.byModel[0].isCustomRate, true);
+
+  const getWs = await usageHandlers.GET(
+    new Request('http://localhost/api/linggo/usage?view=workspace&days=7')
+  );
+  assert.equal(getWs.status, 200);
+  const wsJson = await getWs.json();
+  assert.deepEqual(wsJson.dashboard.records, []);
+  assert.equal(Array.isArray(wsJson.summary), true);
+
+  const getAll = await usageHandlers.GET(
+    new Request('http://localhost/api/linggo/usage?view=all')
+  );
+  assert.equal(getAll.status, 403);
 });

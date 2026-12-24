@@ -443,45 +443,170 @@ export interface LingGoVisionErrorEvent {
   context?: Record<string, unknown>;
 }
 
-async function resolveInspectImageContent(
-  imageUrl: string
-): Promise<ImageContent | null> {
-  if (imageUrl.startsWith('https://') || imageUrl.startsWith('http://')) {
-    try {
-      const resp = await fetch(imageUrl);
-      if (!resp.ok) return null;
-      const rawBuf = Buffer.from(await resp.arrayBuffer());
-      const jpegBuf = await sharp(rawBuf)
-        .resize({ width: 1600, withoutEnlargement: true })
-        .jpeg({ quality: 82 })
-        .toBuffer();
-      return {
-        type: 'image',
-        data: jpegBuf.toString('base64'),
-        mimeType: 'image/jpeg',
-      };
-    } catch {
-      return null;
+const IMAGE_CACHE_MAX_ENTRIES = 64;
+const IMAGE_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+const IMAGE_CACHE_TTL_MS = 15 * 60 * 1000;
+
+interface ImageCacheEntry {
+  content: ImageContent;
+  bytes: number;
+  expiresAt: number;
+}
+
+const imageCacheMap = new Map<string, ImageCacheEntry>();
+const imageInFlightMap = new Map<string, Promise<ImageContent | null>>();
+let imageCacheTotalBytes = 0;
+
+function evictExpiredImageCache(now = Date.now()): void {
+  for (const [key, entry] of imageCacheMap.entries()) {
+    if (entry.expiresAt <= now) {
+      imageCacheMap.delete(key);
+      imageCacheTotalBytes = Math.max(0, imageCacheTotalBytes - entry.bytes);
     }
   }
-  if (imageUrl.startsWith('/uploads/') || imageUrl.startsWith('/images/')) {
-    try {
-      const publicDir = path.resolve(process.cwd(), 'public');
-      const absPath = path.resolve(publicDir, imageUrl.replace(/^\/+/, ''));
-      if (!absPath.startsWith(publicDir + path.sep)) return null;
-      const rawBuf = fs.readFileSync(absPath);
-      const jpegBuf = await sharp(rawBuf)
-        .resize({ width: 1600, withoutEnlargement: true })
-        .jpeg({ quality: 82 })
-        .toBuffer();
-      return {
-        type: 'image',
-        data: jpegBuf.toString('base64'),
-        mimeType: 'image/jpeg',
-      };
-    } catch {
-      return null;
+}
+
+function getCachedImageContent(key: string): ImageContent | null {
+  const now = Date.now();
+  const existing = imageCacheMap.get(key);
+  if (!existing) return null;
+  if (existing.expiresAt <= now) {
+    imageCacheMap.delete(key);
+    imageCacheTotalBytes = Math.max(0, imageCacheTotalBytes - existing.bytes);
+    return null;
+  }
+  // LRU refresh
+  imageCacheMap.delete(key);
+  imageCacheMap.set(key, existing);
+  return existing.content;
+}
+
+function setCachedImageContent(key: string, content: ImageContent): void {
+  const bytes = Buffer.byteLength(content.data || '', 'utf8');
+  if (bytes <= 0 || bytes > IMAGE_CACHE_MAX_BYTES / 2) return;
+  evictExpiredImageCache();
+  const prev = imageCacheMap.get(key);
+  if (prev) {
+    imageCacheMap.delete(key);
+    imageCacheTotalBytes = Math.max(0, imageCacheTotalBytes - prev.bytes);
+  }
+  while (
+    imageCacheMap.size >= IMAGE_CACHE_MAX_ENTRIES ||
+    imageCacheTotalBytes + bytes > IMAGE_CACHE_MAX_BYTES
+  ) {
+    const oldestKey = imageCacheMap.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = imageCacheMap.get(oldestKey);
+    imageCacheMap.delete(oldestKey);
+    if (oldest) {
+      imageCacheTotalBytes = Math.max(0, imageCacheTotalBytes - oldest.bytes);
     }
+  }
+  imageCacheMap.set(key, {
+    content,
+    bytes,
+    expiresAt: Date.now() + IMAGE_CACHE_TTL_MS,
+  });
+  imageCacheTotalBytes += bytes;
+}
+
+async function runImageSingleflight(
+  cacheKey: string,
+  loader: () => Promise<ImageContent | null>
+): Promise<ImageContent | null> {
+  const cached = getCachedImageContent(cacheKey);
+  if (cached) return cached;
+  const existingPromise = imageInFlightMap.get(cacheKey);
+  if (existingPromise) return existingPromise;
+  const promise = (async () => {
+    try {
+      const result = await loader();
+      if (result) {
+        setCachedImageContent(cacheKey, result);
+      }
+      return result;
+    } finally {
+      imageInFlightMap.delete(cacheKey);
+    }
+  })();
+  imageInFlightMap.set(cacheKey, promise);
+  return promise;
+}
+
+export function clearPiImageCache(): void {
+  imageCacheMap.clear();
+  imageInFlightMap.clear();
+  imageCacheTotalBytes = 0;
+}
+
+export function getPiImageCacheStats(): { entries: number; bytes: number; inFlight: number } {
+  evictExpiredImageCache();
+  return {
+    entries: imageCacheMap.size,
+    bytes: imageCacheTotalBytes,
+    inFlight: imageInFlightMap.size,
+  };
+}
+
+function applyNormalizeImageUrl(
+  url: string,
+  normalizeImageUrl?: (url: string) => string
+): string {
+  const trimmed = url.trim();
+  if (!normalizeImageUrl) return trimmed;
+  try {
+    return normalizeImageUrl(trimmed).trim() || trimmed;
+  } catch {
+    return trimmed;
+  }
+}
+
+async function resolveInspectImageContent(
+  imageUrl: string,
+  normalizeImageUrl?: (url: string) => string
+): Promise<ImageContent | null> {
+  const normalizedUrl = applyNormalizeImageUrl(imageUrl, normalizeImageUrl);
+  if (normalizedUrl.startsWith('https://') || normalizedUrl.startsWith('http://')) {
+    return runImageSingleflight(`url:${normalizedUrl}`, async () => {
+      try {
+        const resp = await fetch(normalizedUrl);
+        if (!resp.ok) return null;
+        const rawBuf = Buffer.from(await resp.arrayBuffer());
+        const jpegBuf = await sharp(rawBuf)
+          .resize({ width: 1600, withoutEnlargement: true })
+          .jpeg({ quality: 82 })
+          .toBuffer();
+        return {
+          type: 'image',
+          data: jpegBuf.toString('base64'),
+          mimeType: 'image/jpeg',
+        };
+      } catch {
+        return null;
+      }
+    });
+  }
+  if (normalizedUrl.startsWith('/uploads/') || normalizedUrl.startsWith('/images/')) {
+    const cleanRel = normalizedUrl.split(/[?#]/)[0].replace(/^\/+/, '');
+    return runImageSingleflight(`file:${cleanRel}`, async () => {
+      try {
+        const publicDir = path.resolve(process.cwd(), 'public');
+        const absPath = path.resolve(publicDir, cleanRel);
+        if (!absPath.startsWith(publicDir + path.sep)) return null;
+        const rawBuf = await fs.promises.readFile(absPath);
+        const jpegBuf = await sharp(rawBuf)
+          .resize({ width: 1600, withoutEnlargement: true })
+          .jpeg({ quality: 82 })
+          .toBuffer();
+        return {
+          type: 'image',
+          data: jpegBuf.toString('base64'),
+          mimeType: 'image/jpeg',
+        };
+      } catch {
+        return null;
+      }
+    });
   }
   return null;
 }
@@ -511,7 +636,8 @@ async function compressImageBufferToJpegContent(
 
 async function ensureBase64ImageContent(
   img: ImageContent,
-  onVisionError?: (event: LingGoVisionErrorEvent) => void
+  onVisionError?: (event: LingGoVisionErrorEvent) => void,
+  normalizeImageUrl?: (url: string) => string
 ): Promise<ImageContent | null> {
   const raw = (img.data || '').trim();
   if (!raw) return null;
@@ -523,40 +649,43 @@ async function ensureBase64ImageContent(
     }
     return { type: 'image', mimeType: parsed.mimeType || img.mimeType || 'image/jpeg', data: parsed.data };
   }
-  if (raw.startsWith('https://') || raw.startsWith('http://')) {
-    try {
-      const resp = await fetch(raw);
-      if (!resp.ok) {
-        console.warn(`[linggo-core] 无法拉取远程图片附件 (HTTP ${resp.status})，已跳过视觉注入:`, raw);
+  const normalized = applyNormalizeImageUrl(raw, normalizeImageUrl);
+  if (normalized.startsWith('https://') || normalized.startsWith('http://')) {
+    return runImageSingleflight(`url:${normalized}`, async () => {
+      try {
+        const resp = await fetch(normalized);
+        if (!resp.ok) {
+          console.warn(`[linggo-core] 无法拉取远程图片附件 (HTTP ${resp.status})，已跳过视觉注入:`, normalized);
+          onVisionError?.({
+            httpStatus: resp.status,
+            endpoint: 'pi-runtime:fetchImage',
+            errorCode: `HTTP_${resp.status}`,
+            message: `无法拉取远程图片附件 (HTTP ${resp.status})，已跳过视觉注入`,
+            context: {
+              imageUrl: normalized,
+              status: resp.status,
+              statusText: resp.statusText,
+              ossEc: resp.headers.get('x-oss-ec'),
+            },
+          });
+          return null;
+        }
+        const rawBuf = Buffer.from(await resp.arrayBuffer());
+        return compressImageBufferToJpegContent(rawBuf, onVisionError, normalized);
+      } catch (err) {
+        console.warn('[linggo-core] 拉取远程图片附件异常，已跳过视觉注入:', normalized, err instanceof Error ? err.message : err);
         onVisionError?.({
-          httpStatus: resp.status,
           endpoint: 'pi-runtime:fetchImage',
-          errorCode: `HTTP_${resp.status}`,
-          message: `无法拉取远程图片附件 (HTTP ${resp.status})，已跳过视觉注入`,
-          context: {
-            imageUrl: raw,
-            status: resp.status,
-            statusText: resp.statusText,
-            ossEc: resp.headers.get('x-oss-ec'),
-          },
+          error: err,
+          message: `拉取远程图片附件异常，已跳过视觉注入：${err instanceof Error ? err.message : String(err)}`,
+          context: { imageUrl: normalized },
         });
         return null;
       }
-      const rawBuf = Buffer.from(await resp.arrayBuffer());
-      return compressImageBufferToJpegContent(rawBuf, onVisionError, raw);
-    } catch (err) {
-      console.warn('[linggo-core] 拉取远程图片附件异常，已跳过视觉注入:', raw, err instanceof Error ? err.message : err);
-      onVisionError?.({
-        endpoint: 'pi-runtime:fetchImage',
-        error: err,
-        message: `拉取远程图片附件异常，已跳过视觉注入：${err instanceof Error ? err.message : String(err)}`,
-        context: { imageUrl: raw },
-      });
-      return null;
-    }
+    });
   }
-  if (raw.startsWith('/uploads/') || raw.startsWith('/images/')) {
-    return resolveInspectImageContent(raw);
+  if (normalized.startsWith('/uploads/') || normalized.startsWith('/images/')) {
+    return resolveInspectImageContent(normalized);
   }
   if (Buffer.byteLength(raw, 'base64') > 2 * 1024 * 1024) {
     return compressImageBufferToJpegContent(Buffer.from(raw, 'base64'), onVisionError);
@@ -566,7 +695,8 @@ async function ensureBase64ImageContent(
 
 async function normalizeTranscriptImagesForPi(
   context: TranscriptContext,
-  onVisionError?: (event: LingGoVisionErrorEvent) => void
+  onVisionError?: (event: LingGoVisionErrorEvent) => void,
+  normalizeImageUrl?: (url: string) => string
 ): Promise<TranscriptContext> {
   const nextMessages: Message[] = await Promise.all(
     context.messages.map(async (msg) => {
@@ -575,7 +705,9 @@ async function normalizeTranscriptImagesForPi(
         if (!hasImage) return msg;
         const resolvedParts = await Promise.all(
           msg.content.map((p) =>
-            p.type === 'image' ? ensureBase64ImageContent(p, onVisionError) : Promise.resolve(p)
+            p.type === 'image'
+              ? ensureBase64ImageContent(p, onVisionError, normalizeImageUrl)
+              : Promise.resolve(p)
           )
         );
         const nextContent = resolvedParts.filter(
@@ -595,6 +727,7 @@ export function createLingGoResponsesStreamFn(params: {
   tools: ResponsesFunctionToolSchema[];
   sessionId?: string;
   onVisionError?: (event: LingGoVisionErrorEvent) => void;
+  normalizeImageUrl?: (url: string) => string;
 }): StreamFn {
   return (model: Model<Api>, context: TranscriptContext, options?: SimpleStreamOptions) => {
     const outer = createAssistantMessageEventStream();
@@ -604,7 +737,8 @@ export function createLingGoResponsesStreamFn(params: {
       try {
         const normalizedContext = await normalizeTranscriptImagesForPi(
           context,
-          params.onVisionError
+          params.onVisionError,
+          params.normalizeImageUrl
         );
         const nativeStream = piStreamSimpleOpenAIResponses(
           model as Model<'openai-responses'>,
@@ -673,6 +807,7 @@ export function buildLingGoPiTools<
 >(params: {
   tools: ReadonlyArray<LingGoPiToolSpec<TOutcome>>;
   visionEnabled: boolean;
+  normalizeImageUrl?: (url: string) => string;
 }): AgentTool<any, TOutcome>[] {
   return params.tools.map((tool) => ({
     name: tool.name,
@@ -686,7 +821,10 @@ export function buildLingGoPiTools<
         { type: 'text', text: outcome.outputText },
       ];
       if (outcome.ok && outcome.inspectImageUrl && params.visionEnabled) {
-        const img = await resolveInspectImageContent(outcome.inspectImageUrl);
+        const img = await resolveInspectImageContent(
+          outcome.inspectImageUrl,
+          params.normalizeImageUrl
+        );
         if (img) {
           content.push(img);
         }

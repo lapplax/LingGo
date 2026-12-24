@@ -9,11 +9,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+_TAP_DONE_PREFIX = "__LINGGO_TAP_DONE__"
 
 
 @dataclass
@@ -97,9 +100,80 @@ class GuardedDeviceRunner:
         self.latest_frame_path = frames_dir / f"latest_{self.serial}.png"
         self.frames_dir.mkdir(parents=True, exist_ok=True)
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
+        self._shell_proc: subprocess.Popen[str] | None = None
 
     def _adb(self, *args: str, binary: bool = False) -> subprocess.CompletedProcess[Any]:
         return subprocess.run([self.adb_bin, "-s", self.serial, *args], capture_output=True, text=not binary)
+
+    def _close_shell(self) -> None:
+        proc = self._shell_proc
+        self._shell_proc = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin is not None:
+                proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+    def close(self) -> None:
+        self._close_shell()
+
+    def __enter__(self) -> GuardedDeviceRunner:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.close()
+
+    def _ensure_shell(self) -> subprocess.Popen[str] | None:
+        if self._shell_proc is not None and self._shell_proc.poll() is None:
+            return self._shell_proc
+        self._close_shell()
+        try:
+            self._shell_proc = subprocess.Popen(
+                [self.adb_bin, "-s", self.serial, "shell"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            return self._shell_proc
+        except OSError:
+            self._shell_proc = None
+            return None
+
+    def _tap_via_shell(self, x: int, y: int) -> bool:
+        proc = self._ensure_shell()
+        if proc is None or proc.stdin is None or proc.stdout is None:
+            return False
+        try:
+            proc.stdin.write(f"input tap {int(x)} {int(y)}; echo {_TAP_DONE_PREFIX}$?\n")
+            proc.stdin.flush()
+            while True:
+                line = proc.stdout.readline()
+                if not line:
+                    self._close_shell()
+                    return False
+                stripped = line.strip()
+                if stripped.startswith(_TAP_DONE_PREFIX):
+                    rc_str = stripped[len(_TAP_DONE_PREFIX):]
+                    if rc_str == "0":
+                        return True
+                    self._close_shell()
+                    return False
+        except OSError:
+            self._close_shell()
+            return False
 
     def capture(self, save_to: Path | None = None) -> Path:
         proc = self._adb("exec-out", "screencap", "-p", binary=True)
@@ -108,7 +182,14 @@ class GuardedDeviceRunner:
         target = save_to or self.latest_frame_path
         target.write_bytes(proc.stdout)
         if target != self.latest_frame_path:
-            self.latest_frame_path.write_bytes(proc.stdout)
+            tmp_latest = self.latest_frame_path.with_name(f".{self.latest_frame_path.name}.{os.getpid()}.tmp")
+            try:
+                tmp_latest.unlink(missing_ok=True)
+                os.link(target, tmp_latest)
+                os.replace(tmp_latest, self.latest_frame_path)
+            except OSError:
+                tmp_latest.unlink(missing_ok=True)
+                self.latest_frame_path.write_bytes(proc.stdout)
         return target
 
     def safe_tap(self, x: int, y: int, reason: str, *, wait_after: float = 0.8) -> dict[str, Any]:
@@ -128,9 +209,10 @@ class GuardedDeviceRunner:
         )
         try:
             self.capture(before_path)
-            proc = self._adb("shell", "input", "tap", str(x), str(y))
-            if proc.returncode != 0:
-                raise RuntimeError(f"ADB tap failed: {proc.stderr.strip()}")
+            if not self._tap_via_shell(x, y):
+                proc = self._adb("shell", "input", "tap", str(x), str(y))
+                if proc.returncode != 0:
+                    raise RuntimeError(f"ADB tap failed: {proc.stderr.strip()}")
             time.sleep(wait_after)
             self.capture(after_path)
             return {

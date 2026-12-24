@@ -52,11 +52,11 @@ export function extractRequestedScopeId(
   return resolved.scopeId;
 }
 
-export async function resolveRequestContext(
+export async function resolveRequestContext<TExtras = Record<string, unknown>>(
   request: Request,
-  resolver: LingGoContextResolver | undefined,
+  resolver: LingGoContextResolver<TExtras> | undefined,
   body?: Record<string, unknown> | null
-): Promise<LingGoRequestContext> {
+): Promise<LingGoRequestContext<TExtras>> {
   const fallbackRequestId = createRequestId(request);
   if (typeof resolver !== 'function') {
     throw new LingGoHttpError(
@@ -90,8 +90,8 @@ export async function resolveRequestContext(
   };
 }
 
-export async function assertPermission(
-  ctx: LingGoRequestContext,
+export async function assertPermission<TExtras = Record<string, unknown>>(
+  ctx: LingGoRequestContext<TExtras>,
   permission: LingGoPermission,
   resource?: LingGoPermissionResource
 ): Promise<void> {
@@ -122,8 +122,8 @@ export async function assertStoreAvailable(
   return store;
 }
 
-export async function resolveCapabilities(
-  ctx: LingGoRequestContext
+export async function resolveCapabilities<TExtras = Record<string, unknown>>(
+  ctx: LingGoRequestContext<TExtras>
 ): Promise<LingGoCapabilities> {
   const c = ctx.capabilities ?? {};
   return {

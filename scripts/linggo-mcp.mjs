@@ -22,6 +22,11 @@ import {
   syncItems,
   verifyTarget,
 } from './lib/registry-engine.mjs';
+import {
+  readTargetInstalledItemIds,
+  readTargetRegistryUrl,
+  resolveRegistrySource,
+} from './lib/remote-registry.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -43,7 +48,11 @@ function classifyItem(id, item) {
 
   const layer = id.startsWith('addon-')
     ? 'addon'
-    : id === 'core' || id === 'core-starter'
+    : id === 'core' ||
+        id === 'core-runtime' ||
+        id === 'core-starter' ||
+        id === 'server' ||
+        id === 'production-starter'
       ? 'core'
       : 'ui';
 
@@ -254,6 +263,7 @@ function executeTool(repoRoot, name, args = {}) {
           id,
           title: item.title || id,
           description: item.description || '',
+          ...(item.docs ? { docs: item.docs } : {}),
           layer: meta.layer,
           framework: meta.framework,
           dependencies: item.dependencies || [],
@@ -273,6 +283,8 @@ function executeTool(repoRoot, name, args = {}) {
       recommendedPresets: {
         crossFrameworkShadcn: ['ui-tokens', 'core'],
         mantineAdminFull: ['ui-base', 'ui-controls', 'core'],
+        standardProduction: ['production-starter'],
+        headlessProduction: ['server'],
       },
       items,
     };
@@ -296,6 +308,7 @@ function executeTool(repoRoot, name, args = {}) {
       version: registry.version,
       title: item.title || itemId,
       description: item.description || '',
+      ...(item.docs ? { docs: item.docs } : {}),
       layer: meta.layer,
       framework: meta.framework,
       dependencies: item.dependencies || [],
@@ -449,8 +462,94 @@ function executeTool(repoRoot, name, args = {}) {
   throw new EngineError(`未知工具: ${name}`, -32601);
 }
 
-export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT) {
-  const registry = loadRegistry(repoRoot);
+function resolveRemotePlanForMcp(name, args) {
+  if (name === 'linggo_list_items') {
+    return { metadataOnly: true, requestedItems: null };
+  }
+  if (name === 'linggo_get_item') {
+    return {
+      metadataOnly: false,
+      requestedItems: typeof args?.itemId === 'string' ? [args.itemId] : null,
+    };
+  }
+  if (name === 'linggo_plan_install' || name === 'linggo_add_items') {
+    return {
+      metadataOnly: false,
+      requestedItems: Array.isArray(args?.items) ? args.items : null,
+    };
+  }
+  if (name === 'linggo_sync' || name === 'linggo_verify_and_diff') {
+    const targetDir = typeof args?.targetDir === 'string' ? args.targetDir : null;
+    const requested = Array.isArray(args?.items) && args.items.length > 0 ? args.items : null;
+    return {
+      metadataOnly: false,
+      requestedItems: requested ?? readTargetInstalledItemIds(targetDir),
+    };
+  }
+  return { metadataOnly: true, requestedItems: null };
+}
+
+function getEffectiveMcpRegistryUrl(args, explicitRegistryUrl) {
+  if (typeof explicitRegistryUrl === 'string' && explicitRegistryUrl.trim()) {
+    return explicitRegistryUrl.trim();
+  }
+  if (typeof process.env.LINGGO_REGISTRY === 'string' && process.env.LINGGO_REGISTRY.trim()) {
+    return process.env.LINGGO_REGISTRY.trim();
+  }
+  if (typeof args?.targetDir === 'string' && args.targetDir.trim()) {
+    return readTargetRegistryUrl(args.targetDir.trim());
+  }
+  return null;
+}
+
+function formatMcpToolSuccess(id, data) {
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(data, null, 2),
+        },
+      ],
+      isError: false,
+    },
+  };
+}
+
+function formatMcpToolError(id, err) {
+  const message = err instanceof Error ? err.message : String(err);
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ ok: false, error: message }, null, 2),
+        },
+      ],
+      isError: true,
+    },
+  };
+}
+
+export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT, options = {}) {
+  const explicitRegistryUrl =
+    typeof options?.registryUrl === 'string' && options.registryUrl.trim()
+      ? options.registryUrl.trim()
+      : null;
+
+  function loadInitialVersion() {
+    if (explicitRegistryUrl) return null;
+    try {
+      return loadRegistry(repoRoot).version;
+    } catch {
+      return '1.8.0';
+    }
+  }
+  const localVersion = loadInitialVersion();
 
   return function handleMessage(msg) {
     if (!msg || typeof msg !== 'object') {
@@ -473,20 +572,64 @@ export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT) {
         typeof params?.protocolVersion === 'string'
           ? params.protocolVersion
           : SUPPORTED_PROTOCOL_VERSION;
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: clientVersion,
-          capabilities: {
-            tools: { listChanged: false },
+      const effectiveInitRegistry = getEffectiveMcpRegistryUrl({}, explicitRegistryUrl);
+      if (!effectiveInitRegistry) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion: clientVersion,
+            capabilities: {
+              tools: { listChanged: false },
+            },
+            serverInfo: {
+              name: 'linggo-mcp',
+              version: localVersion || '1.8.0',
+            },
           },
-          serverInfo: {
-            name: 'linggo-mcp',
-            version: registry.version,
-          },
-        },
-      };
+        };
+      }
+      return (async () => {
+        let cleanup = () => {};
+        try {
+          const remote = await resolveRegistrySource({
+            registryUrl: effectiveInitRegistry,
+            metadataOnly: true,
+          });
+          cleanup = remote.cleanup;
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              protocolVersion: clientVersion,
+              capabilities: {
+                tools: { listChanged: false },
+              },
+              serverInfo: {
+                name: 'linggo-mcp',
+                version: remote.registry.version || '1.8.0',
+              },
+            },
+          };
+        } catch {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              protocolVersion: clientVersion,
+              capabilities: {
+                tools: { listChanged: false },
+              },
+              serverInfo: {
+                name: 'linggo-mcp',
+                version: '1.8.0',
+              },
+            },
+          };
+        } finally {
+          cleanup();
+        }
+      })();
     }
 
     if (method === 'ping') {
@@ -506,37 +649,36 @@ export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT) {
     if (method === 'tools/call') {
       const toolName = params?.name;
       const toolArgs = params?.arguments === undefined ? {} : params.arguments;
-      try {
-        const data = executeTool(repoRoot, toolName, toolArgs);
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(data, null, 2),
-              },
-            ],
-            isError: false,
-          },
-        };
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({ ok: false, error: message }, null, 2),
-              },
-            ],
-            isError: true,
-          },
-        };
+      const effectiveRegistry = getEffectiveMcpRegistryUrl(toolArgs, explicitRegistryUrl);
+
+      if (!effectiveRegistry) {
+        try {
+          const data = executeTool(repoRoot, toolName, toolArgs);
+          return formatMcpToolSuccess(id, data);
+        } catch (err) {
+          return formatMcpToolError(id, err);
+        }
       }
+
+      return (async () => {
+        let cleanup = () => {};
+        try {
+          validateToolArguments(toolName, toolArgs);
+          const plan = resolveRemotePlanForMcp(toolName, toolArgs);
+          const remote = await resolveRegistrySource({
+            registryUrl: effectiveRegistry,
+            requestedItems: plan.requestedItems,
+            metadataOnly: plan.metadataOnly,
+          });
+          cleanup = remote.cleanup;
+          const data = executeTool(remote.repoRoot, toolName, toolArgs);
+          return formatMcpToolSuccess(id, data);
+        } catch (err) {
+          return formatMcpToolError(id, err);
+        } finally {
+          cleanup();
+        }
+      })();
     }
 
     if (isNotification) return null;
@@ -552,14 +694,28 @@ export function createMcpHandler(repoRoot = DEFAULT_REPO_ROOT) {
   };
 }
 
-function startStdioServer(repoRoot = DEFAULT_REPO_ROOT) {
-  const handleMessage = createMcpHandler(repoRoot);
+function parseMcpCliOptions(argv) {
+  let registryUrl = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--registry' && argv[i + 1]) {
+      registryUrl = argv[i + 1];
+      i += 1;
+    } else if (arg.startsWith('--registry=')) {
+      registryUrl = arg.slice('--registry='.length);
+    }
+  }
+  return { registryUrl };
+}
+
+function startStdioServer(repoRoot = DEFAULT_REPO_ROOT, options = {}) {
+  const handleMessage = createMcpHandler(repoRoot, options);
   const rl = readline.createInterface({
     input: process.stdin,
     crlfDelay: Infinity,
   });
 
-  rl.on('line', (line) => {
+  async function processLine(line) {
     const trimmed = line.trim();
     if (!trimmed) return;
     let parsed;
@@ -576,13 +732,19 @@ function startStdioServer(repoRoot = DEFAULT_REPO_ROOT) {
       return;
     }
 
-    const reply = handleMessage(parsed);
+    const reply = await handleMessage(parsed);
     if (reply) {
       process.stdout.write(`${JSON.stringify(reply)}\n`);
     }
+  }
+
+  let queue = Promise.resolve();
+  rl.on('line', (line) => {
+    queue = queue.then(() => processLine(line));
   });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
-  startStdioServer(DEFAULT_REPO_ROOT);
+  const { registryUrl } = parseMcpCliOptions(process.argv.slice(2));
+  startStdioServer(DEFAULT_REPO_ROOT, { registryUrl });
 }

@@ -18,7 +18,7 @@ export interface SliceMatchResult {
   rectInAnchorPct?: MatchedRect;
 }
 
-interface RawImage {
+export interface RawImage {
   width: number;
   height: number;
   data: Buffer; // RGBA, 4 bytes per pixel
@@ -33,71 +33,132 @@ async function decodeRgba(buf: Buffer, resizeWidth?: number, resizeHeight?: numb
   return { width: info.width, height: info.height, data };
 }
 
-interface SamplePoint {
-  dx: number;
-  dy: number;
-  r: number;
-  g: number;
-  b: number;
+async function resizeRgba(img: RawImage, resizeWidth: number, resizeHeight: number): Promise<RawImage> {
+  if (img.width === resizeWidth && img.height === resizeHeight) {
+    return img;
+  }
+  const { data, info } = await sharp(img.data, {
+    raw: { width: img.width, height: img.height, channels: 4 },
+  })
+    .resize(resizeWidth, resizeHeight, { fit: 'fill' })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height, data };
 }
 
-function extractOpaqueSamples(img: RawImage, step: number): SamplePoint[] {
-  const pts: SamplePoint[] = [];
+/**
+ * Zero-PNG-roundtrip RGBA sub-rectangle crop via row-wise Buffer.copy.
+ */
+export function cropRgba(
+  img: RawImage,
+  left: number,
+  top: number,
+  width: number,
+  height: number
+): RawImage {
+  const x0 = Math.max(0, Math.min(img.width, Math.floor(left)));
+  const y0 = Math.max(0, Math.min(img.height, Math.floor(top)));
+  const cw = Math.max(0, Math.min(img.width - x0, Math.floor(width)));
+  const ch = Math.max(0, Math.min(img.height - y0, Math.floor(height)));
+  if (cw === img.width && ch === img.height && x0 === 0 && y0 === 0) {
+    return img;
+  }
+  const out = Buffer.allocUnsafe(cw * ch * 4);
+  const srcStride = img.width * 4;
+  const dstStride = cw * 4;
+  for (let row = 0; row < ch; row++) {
+    const srcStart = (y0 + row) * srcStride + x0 * 4;
+    img.data.copy(out, row * dstStride, srcStart, srcStart + dstStride);
+  }
+  return { width: cw, height: ch, data: out };
+}
+
+/**
+ * Flat Int32Array packed as [dx0, dy0, r0, g0, b0, dx1, ...] to avoid GC and object chasing.
+ */
+function extractOpaqueSamples(img: RawImage, step: number): Int32Array {
   const { width, height, data } = img;
+  const maxPts = Math.ceil(width / step) * Math.ceil(height / step);
+  const buf = new Int32Array(maxPts * 5);
+  let count = 0;
+
   for (let y = 0; y < height; y += step) {
+    const rowOff = y * width;
     for (let x = 0; x < width; x += step) {
-      const idx = (y * width + x) * 4;
+      const idx = (rowOff + x) * 4;
       if (data[idx + 3] >= 180) {
-        pts.push({
-          dx: x,
-          dy: y,
-          r: data[idx],
-          g: data[idx + 1],
-          b: data[idx + 2],
-        });
+        const base = count * 5;
+        buf[base] = x;
+        buf[base + 1] = y;
+        buf[base + 2] = data[idx];
+        buf[base + 3] = data[idx + 1];
+        buf[base + 4] = data[idx + 2];
+        count++;
       }
     }
   }
-  if (pts.length < 12) {
-    pts.length = 0;
+
+  if (count < 12) {
+    count = 0;
     for (let y = 0; y < height; y += step) {
+      const rowOff = y * width;
       for (let x = 0; x < width; x += step) {
-        const idx = (y * width + x) * 4;
+        const idx = (rowOff + x) * 4;
         if (data[idx + 3] >= 40) {
-          pts.push({
-            dx: x,
-            dy: y,
-            r: data[idx],
-            g: data[idx + 1],
-            b: data[idx + 2],
-          });
+          const base = count * 5;
+          buf[base] = x;
+          buf[base + 1] = y;
+          buf[base + 2] = data[idx];
+          buf[base + 3] = data[idx + 1];
+          buf[base + 4] = data[idx + 2];
+          count++;
         }
       }
     }
   }
-  return pts;
+
+  return count === maxPts ? buf : buf.subarray(0, count * 5);
 }
 
 function computeMadAt(
   ref: RawImage,
-  samples: SamplePoint[],
+  samples: Int32Array,
   ox: number,
   oy: number,
   earlyAbortSum: number
 ): number {
-  const { width: rw, data: rd } = ref;
+  const rw = ref.width;
+  const rd = ref.data;
+  const len = samples.length;
   let sum = 0;
-  const count = samples.length;
-  for (let i = 0; i < count; i++) {
-    const p = samples[i];
-    const idx = ((oy + p.dy) * rw + (ox + p.dx)) * 4;
-    const dr = rd[idx] - p.r;
-    const dg = rd[idx + 1] - p.g;
-    const db = rd[idx + 2] - p.b;
+  for (let i = 0; i < len; i += 5) {
+    const idx = ((oy + samples[i + 1]) * rw + (ox + samples[i])) * 4;
+    const dr = rd[idx] - samples[i + 2];
+    const dg = rd[idx + 1] - samples[i + 3];
+    const db = rd[idx + 2] - samples[i + 4];
     sum += (dr < 0 ? -dr : dr) + (dg < 0 ? -dg : dg) + (db < 0 ? -db : db);
     if (sum > earlyAbortSum) return 255;
   }
-  return sum / (count * 3);
+  return sum / ((len / 5) * 3);
+}
+
+function insertPeakSorted(
+  peaks: Array<{ x: number; y: number; mad: number }>,
+  cand: { x: number; y: number; mad: number },
+  limit: number
+): void {
+  let pos = peaks.length;
+  while (pos > 0 && peaks[pos - 1].mad > cand.mad) {
+    pos--;
+  }
+  if (pos >= limit) return;
+  if (peaks.length < limit) {
+    peaks.push(cand);
+  }
+  for (let j = peaks.length - 1; j > pos; j--) {
+    peaks[j] = peaks[j - 1];
+  }
+  peaks[pos] = cand;
 }
 
 function round2(n: number): number {
@@ -117,20 +178,26 @@ function rectsOverlapRatio(a: MatchedRect, b: MatchedRect): number {
 
 /**
  * Coarse-to-fine alpha-masked template matching:
- * locates `sliceBuf` inside `refBuf` with 1-pixel precision, ignoring transparent pixels.
- * Optional `searchRegion` restricts the search window (e.g. around a matched header/sidebar anchor).
- * Optional `excludeRects` prevents narrower slices (e.g. "事前登録") from colliding onto already-matched wider slices (e.g. "事前登録特典").
+ * locates `sliceBuf` (or pre-decoded `sliceRgba`) inside `refBuf` (or `refRgba`) with 1-pixel precision,
+ * ignoring transparent pixels and avoiding redundant PNG encode/decode roundtrips.
  */
 export async function matchSliceInReference(params: {
   refBuf: Buffer;
   refRgba?: RawImage;
-  sliceBuf: Buffer;
+  sliceBuf?: Buffer;
+  sliceRgba?: RawImage;
   sliceUrl: string;
   searchRegion?: MatchedRect;
   excludeRects?: MatchedRect[];
 }): Promise<SliceMatchResult | null> {
-  const fullRef = params.refRgba ?? (await decodeRgba(params.refBuf));
-  const slice = await decodeRgba(params.sliceBuf);
+  const [fullRef, slice] = await Promise.all([
+    params.refRgba ? Promise.resolve(params.refRgba) : decodeRgba(params.refBuf),
+    params.sliceRgba
+      ? Promise.resolve(params.sliceRgba)
+      : params.sliceBuf
+        ? decodeRgba(params.sliceBuf)
+        : Promise.reject(new Error('matchSliceInReference requires sliceBuf or sliceRgba')),
+  ]);
 
   if (
     slice.width <= 0 ||
@@ -146,23 +213,24 @@ export async function matchSliceInReference(params: {
   let offsetX = 0;
   let offsetY = 0;
   let ref = fullRef;
-  let refBufForCoarse = params.refBuf;
 
   if (params.searchRegion) {
     const rx0 = Math.max(0, Math.min(fullRef.width - slice.width, Math.floor(params.searchRegion.left)));
     const ry0 = Math.max(0, Math.min(fullRef.height - slice.height, Math.floor(params.searchRegion.top)));
-    const rx1 = Math.min(fullRef.width, Math.max(rx0 + slice.width, Math.ceil(params.searchRegion.left + params.searchRegion.width)));
-    const ry1 = Math.min(fullRef.height, Math.max(ry0 + slice.height, Math.ceil(params.searchRegion.top + params.searchRegion.height)));
+    const rx1 = Math.min(
+      fullRef.width,
+      Math.max(rx0 + slice.width, Math.ceil(params.searchRegion.left + params.searchRegion.width))
+    );
+    const ry1 = Math.min(
+      fullRef.height,
+      Math.max(ry0 + slice.height, Math.ceil(params.searchRegion.top + params.searchRegion.height))
+    );
     const rw = rx1 - rx0;
     const rh = ry1 - ry0;
     if (rw >= slice.width && rh >= slice.height && (rw < fullRef.width || rh < fullRef.height)) {
       offsetX = rx0;
       offsetY = ry0;
-      refBufForCoarse = await sharp(params.refBuf)
-        .extract({ left: rx0, top: ry0, width: rw, height: rh })
-        .png()
-        .toBuffer();
-      ref = await decodeRgba(refBufForCoarse);
+      ref = cropRgba(fullRef, rx0, ry0, rw, rh);
     }
   }
 
@@ -201,13 +269,14 @@ export async function matchSliceInReference(params: {
     const cSliceH = Math.min(cRefH, Math.max(6, Math.round(slice.height * scale)));
 
     const [cRef, cSlice] = await Promise.all([
-      decodeRgba(refBufForCoarse, cRefW, cRefH),
-      decodeRgba(params.sliceBuf, cSliceW, cSliceH),
+      resizeRgba(ref, cRefW, cRefH),
+      resizeRgba(slice, cSliceW, cSliceH),
     ]);
 
     const cStep = cSliceW * cSliceH > 2500 ? 2 : 1;
     const cSamples = extractOpaqueSamples(cSlice, cStep);
-    if (cSamples.length === 0) return null;
+    const cSampleCount = cSamples.length / 5;
+    if (cSampleCount === 0) return null;
 
     const cMaxX = Math.max(0, cRef.width - cSlice.width);
     const cMaxY = Math.max(0, cRef.height - cSlice.height);
@@ -224,11 +293,9 @@ export async function matchSliceInReference(params: {
           continue;
         }
         const worst = topPeaks.length >= peakLimit ? topPeaks[topPeaks.length - 1].mad : 255;
-        const mad = computeMadAt(cRef, cSamples, x, y, worst * cSamples.length * 3 + 1);
+        const mad = computeMadAt(cRef, cSamples, x, y, worst * cSampleCount * 3 + 1);
         if (topPeaks.length < peakLimit || mad < worst) {
-          topPeaks.push({ x, y, mad });
-          topPeaks.sort((a, b) => a.mad - b.mad);
-          if (topPeaks.length > peakLimit) topPeaks.pop();
+          insertPeakSorted(topPeaks, { x, y, mad }, peakLimit);
         }
       }
     }
@@ -241,7 +308,8 @@ export async function matchSliceInReference(params: {
   } else {
     const sStep = slice.width * slice.height > 4000 ? 3 : slice.width * slice.height > 1500 ? 2 : 1;
     const samples = extractOpaqueSamples(slice, sStep);
-    if (samples.length === 0) return null;
+    const sampleCount = samples.length / 5;
+    if (sampleCount === 0) return null;
     const stride = maxOx * maxOy > 80000 ? 2 : 1;
     const topPeaks: Array<{ x: number; y: number; mad: number }> = [];
     for (let y = 0; y <= maxOy; y += stride) {
@@ -250,11 +318,9 @@ export async function matchSliceInReference(params: {
           continue;
         }
         const worst = topPeaks.length >= 6 ? topPeaks[topPeaks.length - 1].mad : 255;
-        const mad = computeMadAt(ref, samples, x, y, worst * samples.length * 3 + 1);
+        const mad = computeMadAt(ref, samples, x, y, worst * sampleCount * 3 + 1);
         if (topPeaks.length < 6 || mad < worst) {
-          topPeaks.push({ x, y, mad });
-          topPeaks.sort((a, b) => a.mad - b.mad);
-          if (topPeaks.length > 6) topPeaks.pop();
+          insertPeakSorted(topPeaks, { x, y, mad }, 6);
         }
       }
     }
@@ -263,7 +329,8 @@ export async function matchSliceInReference(params: {
 
   const fineStep = slice.width * slice.height > 60000 ? 3 : slice.width * slice.height > 25000 ? 2 : 1;
   const fineSamples = extractOpaqueSamples(slice, fineStep);
-  if (fineSamples.length === 0) return null;
+  const fineSampleCount = fineSamples.length / 5;
+  if (fineSampleCount === 0) return null;
 
   const radius = scale < 1 ? Math.ceil(2 / scale) + 2 : 3;
   let bestX = candidates[0]?.x ?? 0;
@@ -284,7 +351,7 @@ export async function matchSliceInReference(params: {
         const key = y * (maxOx + 1) + x;
         if (visited.has(key)) continue;
         visited.add(key);
-        const mad = computeMadAt(ref, fineSamples, x, y, bestMad * fineSamples.length * 3 + 1);
+        const mad = computeMadAt(ref, fineSamples, x, y, bestMad * fineSampleCount * 3 + 1);
         if (mad < bestMad) {
           bestMad = mad;
           bestX = x;
@@ -334,7 +401,18 @@ export async function matchSlicesBatch(params: {
   anchorMatch: SliceMatchResult | null;
   matches: SliceMatchResult[];
 }> {
-  const refRgba = await decodeRgba(params.refBuf);
+  const [refRgba, decodedSlices] = await Promise.all([
+    decodeRgba(params.refBuf),
+    Promise.all(
+      params.slices.map(async (s) => {
+        try {
+          return await decodeRgba(s.buf);
+        } catch {
+          return null;
+        }
+      })
+    ),
+  ]);
 
   let anchorMatch: SliceMatchResult | null = null;
   let searchRegion: MatchedRect | undefined;
@@ -358,40 +436,7 @@ export async function matchSlicesBatch(params: {
     }
   }
 
-  let orderedIndices = params.slices.map((_, idx) => idx);
-  if (params.nonOverlapping && params.slices.length > 1) {
-    const areas = await Promise.all(
-      params.slices.map(async (s) => {
-        try {
-          const m = await sharp(s.buf).metadata();
-          return (m.width ?? 0) * (m.height ?? 0);
-        } catch {
-          return 0;
-        }
-      })
-    );
-    orderedIndices = orderedIndices.sort((a, b) => areas[b] - areas[a]);
-  }
-
-  const resultsByIdx = new Map<number, SliceMatchResult>();
-  const claimedRects: MatchedRect[] = [];
-
-  for (const idx of orderedIndices) {
-    const s = params.slices[idx];
-    const res = await matchSliceInReference({
-      refBuf: params.refBuf,
-      refRgba,
-      sliceBuf: s.buf,
-      sliceUrl: s.url,
-      searchRegion,
-      excludeRects: params.nonOverlapping ? claimedRects : undefined,
-    });
-    if (!res) continue;
-
-    if (params.nonOverlapping && res.matched && res.confidence >= 0.58) {
-      claimedRects.push(res.boxPx);
-    }
-
+  const attachAnchorPct = (res: SliceMatchResult) => {
     if (anchorMatch && anchorMatch.matched && anchorMatch.boxPx.width > 0 && anchorMatch.boxPx.height > 0) {
       const a = anchorMatch.boxPx;
       res.rectInAnchorPct = {
@@ -401,8 +446,62 @@ export async function matchSlicesBatch(params: {
         height: round2((res.boxPx.height / a.height) * 100),
       };
     }
+  };
 
-    resultsByIdx.set(idx, res);
+  const resultsByIdx = new Map<number, SliceMatchResult>();
+
+  if (params.nonOverlapping) {
+    const orderedIndices = params.slices
+      .map((_, idx) => idx)
+      .sort((a, b) => {
+        const areaA = decodedSlices[a] ? decodedSlices[a]!.width * decodedSlices[a]!.height : 0;
+        const areaB = decodedSlices[b] ? decodedSlices[b]!.width * decodedSlices[b]!.height : 0;
+        return areaB - areaA;
+      });
+    const claimedRects: MatchedRect[] = [];
+
+    for (const idx of orderedIndices) {
+      const sliceRgba = decodedSlices[idx];
+      if (!sliceRgba) continue;
+      const res = await matchSliceInReference({
+        refBuf: params.refBuf,
+        refRgba,
+        sliceRgba,
+        sliceUrl: params.slices[idx].url,
+        searchRegion,
+        excludeRects: claimedRects,
+      });
+      if (!res) continue;
+      if (res.matched && res.confidence >= 0.58) {
+        claimedRects.push(res.boxPx);
+      }
+      attachAnchorPct(res);
+      resultsByIdx.set(idx, res);
+    }
+  } else {
+    const concurrency = 4;
+    for (let start = 0; start < params.slices.length; start += concurrency) {
+      const end = Math.min(params.slices.length, start + concurrency);
+      const batchPromises: Array<Promise<void>> = [];
+      for (let idx = start; idx < end; idx++) {
+        const sliceRgba = decodedSlices[idx];
+        if (!sliceRgba) continue;
+        batchPromises.push(
+          matchSliceInReference({
+            refBuf: params.refBuf,
+            refRgba,
+            sliceRgba,
+            sliceUrl: params.slices[idx].url,
+            searchRegion,
+          }).then((res) => {
+            if (!res) return;
+            attachAnchorPct(res);
+            resultsByIdx.set(idx, res);
+          })
+        );
+      }
+      await Promise.all(batchPromises);
+    }
   }
 
   const matches: SliceMatchResult[] = [];
@@ -426,10 +525,8 @@ export interface CarouselSideCardMatch {
 }
 
 /**
- * 通用 coverflow 侧卡角条匹配：
- * 轮播未激活侧卡在设计稿中通常被中央主卡与左右箭头部分遮挡，直接整图匹配会因遮挡失败；
- * 此处截取未激活缩略图未被遮挡的左上角/右上角条带在对应侧边区域精准定位，
- * 反推侧卡真实缩放比 (sideCardScale / sideCardScaleY)、横向偏移 (sideCardOffsetPct) 以及左右两侧实际展示的帧。
+ * 通用 coverflow 侧卡角条匹配（零 PNG 编码往返）：
+ * 直接复用内存 RGBA 裁切出缩略图未遮挡角条并在目标左右侧区域定位。
  */
 export async function matchCarouselSideCardsInDesign(params: {
   refBuf: Buffer;
@@ -456,10 +553,37 @@ export async function matchCarouselSideCardsInDesign(params: {
     };
   }
 
-  const refRgba = await decodeRgba(params.refBuf);
-  const firstMeta = await sharp(params.inactiveSlides[0].buf).metadata();
-  const thumbW = firstMeta.width ?? 0;
-  const thumbH = firstMeta.height ?? 0;
+  const [refRgba, decodedSlides] = await Promise.all([
+    decodeRgba(params.refBuf),
+    Promise.all(
+      params.inactiveSlides.map(async (sl) => {
+        try {
+          return { sl, rgba: await decodeRgba(sl.buf) };
+        } catch {
+          return null;
+        }
+      })
+    ),
+  ]);
+
+  const validSlides = decodedSlides.filter(
+    (entry): entry is { sl: { index: number; url: string; buf: Buffer }; rgba: RawImage } =>
+      entry !== null
+  );
+  if (validSlides.length === 0) {
+    return {
+      thumbSize: null,
+      sideCardScale: null,
+      sideCardScaleY: null,
+      sideCardOffsetPct: null,
+      sideCardOffsetYPct: null,
+      leftCard: null,
+      rightCard: null,
+    };
+  }
+
+  const thumbW = validSlides[0].rgba.width;
+  const thumbH = validSlides[0].rgba.height;
   if (thumbW <= 0 || thumbH <= 0) {
     return {
       thumbSize: null,
@@ -503,73 +627,63 @@ export async function matchCarouselSideCardsInDesign(params: {
   let bestLeft: (CarouselSideCardMatch & { mad: number }) | null = null;
   let bestRight: (CarouselSideCardMatch & { mad: number }) | null = null;
 
-  for (const sl of params.inactiveSlides) {
-    try {
-      const m = await sharp(sl.buf).metadata();
-      const sw = m.width ?? thumbW;
-      const sh = m.height ?? thumbH;
-      if (sw < stripW || sh < stripH) continue;
+  for (const { sl, rgba } of validSlides) {
+    const sw = rgba.width;
+    const sh = rgba.height;
+    if (sw < stripW || sh < stripH) continue;
 
-      const [leftStripBuf, rightStripBuf] = await Promise.all([
-        sharp(sl.buf).extract({ left: 0, top: 0, width: stripW, height: stripH }).png().toBuffer(),
-        sharp(sl.buf)
-          .extract({ left: sw - stripW, top: 0, width: stripW, height: stripH })
-          .png()
-          .toBuffer(),
-      ]);
+    const leftStripRgba = cropRgba(rgba, 0, 0, stripW, stripH);
+    const rightStripRgba = cropRgba(rgba, sw - stripW, 0, stripW, stripH);
 
-      const [leftHit, rightHit] = await Promise.all([
-        matchSliceInReference({
-          refBuf: params.refBuf,
-          refRgba,
-          sliceBuf: leftStripBuf,
-          sliceUrl: sl.url,
-          searchRegion: leftSearchRegion,
-        }),
-        matchSliceInReference({
-          refBuf: params.refBuf,
-          refRgba,
-          sliceBuf: rightStripBuf,
-          sliceUrl: sl.url,
-          searchRegion: rightSearchRegion,
-        }),
-      ]);
+    const [leftHit, rightHit] = await Promise.all([
+      matchSliceInReference({
+        refBuf: params.refBuf,
+        refRgba,
+        sliceRgba: leftStripRgba,
+        sliceUrl: sl.url,
+        searchRegion: leftSearchRegion,
+      }),
+      matchSliceInReference({
+        refBuf: params.refBuf,
+        refRgba,
+        sliceRgba: rightStripRgba,
+        sliceUrl: sl.url,
+        searchRegion: rightSearchRegion,
+      }),
+    ]);
 
-      if (leftHit?.matched && leftHit.confidence >= 0.58) {
-        if (!bestLeft || leftHit.mad < bestLeft.mad) {
-          bestLeft = {
-            slideIndex: sl.index,
-            url: sl.url,
-            confidence: leftHit.confidence,
-            mad: leftHit.mad,
-            boxPx: {
-              left: leftHit.boxPx.left,
-              top: leftHit.boxPx.top,
-              width: sw,
-              height: sh,
-            },
-          };
-        }
+    if (leftHit?.matched && leftHit.confidence >= 0.58) {
+      if (!bestLeft || leftHit.mad < bestLeft.mad) {
+        bestLeft = {
+          slideIndex: sl.index,
+          url: sl.url,
+          confidence: leftHit.confidence,
+          mad: leftHit.mad,
+          boxPx: {
+            left: leftHit.boxPx.left,
+            top: leftHit.boxPx.top,
+            width: sw,
+            height: sh,
+          },
+        };
       }
+    }
 
-      if (rightHit?.matched && rightHit.confidence >= 0.58) {
-        if (!bestRight || rightHit.mad < bestRight.mad) {
-          bestRight = {
-            slideIndex: sl.index,
-            url: sl.url,
-            confidence: rightHit.confidence,
-            mad: rightHit.mad,
-            boxPx: {
-              left: rightHit.boxPx.left + stripW - sw,
-              top: rightHit.boxPx.top,
-              width: sw,
-              height: sh,
-            },
-          };
-        }
+    if (rightHit?.matched && rightHit.confidence >= 0.58) {
+      if (!bestRight || rightHit.mad < bestRight.mad) {
+        bestRight = {
+          slideIndex: sl.index,
+          url: sl.url,
+          confidence: rightHit.confidence,
+          mad: rightHit.mad,
+          boxPx: {
+            left: rightHit.boxPx.left + stripW - sw,
+            top: rightHit.boxPx.top,
+            width: sw,
+            height: sh,
+          },
+        };
       }
-    } catch {
-      // ignore unreadable thumbnail
     }
   }
 

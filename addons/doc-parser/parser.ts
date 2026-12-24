@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+
 export const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10 MB
 const MAX_EXTRACTED_CHARS = 24_000;
 const MAX_EXCEL_SHEETS = 10;
@@ -57,13 +59,10 @@ function stringifyExcelCell(value: unknown): string {
   return String(value).replace(/\r?\n/g, ' ').trim();
 }
 
-export async function parseXlsxBuffer(buffer: Buffer): Promise<ParsedDocumentResult> {
-  const ExcelJS = await import('exceljs');
-  const WorkbookCtor = ExcelJS.Workbook ?? ExcelJS.default?.Workbook;
-  if (!WorkbookCtor) {
-    throw new Error('Excel 解析组件初始化失败，请先安装依赖：npm install exceljs');
-  }
-
+async function parseXlsxFullWorkbook(
+  WorkbookCtor: new () => import('exceljs').Workbook,
+  buffer: Buffer
+): Promise<ParsedDocumentResult> {
   const workbook = new WorkbookCtor();
   await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
 
@@ -109,6 +108,101 @@ export async function parseXlsxBuffer(buffer: Buffer): Promise<ParsedDocumentRes
     truncated: truncated || sheetTruncated,
     summary: `${workbook.worksheets.length} 个工作表 · ${totalRows} 行 · 约 ${text.length} 字`,
   };
+}
+
+export async function parseXlsxBuffer(buffer: Buffer): Promise<ParsedDocumentResult> {
+  const ExcelJS = await import('exceljs');
+  const mod = (ExcelJS.default ?? ExcelJS) as unknown as {
+    stream?: {
+      xlsx?: {
+        WorkbookReader?: new (
+          input: Readable,
+          options?: {
+            worksheets?: 'emit' | 'ignore';
+            entries?: 'emit' | 'ignore';
+            sharedStrings?: 'cache' | 'emit' | 'ignore';
+          }
+        ) => AsyncIterable<{
+          name?: string;
+          [Symbol.asyncIterator](): AsyncIterator<{ values?: unknown[] }>;
+        }>;
+      };
+    };
+  };
+  const WorkbookReaderCtor = mod.stream?.xlsx?.WorkbookReader;
+
+  if (WorkbookReaderCtor) {
+    const stream = Readable.from([buffer]);
+    const reader = new WorkbookReaderCtor(stream, {
+      worksheets: 'emit',
+      entries: 'emit',
+      sharedStrings: 'cache',
+    });
+
+    const parts: string[] = [];
+    let sheetCount = 0;
+    let totalRows = 0;
+    let sheetTruncated = false;
+
+    try {
+      for await (const worksheetReader of reader) {
+        sheetCount++;
+        if (sheetCount > MAX_EXCEL_SHEETS) {
+          sheetTruncated = true;
+          stream.destroy();
+          break;
+        }
+
+        const sheetName = worksheetReader.name || `Sheet${sheetCount}`;
+        const rowsText: string[] = [];
+        let sheetRowCount = 0;
+
+        for await (const row of worksheetReader) {
+          if (sheetRowCount >= MAX_EXCEL_ROWS_PER_SHEET) {
+            sheetTruncated = true;
+            // 流式 reader 需要尽量消费或安全跳过当前 sheet 剩余行事件
+            continue;
+          }
+          const rawValues = Array.isArray(row.values)
+            ? row.values.slice(1, MAX_EXCEL_COLS_PER_ROW + 1)
+            : [];
+          const cells = rawValues.map((cell) => stringifyExcelCell(cell));
+          while (cells.length > 0 && cells[cells.length - 1] === '') {
+            cells.pop();
+          }
+          if (cells.length === 0 || cells.every((c) => c === '')) continue;
+          rowsText.push(cells.join('\t'));
+          sheetRowCount++;
+          totalRows++;
+        }
+
+        if (rowsText.length > 0) {
+          parts.push(`### 工作表：${sheetName}（共 ${sheetRowCount} 行）\n${rowsText.join('\n')}`);
+        }
+      }
+    } catch (err) {
+      if (!(sheetTruncated && stream.destroyed)) {
+        throw err;
+      }
+    }
+
+    if (parts.length === 0) {
+      throw new Error('该 Excel 文件未提取到有效单元格内容。');
+    }
+
+    const { text, truncated } = truncateText(parts.join('\n\n'));
+    return {
+      text,
+      truncated: truncated || sheetTruncated,
+      summary: `${sheetCount} 个工作表 · ${totalRows} 行 · 约 ${text.length} 字`,
+    };
+  }
+
+  const WorkbookCtor = ExcelJS.Workbook ?? ExcelJS.default?.Workbook;
+  if (!WorkbookCtor) {
+    throw new Error('Excel 解析组件初始化失败，请先安装依赖：npm install exceljs');
+  }
+  return parseXlsxFullWorkbook(WorkbookCtor, buffer);
 }
 
 export async function parseDocxBuffer(buffer: Buffer): Promise<ParsedDocumentResult> {

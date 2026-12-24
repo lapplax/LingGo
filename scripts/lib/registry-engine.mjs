@@ -457,6 +457,134 @@ export function inspectHostDependencies(registry, targetRoot, itemIds) {
   };
 }
 
+export function collectItemDocs(registry, requestedIds = [], resolvedIds = []) {
+  const seen = new Set();
+  const docs = [];
+  const candidates = requestedIds.length > 0 ? requestedIds : resolvedIds;
+  for (const id of candidates) {
+    if (seen.has(id)) continue;
+    const item = registry.items[id];
+    if (typeof item?.docs === 'string' && item.docs.trim()) {
+      seen.add(id);
+      docs.push({ id, docs: item.docs.trim() });
+    }
+  }
+  if (docs.length === 0 && resolvedIds.length > 0) {
+    for (const id of resolvedIds) {
+      if (seen.has(id)) continue;
+      const item = registry.items[id];
+      if (typeof item?.docs === 'string' && item.docs.trim()) {
+        seen.add(id);
+        docs.push({ id, docs: item.docs.trim() });
+      }
+    }
+  }
+  return docs;
+}
+
+export function initHostConfig({
+  targetDir,
+  force = false,
+  dryRun = false,
+  profile = null,
+  registry = null,
+}) {
+  if (!existsSync(targetDir) || !statSync(targetDir).isDirectory()) {
+    throw new EngineError(`目标目录不存在：${targetDir}`, 1);
+  }
+  const targetRoot = realpathSync(targetDir);
+  assertNoSymlink(targetRoot, 'linggo.config.json');
+
+  let normalizedRegistry = null;
+  if (typeof registry === 'string' && registry.trim()) {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(registry.trim());
+    } catch {
+      throw new EngineError(`无效的 --registry URL：${registry}`, 1);
+    }
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new EngineError(`--registry 仅支持 http/https 协议，收到：${parsedUrl.protocol}`, 1);
+    }
+    normalizedRegistry = parsedUrl.toString().replace(/\/+$/, '');
+  }
+
+  const configAbs = join(targetRoot, 'linggo.config.json');
+  const existed = existsSync(configAbs);
+  if (existed && !force && !dryRun) {
+    throw new EngineError(
+      '目标目录已存在 linggo.config.json（如需重新探测覆盖请加 --force）',
+      1
+    );
+  }
+
+  const adapterCandidates = [
+    'src/lib/linggo-adapter',
+    'lib/linggo-adapter',
+    'server/linggo-adapter',
+    'src/linggo-adapter',
+  ];
+  const adapterDir =
+    adapterCandidates.find((rel) => existsSync(join(targetRoot, rel))) ||
+    'src/lib/linggo-adapter';
+
+  const routeCandidates = [
+    'src/app/api/linggo',
+    'app/api/linggo',
+    'src/pages/api/linggo',
+    'src/server/routes',
+    'src/routes/linggo',
+    'src/routes',
+  ];
+  const detectedRoutes = routeCandidates.filter((rel) => {
+    const abs = join(targetRoot, rel);
+    if (!existsSync(abs) || !statSync(abs).isDirectory()) return false;
+    if (rel.includes('linggo')) return true;
+    return readdirSync(abs).some((name) => /linggo|chat|confirm|conversation|stream|usage|config/i.test(name));
+  });
+  const routeDirs = detectedRoutes.length > 0 ? detectedRoutes : ['src/app/api/linggo'];
+
+  const migrationCandidates = [
+    'prisma/migrations',
+    'db/migrations',
+    'server/prisma/migrations',
+  ];
+  const prismaMigrationsDir =
+    migrationCandidates.find((rel) => existsSync(join(targetRoot, rel))) ||
+    'prisma/migrations';
+
+  const hasDrawerUi = existsSync(join(targetRoot, 'src/components/linggo/LingGoDrawer.tsx'));
+  const hasServerOnly =
+    existsSync(join(targetRoot, 'src/lib/linggo-server/index.ts')) && !hasDrawerUi;
+  const mode =
+    profile === 'standard' || profile === 'headless'
+      ? profile
+      : hasServerOnly
+        ? 'headless'
+        : 'standard';
+
+  const config = {
+    mode,
+    ...(normalizedRegistry ? { registry: normalizedRegistry } : {}),
+    adapterDir,
+    routeDirs,
+    prismaMigrationsDir,
+  };
+
+  if (!dryRun) {
+    writeFileSync(configAbs, JSON.stringify(config, null, 2) + '\n', 'utf8');
+  }
+
+  return {
+    dryRun,
+    targetRoot,
+    configPath: 'linggo.config.json',
+    existed,
+    written: !dryRun,
+    config,
+  };
+}
+
 export function formatDependencyNotes(depCheck) {
   const lines = [];
   if (depCheck.missingRequired.length > 0) {
@@ -543,6 +671,7 @@ export function addItems({
   }
 
   const depCheck = inspectHostDependencies(registry, targetRoot, resolvedIds);
+  const docs = collectItemDocs(registry, itemIds, resolvedIds);
   if (dryRun) {
     return {
       dryRun: true,
@@ -552,6 +681,7 @@ export function addItems({
       backupDir: null,
       lockWritten: false,
       depCheck,
+      docs,
     };
   }
 
@@ -619,6 +749,7 @@ export function addItems({
     lockWritten,
     uiLockRefreshed,
     depCheck,
+    docs,
   };
 }
 
@@ -1373,32 +1504,24 @@ export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock
   }
 
   if (profile === 'production') {
-    if (!verifiedItems.includes('server') && !existsSync(join(targetRoot, 'src/lib/linggo-server/index.ts'))) {
+    const linggoConfig = readJsonIfExists(join(targetRoot, 'linggo.config.json'));
+
+    if (
+      !verifiedItems.includes('server') &&
+      !existsSync(join(targetRoot, 'src/lib/linggo-server/index.ts'))
+    ) {
       errors.push('生产态校验失败：缺少受控服务端核心 server（src/lib/linggo-server）');
     }
     if (verifiedItems.includes('core-starter') || (state?.items || []).includes('core-starter')) {
       errors.push('生产态校验失败：检测到开发/单用户模板 core-starter，生产环境必须使用 production-starter');
     }
 
-    const requiredProdRoutes = [
-      'src/app/api/linggo/conversations/route.ts',
-      'src/app/api/linggo/conversations/[id]/route.ts',
-      'src/app/api/linggo/conversations/[id]/stream/route.ts',
-      'src/app/api/linggo/conversations/[id]/stop/route.ts',
-      'src/app/api/linggo/conversations/[id]/rewind/route.ts',
-      'src/app/api/linggo/chat/route.ts',
-      'src/app/api/linggo/confirm/route.ts',
-      'src/app/api/linggo/config/route.ts',
-      'src/app/api/linggo/usage/route.ts',
-    ];
-    for (const relRoute of requiredProdRoutes) {
-      if (!existsSync(join(targetRoot, relRoute))) {
-        errors.push(`生产态校验失败：缺少必需的 API 路由 ${relRoute}`);
-      }
-    }
+    // 允许重宿主自定义路由与适配器目录（通过 linggo.config.json 或默认值），不再硬编码检查 9 个固定 route.ts 文件名
+    const adapterDirs = toStringArray(linggoConfig?.adapterDir, ['src/lib/linggo-adapter']);
+    const routeDirs = toStringArray(linggoConfig?.routeDirs, ['src/app/api/linggo']);
+    const scanDirsProd = Array.from(new Set([...adapterDirs, ...routeDirs]));
 
     // 静态安全扫描：检查 adapter 与 api 路由中是否存在未受保护的测试后门
-    const scanDirsProd = ['src/lib/linggo-adapter', 'src/app/api/linggo'];
     function scanProdSecurity(dir) {
       if (!existsSync(dir)) return;
       for (const name of readdirSync(dir)) {
@@ -1423,11 +1546,30 @@ export function verifyTarget({ repoRoot, targetDir, itemIds = null, preferUiLock
       scanProdSecurity(join(targetRoot, relDir));
     }
 
-    const migrationSql = join(targetRoot, 'prisma/migrations/0001_linggo_v17_mysql.sql');
-    if (existsSync(migrationSql)) {
-      const sqlText = readFileSync(migrationSql, 'utf8');
-      if (!sqlText.includes('utf8mb4_bin') || !sqlText.includes('activeBizOpKey')) {
-        errors.push('生产态校验失败：MySQL 迁移脚本缺少 utf8mb4_bin 或 activeBizOpKey 业务防重定义');
+    const migrationDirs = toStringArray(linggoConfig?.prismaMigrationsDir, ['prisma/migrations']);
+    const discoveredSqls = [];
+    function collectSqlFiles(dir) {
+      if (!existsSync(dir)) return;
+      for (const name of readdirSync(dir)) {
+        if (name === 'node_modules') continue;
+        const full = join(dir, name);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          collectSqlFiles(full);
+        } else if (st.isFile() && name.endsWith('.sql')) {
+          discoveredSqls.push(full);
+        }
+      }
+    }
+    for (const relMigDir of migrationDirs) {
+      collectSqlFiles(join(targetRoot, relMigDir));
+    }
+    if (discoveredSqls.length > 0) {
+      const combinedSql = discoveredSqls.map((f) => readFileSync(f, 'utf8')).join('\n');
+      if (!combinedSql.includes('utf8mb4_bin') || !combinedSql.includes('activeBizOpKey')) {
+        errors.push(
+          `生产态校验失败：MySQL 迁移脚本（${migrationDirs.join(', ')}）缺少 utf8mb4_bin 或 activeBizOpKey 业务防重定义`
+        );
       }
     }
   }

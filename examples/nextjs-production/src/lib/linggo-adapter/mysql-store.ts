@@ -10,6 +10,7 @@ import type {
 } from '@linggo/core/types';
 import {
   LingGoHttpError,
+  type AppendLingGoMessageInput,
   type BeginChatRunInput,
   type BeginChatRunResult,
   type ClaimPendingActionInput,
@@ -110,6 +111,7 @@ function toPendingActionView(row: {
   toolTitle: string;
   argsJson: string;
   previewJson: string | null;
+  metaJson?: string | null;
   status: string;
   resultSummary: string | null;
   errorMessage: string | null;
@@ -117,6 +119,7 @@ function toPendingActionView(row: {
   createdAt: Date;
   updatedAt: Date;
 }): AgentPendingActionView {
+  const parsedMeta = row.metaJson ? safeParseJsonObject(row.metaJson) : undefined;
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -127,6 +130,7 @@ function toPendingActionView(row: {
     toolTitle: row.toolTitle,
     args: safeParseJsonObject(row.argsJson),
     preview: safeParsePreview(row.previewJson),
+    ...(parsedMeta && Object.keys(parsedMeta).length > 0 ? { meta: parsedMeta } : {}),
     status: row.status as AgentPendingActionStatus,
     resultSummary: row.resultSummary ?? undefined,
     errorMessage: row.errorMessage ?? undefined,
@@ -150,11 +154,13 @@ function toStoredPendingActionRecord(row: {
   targetVersion: string | null;
   toolTitle: string;
   argsJson: string;
+  metaJson?: string | null;
   status: string;
   resultSummary: string | null;
   errorMessage: string | null;
   expiresAt: Date;
 }): StoredPendingActionRecord {
+  const parsedMeta = row.metaJson ? safeParseJsonObject(row.metaJson) : null;
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -169,6 +175,7 @@ function toStoredPendingActionRecord(row: {
     targetVersion: row.targetVersion,
     toolTitle: row.toolTitle,
     args: safeParseJsonObject(row.argsJson),
+    meta: parsedMeta,
     status: row.status as AgentPendingActionStatus,
     resultSummary: row.resultSummary,
     errorMessage: row.errorMessage,
@@ -239,7 +246,9 @@ export const mysqlLingGoStore: LingGoProductionStore = {
     });
   },
 
-  forContext(ctx: LingGoRequestContext): LingGoStoreScope {
+  forContext<TExtras = Record<string, unknown>>(
+    ctx: LingGoRequestContext<TExtras>
+  ): LingGoStoreScope {
     const prisma = getPrismaClient();
     if (!prisma) {
       throw new LingGoHttpError('SERVICE_UNAVAILABLE', 'MySQL 未配置', 503);
@@ -352,6 +361,9 @@ export const mysqlLingGoStore: LingGoProductionStore = {
               functionCallsJson: m.functionCallsJson,
               toolEventsJson: m.toolEventsJson,
               attachmentsJson: m.attachmentsJson,
+              thinking: m.thinking,
+              runStatsJson: m.runStatsJson,
+              metaJson: m.metaJson,
               createdAt: m.createdAt,
             },
             actionsByMsg
@@ -370,6 +382,116 @@ export const mysqlLingGoStore: LingGoProductionStore = {
           },
           messages,
         };
+      },
+
+      async conversationExists(conversationId: number): Promise<boolean> {
+        const count = await prisma.lingGoConversation.count({
+          where: { id: conversationId, scopeId, ownerSub },
+        });
+        return count > 0;
+      },
+
+      async getRecentMessages(
+        conversationId: number,
+        maxTurns: number
+      ): Promise<AgentMessageView[]> {
+        const takeRows = Math.max(maxTurns * 4, 24);
+        const rowsDesc = await prisma.lingGoMessage.findMany({
+          where: { conversationId, conversation: { scopeId, ownerSub } },
+          orderBy: { id: 'desc' },
+          take: takeRows,
+        });
+        const rows = rowsDesc.reverse();
+        const msgIds = rows.map((r) => r.id);
+        const actions =
+          msgIds.length > 0
+            ? await prisma.lingGoPendingAction.findMany({
+                where: { conversationId, messageId: { in: msgIds } },
+                orderBy: { id: 'asc' },
+              })
+            : [];
+        const actionsByMsg = new Map<number, AgentPendingActionView[]>();
+        for (const pa of actions) {
+          const list = actionsByMsg.get(pa.messageId) ?? [];
+          list.push(toPendingActionView(pa));
+          actionsByMsg.set(pa.messageId, list);
+        }
+        return rows.map((m) =>
+          toAgentMessageView(
+            {
+              id: m.id,
+              conversationId: m.conversationId,
+              role: m.role as 'user' | 'assistant' | 'tool',
+              content: m.content,
+              callId: m.callId,
+              functionCallsJson: m.functionCallsJson,
+              toolEventsJson: m.toolEventsJson,
+              attachmentsJson: m.attachmentsJson,
+              thinking: m.thinking,
+              runStatsJson: m.runStatsJson,
+              metaJson: m.metaJson,
+              createdAt: m.createdAt,
+            },
+            actionsByMsg
+          )
+        );
+      },
+
+      async appendMessage(input: AppendLingGoMessageInput): Promise<AgentMessageView> {
+        return prisma.$transaction(async (tx) => {
+          const conv = await tx.lingGoConversation.findFirst({
+            where: { id: input.conversationId, scopeId, ownerSub },
+            select: { id: true },
+          });
+          if (!conv) {
+            throw new LingGoHttpError('NOT_FOUND', '会话不存在或无权写入', 404);
+          }
+          const created = await tx.lingGoMessage.create({
+            data: {
+              conversationId: input.conversationId,
+              runId: input.runId ?? null,
+              role: input.role,
+              content: input.content,
+              callId: input.callId ?? null,
+              functionCallsJson:
+                input.functionCalls && input.functionCalls.length > 0
+                  ? JSON.stringify(input.functionCalls)
+                  : null,
+              toolEventsJson:
+                input.toolEvents && input.toolEvents.length > 0
+                  ? JSON.stringify(input.toolEvents)
+                  : null,
+              attachmentsJson:
+                input.attachments && input.attachments.length > 0
+                  ? JSON.stringify(input.attachments)
+                  : null,
+              thinking: input.thinking ?? null,
+              runStatsJson: input.usage ? JSON.stringify(input.usage) : null,
+              metaJson: input.meta ? JSON.stringify(input.meta) : null,
+            },
+          });
+          await tx.lingGoConversation.update({
+            where: { id: input.conversationId },
+            data: { updatedAt: new Date() },
+          });
+          return toAgentMessageView(
+            {
+              id: created.id,
+              conversationId: created.conversationId,
+              role: created.role as 'user' | 'assistant' | 'tool',
+              content: created.content,
+              callId: created.callId,
+              functionCallsJson: created.functionCallsJson,
+              toolEventsJson: created.toolEventsJson,
+              attachmentsJson: created.attachmentsJson,
+              thinking: created.thinking,
+              runStatsJson: created.runStatsJson,
+              metaJson: created.metaJson,
+              createdAt: created.createdAt,
+            },
+            new Map()
+          );
+        });
       },
 
       async deleteConversation(conversationId: number): Promise<boolean> {
@@ -400,6 +522,13 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             );
           }
 
+          // 兼容 relationMode="prisma"（无物理 ON DELETE CASCADE）：先显式删子表再删会话，避免孤儿记录
+          await tx.lingGoPendingAction.deleteMany({
+            where: { conversationId },
+          });
+          await tx.lingGoMessage.deleteMany({
+            where: { conversationId },
+          });
           await tx.lingGoConversation.delete({
             where: { id: conversationId },
           });
@@ -449,14 +578,26 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             throw new LingGoHttpError('BAD_REQUEST', '只能撤回到用户消息', 400);
           }
 
-          // 删除目标消息及之后的所有消息（级联清理挂在这些消息上的 PendingAction，
-          // LingGoRun 与 LingGoToolExecution 不建外键，历史审计与用量完整保留）
-          await tx.lingGoMessage.deleteMany({
-            where: {
-              conversationId,
-              id: { gte: messageId },
-            },
+          // 兼容 relationMode="prisma"：先显式清理关联到待撤回消息的 PendingAction，再删消息
+          const doomedMsgs = await tx.lingGoMessage.findMany({
+            where: { conversationId, id: { gte: messageId } },
+            select: { id: true },
           });
+          const doomedIds = doomedMsgs.map((m) => m.id);
+          if (doomedIds.length > 0) {
+            await tx.lingGoPendingAction.deleteMany({
+              where: {
+                conversationId,
+                messageId: { in: doomedIds },
+              },
+            });
+            await tx.lingGoMessage.deleteMany({
+              where: {
+                conversationId,
+                id: { in: doomedIds },
+              },
+            });
+          }
 
           await tx.lingGoConversation.update({
             where: { id: conversationId },
@@ -619,6 +760,17 @@ export const mysqlLingGoStore: LingGoProductionStore = {
               runId: input.runId,
               role: 'user',
               content: input.userContent,
+              attachmentsJson:
+                input.attachments && input.attachments.length > 0
+                  ? JSON.stringify(input.attachments)
+                  : null,
+              metaJson:
+                input.meta || input.pageContext
+                  ? JSON.stringify({
+                      ...(input.meta ?? {}),
+                      ...(input.pageContext ? { pageContext: input.pageContext } : {}),
+                    })
+                  : null,
             },
           });
 
@@ -648,12 +800,30 @@ export const mysqlLingGoStore: LingGoProductionStore = {
       async finishChatRun(input: FinishChatRunInput): Promise<FinishChatRunResult> {
         return prisma.$transaction(async (tx) => {
           const now = new Date();
+          const usageRecord = input.usage as (AgentRunStats & { estimatedCostUsd?: number }) | null | undefined;
+          const scalarCost =
+            usageRecord && typeof usageRecord.estimatedCostUsd === 'number'
+              ? new Prisma.Decimal(usageRecord.estimatedCostUsd)
+              : undefined;
+
           await tx.lingGoRun.updateMany({
             where: { runId: input.runId, ownerSub, scopeId },
             data: {
               status: input.status,
               model: input.model ?? undefined,
-              usageJson: input.usage ? JSON.stringify(input.usage) : undefined,
+              ...(input.usage
+                ? {
+                    inputTokens: input.usage.inputTokens ?? 0,
+                    outputTokens: input.usage.outputTokens ?? 0,
+                    totalTokens:
+                      input.usage.totalTokens ??
+                      (input.usage.inputTokens ?? 0) + (input.usage.outputTokens ?? 0),
+                    durationMs: input.usage.durationMs ?? 0,
+                    steps: input.usage.steps ?? 0,
+                    ...(scalarCost !== undefined ? { estimatedCostUsd: scalarCost } : {}),
+                    usageJson: JSON.stringify(input.usage),
+                  }
+                : {}),
               pricingSnapshotJson: input.pricingSnapshot
                 ? JSON.stringify(input.pricingSnapshot)
                 : undefined,
@@ -680,8 +850,12 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             input.assistantContent.length > 0;
           const hasPendingActions =
             Array.isArray(input.pendingActions) && input.pendingActions.length > 0;
+          const hasToolData =
+            (input.functionCalls && input.functionCalls.length > 0) ||
+            (input.toolEvents && input.toolEvents.length > 0) ||
+            Boolean(input.thinking);
 
-          if (!hasAssistantContent && !hasPendingActions) {
+          if (!hasAssistantContent && !hasPendingActions && !hasToolData) {
             return { assistantMessage: null, pendingActions: [] };
           }
 
@@ -691,34 +865,47 @@ export const mysqlLingGoStore: LingGoProductionStore = {
               runId: input.runId,
               role: 'assistant',
               content: input.assistantContent ?? '',
+              thinking: input.thinking ?? null,
+              functionCallsJson:
+                input.functionCalls && input.functionCalls.length > 0
+                  ? JSON.stringify(input.functionCalls)
+                  : null,
+              toolEventsJson:
+                input.toolEvents && input.toolEvents.length > 0
+                  ? JSON.stringify(input.toolEvents)
+                  : null,
               runStatsJson: input.usage ? JSON.stringify(input.usage) : null,
+              metaJson: input.meta ? JSON.stringify(input.meta) : null,
             },
           });
 
-          const createdActions: AgentPendingActionView[] = [];
+          let createdActions: AgentPendingActionView[] = [];
           if (hasPendingActions && input.pendingActions) {
-            for (const draft of input.pendingActions) {
-              const pa = await tx.lingGoPendingAction.create({
-                data: {
-                  conversationId: input.conversationId,
-                  messageId: assistantMsg.id,
-                  callId: draft.callId,
-                  ownerSub,
-                  scopeId,
-                  operationId: draft.operationId,
-                  toolName: draft.toolName,
-                  toolVersion: draft.toolVersion ?? '1',
-                  targetRef: draft.targetRef ?? null,
-                  targetVersion: draft.targetVersion ?? null,
-                  toolTitle: draft.toolTitle,
-                  argsJson: JSON.stringify(draft.args ?? {}),
-                  previewJson: draft.preview ? JSON.stringify(draft.preview) : null,
-                  status: 'pending',
-                  expiresAt: draft.expiresAt,
-                },
-              });
-              createdActions.push(toPendingActionView(pa));
-            }
+            await tx.lingGoPendingAction.createMany({
+              data: input.pendingActions.map((draft) => ({
+                conversationId: input.conversationId,
+                messageId: assistantMsg.id,
+                callId: draft.callId,
+                ownerSub,
+                scopeId,
+                operationId: draft.operationId,
+                toolName: draft.toolName,
+                toolVersion: draft.toolVersion ?? '1',
+                targetRef: draft.targetRef ?? null,
+                targetVersion: draft.targetVersion ?? null,
+                toolTitle: draft.toolTitle,
+                argsJson: JSON.stringify(draft.args ?? {}),
+                previewJson: draft.preview ? JSON.stringify(draft.preview) : null,
+                metaJson: draft.meta ? JSON.stringify(draft.meta) : null,
+                status: 'pending',
+                expiresAt: draft.expiresAt,
+              })),
+            });
+            const inserted = await tx.lingGoPendingAction.findMany({
+              where: { messageId: assistantMsg.id },
+              orderBy: { id: 'asc' },
+            });
+            createdActions = inserted.map(toPendingActionView);
           }
 
           const actionMap = new Map<number, AgentPendingActionView[]>();
@@ -734,9 +921,12 @@ export const mysqlLingGoStore: LingGoProductionStore = {
                 role: 'assistant',
                 content: assistantMsg.content,
                 callId: null,
-                functionCallsJson: null,
-                toolEventsJson: null,
-                attachmentsJson: null,
+                functionCallsJson: assistantMsg.functionCallsJson,
+                toolEventsJson: assistantMsg.toolEventsJson,
+                attachmentsJson: assistantMsg.attachmentsJson,
+                thinking: assistantMsg.thinking,
+                runStatsJson: assistantMsg.runStatsJson,
+                metaJson: assistantMsg.metaJson,
                 createdAt: assistantMsg.createdAt,
               },
               actionMap
@@ -757,6 +947,7 @@ export const mysqlLingGoStore: LingGoProductionStore = {
           clientRequestId: input.clientRequestId,
           requestFingerprint: input.requestFingerprint,
           userContent: input.userContent,
+          attachments: input.attachments,
           model: input.model,
         });
         const finished = await this.finishChatRun!({
@@ -764,6 +955,10 @@ export const mysqlLingGoStore: LingGoProductionStore = {
           runId: begun.runId,
           status: 'completed',
           assistantContent: input.assistantContent,
+          thinking: input.thinking,
+          functionCalls: input.functionCalls,
+          toolEvents: input.toolEvents,
+          meta: input.meta,
           model: input.model,
           usage: input.usage,
         });
@@ -1091,8 +1286,22 @@ export const mysqlLingGoStore: LingGoProductionStore = {
 
       async getSelfUsage(params): Promise<SelfUsageItem[]> {
         const limit = Math.min(Math.max(params?.limit ?? 50, 1), 200);
+        const startedAtFilter: { gte?: Date; lte?: Date } = {};
+        if (params?.fromDateUtc) {
+          startedAtFilter.gte = new Date(`${params.fromDateUtc}T00:00:00.000Z`);
+        }
+        if (params?.toDateUtc) {
+          startedAtFilter.lte = new Date(`${params.toDateUtc}T23:59:59.999Z`);
+        }
+
         const rows = await prisma.lingGoRun.findMany({
-          where: { scopeId, ownerSub },
+          where: {
+            scopeId,
+            ownerSub,
+            ...(Object.keys(startedAtFilter).length > 0
+              ? { startedAt: startedAtFilter }
+              : {}),
+          },
           orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
           take: limit,
         });
@@ -1100,12 +1309,19 @@ export const mysqlLingGoStore: LingGoProductionStore = {
         return rows.map((r) => {
           const usage = safeParseUsage(r.usageJson);
           const rawUsage = safeParseJsonObject(r.usageJson);
-          const inputTokens = usage?.inputTokens ?? 0;
-          const outputTokens = usage?.outputTokens ?? 0;
-          const totalTokens = usage?.totalTokens ?? inputTokens + outputTokens;
+          const inputTokens = r.inputTokens || usage?.inputTokens || 0;
+          const outputTokens = r.outputTokens || usage?.outputTokens || 0;
+          const totalTokens = r.totalTokens || usage?.totalTokens || inputTokens + outputTokens;
+          const durationMs = r.durationMs || usage?.durationMs || 0;
+          const steps = r.steps || usage?.steps || 1;
           const partial = r.status !== 'completed' || Boolean(usage?.partial);
           const rawCost = rawUsage.estimatedCostUsd;
-          const estimatedCostUsd = typeof rawCost === 'number' ? rawCost : null;
+          const estimatedCostUsd =
+            r.estimatedCostUsd !== null && r.estimatedCostUsd !== undefined
+              ? Number(r.estimatedCostUsd)
+              : typeof rawCost === 'number'
+                ? rawCost
+                : null;
           return {
             runId: r.runId,
             conversationId: r.conversationId,
@@ -1114,6 +1330,9 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             inputTokens,
             outputTokens,
             totalTokens,
+            durationMs,
+            steps,
+            toolCount: typeof rawUsage.toolCount === 'number' ? rawUsage.toolCount : 0,
             estimatedCostUsd,
             partial,
             startedAt: r.startedAt.toISOString(),
@@ -1123,7 +1342,7 @@ export const mysqlLingGoStore: LingGoProductionStore = {
       },
 
       async getWorkspaceUsageSummary(params): Promise<WorkspaceUsageSummaryRow[]> {
-        // 数据库端按 UTC 日期与模型聚合，不返回任何 ownerSub / conversationId / 文本
+        // 数据库端使用索引标量列按 UTC 日期与模型聚合，不返回任何 ownerSub / conversationId / 文本
         const fromDate = params?.fromDateUtc
           ? new Date(`${params.fromDateUtc}T00:00:00.000Z`)
           : new Date(Date.now() - 30 * 86_400_000);
@@ -1140,6 +1359,7 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             inputTokens: bigint | number | string | null;
             outputTokens: bigint | number | string | null;
             totalTokens: bigint | number | string | null;
+            durationMs: bigint | number | string | null;
             estimatedCostUsd: number | string | null;
           }>
         >(Prisma.sql`
@@ -1148,10 +1368,11 @@ export const mysqlLingGoStore: LingGoProductionStore = {
             COALESCE(model, 'unknown') AS model,
             COUNT(*) AS runCount,
             SUM(CASE WHEN status IN ('aborted', 'interrupted', 'failed') THEN 1 ELSE 0 END) AS partialCount,
-            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.inputTokens')), '0') AS UNSIGNED)), 0) AS inputTokens,
-            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.outputTokens')), '0') AS UNSIGNED)), 0) AS outputTokens,
-            COALESCE(SUM(CAST(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.totalTokens')), '0') AS UNSIGNED)), 0) AS totalTokens,
-            SUM(CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(usageJson, '$.estimatedCostUsd')), 'null') AS DECIMAL(12, 6))) AS estimatedCostUsd
+            COALESCE(SUM(inputTokens), 0) AS inputTokens,
+            COALESCE(SUM(outputTokens), 0) AS outputTokens,
+            COALESCE(SUM(totalTokens), 0) AS totalTokens,
+            COALESCE(SUM(durationMs), 0) AS durationMs,
+            SUM(estimatedCostUsd) AS estimatedCostUsd
           FROM LingGoRun
           WHERE scopeId = ${scopeId}
             AND startedAt >= ${fromDate}
@@ -1168,6 +1389,7 @@ export const mysqlLingGoStore: LingGoProductionStore = {
           inputTokens: Number(r.inputTokens ?? 0),
           outputTokens: Number(r.outputTokens ?? 0),
           totalTokens: Number(r.totalTokens ?? 0),
+          durationMs: Number(r.durationMs ?? 0),
           estimatedCostUsd:
             r.estimatedCostUsd === null || r.estimatedCostUsd === undefined
               ? null

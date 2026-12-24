@@ -45,55 +45,80 @@ export function DotTransitionProvider({
 }
 
 /**
- * 客户端数据加载态协调 Hook（对齐 mt.ai 统一 600ms 扫光 + 1:1 骨架屏过渡）：
+ * 客户端数据加载态协调 Hook（防闪烁延迟策略 + 路由过渡衔接）：
  * 1. 若处于外层路由/首屏 600ms 扫光窗口内，直接无缝衔接骨架屏，不重复触发二次扫光；
- * 2. 若在页面内主动发起新一轮加载（如手动刷新、切换站点），同步触发点阵扫光并保证骨架屏展示至少 minInitialMs；
- * 3. 数据在窗口期内返回时，等扫光自然收尾后淡入真实内容；若超过 600ms 仍在加载，骨架屏无缝延续至数据就绪。
+ * 2. 快速响应（< delayShowMs，默认 120ms）直接直出真实内容，消除 600ms 人为阻塞；
+ * 3. 若超过 delayShowMs 仍在加载，才显示骨架屏并至少保持 minInitialMs（默认 220ms）避免闪烁。
  */
 export function useDotMatrixLoadingState(
   rawLoading: boolean,
-  minInitialMs = DOT_TRANSITION_MS,
-  triggerWipe = true
+  minInitialMs = 220,
+  triggerWipe = true,
+  delayShowMs = 120
 ): boolean {
   const isRouteTransitioning = useContext(DotTransitionContext);
-  const loadStartRef = useRef<number>(rawLoading ? Date.now() : 0);
+  const shownAtRef = useRef<number>(
+    rawLoading && (delayShowMs <= 0 || isRouteTransitioning) ? Date.now() : 0
+  );
   const prevRawLoadingRef = useRef<boolean>(rawLoading);
-  const [holdLoading, setHoldLoading] = useState(rawLoading);
+  const [holdLoading, setHoldLoading] = useState<boolean>(
+    rawLoading && (delayShowMs <= 0 || isRouteTransitioning)
+  );
 
   useEffect(() => {
     const wasLoading = prevRawLoadingRef.current;
     prevRawLoadingRef.current = rawLoading;
 
     if (rawLoading) {
-      loadStartRef.current = Date.now();
-      setHoldLoading(true);
-      if (triggerWipe && !wasLoading && !isRouteTransitioning) {
-        triggerDotWipe();
+      if (isRouteTransitioning || delayShowMs <= 0) {
+        if (!shownAtRef.current) shownAtRef.current = Date.now();
+        setHoldLoading(true);
+        if (triggerWipe && !wasLoading && !isRouteTransitioning) {
+          triggerDotWipe();
+        }
+        return;
       }
-      return;
+
+      if (holdLoading) return;
+
+      const delayTimer = window.setTimeout(() => {
+        shownAtRef.current = Date.now();
+        setHoldLoading(true);
+        if (triggerWipe && !isRouteTransitioning) {
+          triggerDotWipe();
+        }
+      }, delayShowMs);
+      return () => window.clearTimeout(delayTimer);
     }
 
-    if (!loadStartRef.current) {
+    if (!shownAtRef.current) {
       setHoldLoading(false);
       return;
     }
 
-    const elapsed = Date.now() - loadStartRef.current;
+    const elapsed = Date.now() - shownAtRef.current;
     const remaining = Math.max(0, minInitialMs - elapsed);
     if (remaining <= 0) {
-      loadStartRef.current = 0;
+      shownAtRef.current = 0;
       setHoldLoading(false);
       return;
     }
 
     const timer = window.setTimeout(() => {
-      loadStartRef.current = 0;
+      shownAtRef.current = 0;
       setHoldLoading(false);
     }, remaining);
     return () => window.clearTimeout(timer);
-  }, [rawLoading, minInitialMs, isRouteTransitioning, triggerWipe]);
+  }, [
+    rawLoading,
+    minInitialMs,
+    isRouteTransitioning,
+    triggerWipe,
+    delayShowMs,
+    holdLoading,
+  ]);
 
-  return rawLoading || holdLoading || isRouteTransitioning;
+  return holdLoading || isRouteTransitioning;
 }
 
 

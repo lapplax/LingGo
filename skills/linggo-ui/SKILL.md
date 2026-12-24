@@ -21,11 +21,20 @@ description: 按 BBGame LingGo UI（源自 bbg-official-2026 的 mt.ai 极简黑
 1. **安装必填依赖**（参考 `<LINGGO_REPO>/package.deps.json` 与 `registry.json`）：
    - `@earendil-works/pi-agent-core`、`@earendil-works/pi-ai`、`@mantine/core`、`@mantine/hooks`、`lucide-react`、`sharp`、`zod`。
 2. **使用统一 CLI 安装 LingGo 核心、UI 底座与起步模板**（自动按拓扑依赖展开并生成 `linggo.lock.json`）：
-   ```bash
-   node <LINGGO_REPO>/scripts/linggo.mjs add core-starter ui-base --target <TARGET_PROJECT>
-   # 若需要通用后台表单控件（src/controls/）：
-   node <LINGGO_REPO>/scripts/linggo.mjs add ui-controls --target <TARGET_PROJECT>
-   ```
+   - **标准宿主（开箱即用，Next.js + LingGoDrawer）**：
+     ```bash
+     node <LINGGO_REPO>/scripts/linggo.mjs add core-starter ui-base --target <TARGET_PROJECT>
+     # 生产多用户模板（含 Prisma v1.8 Prisma-mode 迁移与零测试后门路由）：
+     node <LINGGO_REPO>/scripts/linggo.mjs add production-starter ui-base --target <TARGET_PROJECT>
+     # 若需要通用后台表单控件（src/controls/）：
+     node <LINGGO_REPO>/scripts/linggo.mjs add ui-controls --target <TARGET_PROJECT>
+     ```
+   - **重宿主 / 独立 UI 宿主（定制抽屉、多步骤状态机或自定义路由目录）**：
+     只装零 UI 绑定的服务端/运行时内核与按需官方 Addon，不绑死 `src/components/linggo` 和固定路由文件名；可通过项目根目录可选 `linggo.config.json`（`adapterDir` / `prismaMigrationsDir` / `routeDirs`）告知 `verify --profile production` 扫描路径：
+     ```bash
+     node <LINGGO_REPO>/scripts/linggo.mjs add server addon-pi-runner addon-tool-loopback --target <TARGET_PROJECT>
+     ```
+     宿主可直接组合 `runGuardedChatTurn`、`guardConversationStream`、`composeExecutionMiddlewares`、`createConfirmHandler` 等原语，挂载任意自定义中间件（如归档锁、DeviceGuard）与 `TExtras` / `meta` / `emitEvent` 扩展字段。
    > 兼容说明：旧命令 `scripts/install.mjs <TARGET_PROJECT>` 与 `scripts/sync-ui.mjs init <TARGET_PROJECT>` 仍可用（内部调用同一引擎，分别对应 `--no-lock` 起步模板安装与生成 `linggo-ui.lock.json`）。
 3. **接入根布局与全局样式**：
    - `src/app/globals.css` 必须 `@import "./globals-custom.css";` 与 `@import "../components/linggo/linggo.css";`（引入 `ui-controls` 时补充 `@import "../controls/controls.css";`）。

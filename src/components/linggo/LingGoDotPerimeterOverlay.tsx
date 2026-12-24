@@ -1,12 +1,36 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface PerimeterPt {
   x: number;
   y: number;
   c: number;
   u: number;
+}
+
+type ThemeListener = () => void;
+const themeListeners = new Set<ThemeListener>();
+let sharedThemeObserver: MutationObserver | null = null;
+
+function subscribeDarkTheme(listener: ThemeListener): () => void {
+  themeListeners.add(listener);
+  if (!sharedThemeObserver && typeof document !== 'undefined') {
+    sharedThemeObserver = new MutationObserver(() => {
+      for (const fn of themeListeners) fn();
+    });
+    sharedThemeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-mantine-color-scheme'],
+    });
+  }
+  return () => {
+    themeListeners.delete(listener);
+    if (themeListeners.size === 0 && sharedThemeObserver) {
+      sharedThemeObserver.disconnect();
+      sharedThemeObserver = null;
+    }
+  };
 }
 
 function buildPerimeterPoints(
@@ -124,20 +148,47 @@ export default function LingGoDotPerimeterOverlay({
   tone = 'default',
   barSelector,
 }: DotPerimeterOverlayProps) {
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [canvasMounted, setCanvasMounted] = useState<boolean>(
+    () => !hoverOnly || (!disabled && active)
+  );
   const activeRef = useRef(active);
   const disabledRef = useRef(disabled);
   const glintRef = useRef(glint);
+  const initialHoverRef = useRef(false);
   const kickRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     activeRef.current = active;
     disabledRef.current = disabled;
     glintRef.current = glint;
+    if (!hoverOnly || (!disabled && active)) {
+      setCanvasMounted(true);
+    }
     kickRef.current?.();
-  }, [active, disabled, glint]);
+  }, [active, disabled, glint, hoverOnly]);
+
+  // hoverOnly 且未激活时：零 Canvas / 零 ResizeObserver 常驻，仅在首次 pointerenter 时懒挂载
+  useEffect(() => {
+    if (canvasMounted) return;
+    const host = anchorRef.current?.parentElement;
+    if (!host) return;
+
+    const handleFirstEnter = () => {
+      if (disabledRef.current) return;
+      initialHoverRef.current = true;
+      setCanvasMounted(true);
+    };
+
+    host.addEventListener('pointerenter', handleFirstEnter, { passive: true });
+    return () => {
+      host.removeEventListener('pointerenter', handleFirstEnter);
+    };
+  }, [canvasMounted]);
 
   useEffect(() => {
+    if (!canvasMounted) return;
     const cv = canvasRef.current;
     const host = cv?.parentElement;
     if (!cv || !host) return;
@@ -154,11 +205,14 @@ export default function LingGoDotPerimeterOverlay({
     let dpr = 1;
     let dotScale = 1;
     let pts: PerimeterPt[] = [];
+    let cachedBasePath: Path2D | null = null;
+    let cachedCornerPath: Path2D | null = null;
     let raf = 0;
-    let hovered = false;
-    let visible = !hoverOnly || (!disabledRef.current && activeRef.current);
-    let glintOn = glintRef.current && !disabledRef.current && activeRef.current;
-    let alpha = visible ? 1 : 0;
+    let hovered = initialHoverRef.current;
+    initialHoverRef.current = false;
+    let visible = !hoverOnly || (!disabledRef.current && (hovered || activeRef.current));
+    let glintOn = glintRef.current && !disabledRef.current && (hovered || activeRef.current);
+    let alpha = visible ? (hoverOnly && hovered ? 0.2 : 1) : 0;
     let glow = glintOn ? 1 : 0;
     let t0 = performance.now() - LAP * 0.94;
     let col = getPalette(
@@ -184,36 +238,41 @@ export default function LingGoDotPerimeterOverlay({
       }
 
       ctx.globalAlpha = hoverOnly ? Math.min(1, alpha * 1.25) : 1;
-      ctx.fillStyle = col.side;
-      ctx.beginPath();
-      const lit = new Path2D();
 
-      const edgeR = 0.95 * dotScale;
-      const cornerR = 1.3 * dotScale;
-      const glintBoost = 0.7 * dotScale;
+      const activeGlint = glow > 0.02 && !reduced;
+      if (!activeGlint && cachedBasePath && cachedCornerPath) {
+        ctx.fillStyle = col.side;
+        ctx.fill(cachedBasePath);
+        ctx.fillStyle = col.fg;
+        ctx.fill(cachedCornerPath);
+      } else {
+        const edgeR = 0.95 * dotScale;
+        const cornerR = 1.3 * dotScale;
+        const glintBoost = 0.7 * dotScale;
 
-      for (const p of pts) {
-        let r = p.c ? cornerR : edgeR;
-        let hot = Boolean(p.c);
-        if (glow > 0.02 && !reduced) {
-          const d = (head - p.u + 1) % 1;
-          if (d < GLINT) {
-            const k = (1 - d / GLINT) * glow;
-            r += glintBoost * k;
-            hot = hot || k > 0.25;
+        if (cachedBasePath && cachedCornerPath) {
+          ctx.fillStyle = col.side;
+          ctx.fill(cachedBasePath);
+          ctx.fillStyle = col.fg;
+          ctx.fill(cachedCornerPath);
+
+          const glintLit = new Path2D();
+          let hasGlintDots = false;
+          for (const p of pts) {
+            const d = (head - p.u + 1) % 1;
+            if (d < GLINT) {
+              const k = (1 - d / GLINT) * glow;
+              const r = (p.c ? cornerR : edgeR) + glintBoost * k;
+              glintLit.moveTo(p.x + r, p.y);
+              glintLit.arc(p.x, p.y, r, 0, Math.PI * 2);
+              hasGlintDots = true;
+            }
+          }
+          if (hasGlintDots) {
+            ctx.fill(glintLit);
           }
         }
-        if (hot) {
-          lit.moveTo(p.x + r, p.y);
-          lit.arc(p.x, p.y, r, 0, Math.PI * 2);
-        } else {
-          ctx.moveTo(p.x + r, p.y);
-          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        }
       }
-      ctx.fill();
-      ctx.fillStyle = col.fg;
-      ctx.fill(lit);
 
       if (B > 0) {
         ctx.fillStyle = col.line;
@@ -272,6 +331,23 @@ export default function LingGoDotPerimeterOverlay({
       dotScale = Math.max(0.7, Math.min(1, 0.7 + ((minDim - 28) / 36) * 0.3));
       const effectiveSpacing = minDim < 48 ? Math.max(3.5, spacing * 0.8) : spacing;
       pts = buildPerimeterPoints(W, H, radius, effectiveSpacing);
+
+      const basePath = new Path2D();
+      const cornerPath = new Path2D();
+      const edgeR = 0.95 * dotScale;
+      const cornerR = 1.3 * dotScale;
+      for (const p of pts) {
+        if (p.c) {
+          cornerPath.moveTo(p.x + cornerR, p.y);
+          cornerPath.arc(p.x, p.y, cornerR, 0, Math.PI * 2);
+        } else {
+          basePath.moveTo(p.x + edgeR, p.y);
+          basePath.arc(p.x, p.y, edgeR, 0, Math.PI * 2);
+        }
+      }
+      cachedBasePath = basePath;
+      cachedCornerPath = cornerPath;
+
       col = getPalette(
         document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark',
         tone
@@ -294,16 +370,12 @@ export default function LingGoDotPerimeterOverlay({
     const ro = new ResizeObserver(measure);
     ro.observe(host);
 
-    const mo = new MutationObserver(() => {
+    const unsubscribeTheme = subscribeDarkTheme(() => {
       col = getPalette(
         document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark',
         tone
       );
       if (!raf) draw(performance.now());
-    });
-    mo.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-mantine-color-scheme'],
     });
 
     syncHostAttr(visible);
@@ -315,10 +387,14 @@ export default function LingGoDotPerimeterOverlay({
       host.removeEventListener('pointerenter', onEnter);
       host.removeEventListener('pointerleave', onLeave);
       ro.disconnect();
-      mo.disconnect();
+      unsubscribeTheme();
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, [radius, spacing, hoverOnly, tone, barSelector]);
+  }, [canvasMounted, radius, spacing, hoverOnly, tone, barSelector]);
+
+  if (!canvasMounted) {
+    return <span ref={anchorRef} aria-hidden="true" className="hidden" />;
+  }
 
   return (
     <canvas

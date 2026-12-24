@@ -87,14 +87,31 @@ function makeMinimalNextHost(dir, { withDrawer = true, withDbStore = true } = {}
   }
 }
 
-test('1. 拓扑依赖解析、20 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
+test('1. 拓扑依赖解析、23 个 Item 声明、过滤规则、安全拦截与依赖体检', () => {
   const registry = loadRegistry(realRepoRoot);
   const deps = JSON.parse(readFileSync(join(realRepoRoot, 'package.deps.json'), 'utf8'));
   assert.equal(registry.version, deps.version);
   assert.match(registry.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(Object.keys(registry.items).length, 20);
+  assert.equal(Object.keys(registry.items).length, 23);
 
-  assert.deepEqual(resolveItems(registry, ['core-starter']), ['dot-wipe', 'ui-tokens', 'core', 'core-starter']);
+  assert.deepEqual(resolveItems(registry, ['core-starter']), [
+    'core-runtime',
+    'dot-wipe',
+    'ui-tokens',
+    'core',
+    'core-starter',
+  ]);
+  assert.deepEqual(resolveItems(registry, ['server']), ['core-runtime', 'server']);
+  assert.deepEqual(resolveItems(registry, ['addon-tool-loopback']), [
+    'core-runtime',
+    'server',
+    'addon-tool-loopback',
+  ]);
+  assert.deepEqual(resolveItems(registry, ['addon-pi-runner']), [
+    'core-runtime',
+    'server',
+    'addon-pi-runner',
+  ]);
   assert.deepEqual(resolveItems(registry, ['ui-base']), ['dot-wipe', 'ui-tokens', 'ui-mantine', 'ui-base']);
   assert.deepEqual(resolveItems(registry, ['addon-doc-parser']), ['addon-doc-parser']);
   assert.deepEqual(resolveItems(registry, ['route-dot-wipe-nextjs']), [
@@ -105,7 +122,7 @@ test('1. 拓扑依赖解析、20 个 Item 声明、过滤规则、安全拦截�
   const listRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['list', '--json']);
   assert.equal(listRes.status, 0);
   const parsedList = JSON.parse(listRes.stdout);
-  assert.equal(Object.keys(parsedList.items).length, 20);
+  assert.equal(Object.keys(parsedList.items).length, 23);
 
   // Verify symlink blocking and ignored files (.DS_Store / __pycache__ / *.pyc)
   const mockRepo = createIsolatedRepo();
@@ -603,15 +620,17 @@ test('6. push-back 与 sync-from-host.mjs 唯一源回流防重复文件复活',
   }
 });
 
-test('零框架解耦边界：ui-tokens、core 与全部 8 个 addon 均不依赖 @mantine/*', () => {
+test('零框架解耦边界：ui-tokens、core-runtime、core、server 与全部 addon 均不依赖 @mantine/*', () => {
   const reg = JSON.parse(readFileSync(join(realRepoRoot, 'registry.json'), 'utf8'));
   const zeroMantineIds = [
     'dot-wipe',
     'ui-tokens',
+    'core-runtime',
     'core',
+    'server',
     ...Object.keys(reg.items).filter((id) => id.startsWith('addon-')),
   ];
-  assert.ok(zeroMantineIds.length >= 11, '应至少覆盖 dot-wipe + ui-tokens + core + 8 个 addon');
+  assert.ok(zeroMantineIds.length >= 15, '应至少覆盖 dot-wipe + ui-tokens + core-runtime + core + server + 10 个 addon');
 
   const scanFile = (absPath, relLabel) => {
     if (!/\.(ts|tsx|js|jsx|mjs)$/.test(absPath)) return;
@@ -669,6 +688,177 @@ test('10. v1.7 生产版 server + production-starter 安装、与 core-starter �
     const verifyBad = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['verify', '--target', host, '--profile', 'production']);
     assert.notEqual(verifyBad.status, 0, '检测到 allowUnauthenticated 时 production 校验必须失败');
     assert.match(verifyBad.stderr + verifyBad.stdout, /allowUnauthenticated/);
+  } finally {
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('11. v1.8 UI/Server 解耦与纯无头 server + 官方插件安装验证', () => {
+  const mockRepo = createIsolatedRepo();
+  const hostDirtyUi = makeTempDir('linggo-v18-ui-dirty-');
+  const hostHeadless = makeTempDir('linggo-v18-headless-');
+  try {
+    makeMinimalNextHost(hostDirtyUi, { withDrawer: true, withDbStore: true });
+    const addBoth = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'core', 'server', '--target', hostDirtyUi],
+      mockRepo
+    );
+    assert.equal(addBoth.status, 0, addBoth.stderr);
+
+    // Modify UI file to simulate host-side UI customization, then sync ONLY server
+    const drawerPath = join(hostDirtyUi, 'src/components/linggo/LingGoDrawer.tsx');
+    writeFileSync(drawerPath, readFileSync(drawerPath, 'utf8') + '\n// host custom drawer\n', 'utf8');
+
+    const syncServerOnly = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['sync', '--target', hostDirtyUi, '--items', 'server'],
+      mockRepo
+    );
+    assert.equal(syncServerOnly.status, 0, `sync --items server 不应被脏 UI 阻断: ${syncServerOnly.stderr}`);
+    assert.equal(readFileSync(drawerPath, 'utf8').includes('// host custom drawer'), true);
+
+    // Fresh headless host: install server + addon-tool-loopback + addon-pi-runner without UI
+    const addHeadless = runNode(
+      join(mockRepo, 'scripts/linggo.mjs'),
+      ['add', 'server', 'addon-tool-loopback', 'addon-pi-runner', '--target', hostHeadless],
+      mockRepo
+    );
+    assert.equal(addHeadless.status, 0, addHeadless.stderr);
+    assert.equal(existsSync(join(hostHeadless, 'src/lib/linggo-server/index.ts')), true);
+    assert.equal(existsSync(join(hostHeadless, 'src/lib/linggo-server/addons/tool-loopback.ts')), true);
+    assert.equal(existsSync(join(hostHeadless, 'src/lib/linggo-server/addons/pi-runner.ts')), true);
+    assert.equal(existsSync(join(hostHeadless, 'src/components/linggo')), false, '纯无头安装不得落盘抽屉 UI');
+  } finally {
+    rmSync(mockRepo, { recursive: true, force: true });
+    rmSync(hostDirtyUi, { recursive: true, force: true });
+    rmSync(hostHeadless, { recursive: true, force: true });
+  }
+});
+
+test('12. v1.8 自定义宿主路径 linggo.config.json + verify --profile production', () => {
+  const host = makeTempDir('linggo-v18-custom-prod-');
+  try {
+    const addServer = runNode(
+      join(realRepoRoot, 'scripts/linggo.mjs'),
+      ['add', 'server', '--target', host]
+    );
+    assert.equal(addServer.status, 0, addServer.stderr);
+
+    // Write custom linggo.config.json without creating default src/app/api/linggo/* routes
+    writeFileSync(
+      join(host, 'linggo.config.json'),
+      JSON.stringify(
+        {
+          routeDirs: ['src/custom-api'],
+          adapterDir: 'src/custom-adapter',
+          prismaMigrationsDir: 'db/migrations',
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+
+    mkdirSync(join(host, 'src/custom-api'), { recursive: true });
+    mkdirSync(join(host, 'src/custom-adapter'), { recursive: true });
+    mkdirSync(join(host, 'db/migrations/20261224000000_v18'), { recursive: true });
+
+    writeFileSync(
+      join(host, 'src/custom-api/route.ts'),
+      'export async function POST() { return Response.json({ ok: true }); }\n',
+      'utf8'
+    );
+    writeFileSync(
+      join(host, 'src/custom-adapter/store.ts'),
+      'export const store = {};\n',
+      'utf8'
+    );
+    writeFileSync(
+      join(host, 'db/migrations/20261224000000_v18/migration.sql'),
+      'CREATE TABLE x (k VARCHAR(191) COLLATE utf8mb4_bin, activeBizOpKey VARCHAR(255));\n',
+      'utf8'
+    );
+
+    const verifyOk = runNode(
+      join(realRepoRoot, 'scripts/linggo.mjs'),
+      ['verify', '--target', host, '--profile', 'production']
+    );
+    assert.equal(verifyOk.status, 0, verifyOk.stdout + verifyOk.stderr);
+
+    // Inject unguarded LINGGO_ENABLE_TEST_AUTH into custom route and verify it fails production check
+    writeFileSync(
+      join(host, 'src/custom-api/route.ts'),
+      'export async function POST() { if (process.env.LINGGO_ENABLE_TEST_AUTH === "1") return Response.json({ bypass: true }); return Response.json({ ok: true }); }\n',
+      'utf8'
+    );
+    const verifyBad = runNode(
+      join(realRepoRoot, 'scripts/linggo.mjs'),
+      ['verify', '--target', host, '--profile', 'production']
+    );
+    assert.notEqual(verifyBad.status, 0, '自定义路径注入 LINGGO_ENABLE_TEST_AUTH 后必须失败');
+    assert.match(verifyBad.stderr + verifyBad.stdout, /测试鉴权开关/);
+  } finally {
+    rmSync(host, { recursive: true, force: true });
+  }
+});
+
+test('13. linggo init 自动探测目录生成 linggo.config.json 与 add 安装后指引输出', () => {
+  const host = makeTempDir('linggo-v18-init-');
+  try {
+    mkdirSync(join(host, 'lib/linggo-adapter'), { recursive: true });
+    mkdirSync(join(host, 'src/server/routes'), { recursive: true });
+    mkdirSync(join(host, 'db/migrations'), { recursive: true });
+    writeFileSync(join(host, 'src/server/routes/linggo-chat.ts'), 'export {};\n', 'utf8');
+
+    // dry-run 不写入磁盘
+    const dryRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), [
+      'init',
+      '--target',
+      host,
+      '--dry-run',
+    ]);
+    assert.equal(dryRes.status, 0, dryRes.stderr);
+    assert.equal(existsSync(join(host, 'linggo.config.json')), false);
+    assert.match(dryRes.stdout, /"src\/server\/routes"/);
+
+    // 真实 init 并检测目录
+    const initRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), [
+      'init',
+      '--target',
+      host,
+      '--profile',
+      'headless',
+    ]);
+    assert.equal(initRes.status, 0, initRes.stderr);
+    const cfg = JSON.parse(readFileSync(join(host, 'linggo.config.json'), 'utf8'));
+    assert.equal(cfg.mode, 'headless');
+    assert.equal(cfg.adapterDir, 'lib/linggo-adapter');
+    assert.deepEqual(cfg.routeDirs, ['src/server/routes']);
+    assert.equal(cfg.prismaMigrationsDir, 'db/migrations');
+
+    // 已存在时无 --force 必须拦停，加 --force 允许覆盖
+    const dupRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), ['init', '--target', host]);
+    assert.notEqual(dupRes.status, 0);
+    const forceRes = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), [
+      'init',
+      '--target',
+      host,
+      '--force',
+    ]);
+    assert.equal(forceRes.status, 0, forceRes.stderr);
+
+    // add server 必须在终端输出下一步指引（来自 registry.json 的 docs 字段）
+    const addServer = runNode(join(realRepoRoot, 'scripts/linggo.mjs'), [
+      'add',
+      'server',
+      '--target',
+      host,
+    ]);
+    assert.equal(addServer.status, 0, addServer.stderr);
+    assert.match(addServer.stdout, /下一步指引：/);
+    assert.match(addServer.stdout, /\[server\]/);
+    assert.match(addServer.stdout, /verify --target/);
   } finally {
     rmSync(host, { recursive: true, force: true });
   }

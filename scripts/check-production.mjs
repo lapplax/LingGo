@@ -730,6 +730,10 @@ async function main() {
       body: JSON.stringify({ messageId: firstUserMsg.id }),
     });
     assert.equal(rewindRes.status, 200);
+    const orphanActionsAfterRewind = await prisma.lingGoPendingAction.count({
+      where: { conversationId: p2ConvId },
+    });
+    assert.equal(orphanActionsAfterRewind, 0, 'relationMode="prisma" 下 /rewind 必须清理已撤回消息关联的 PendingAction 孤儿记录');
 
     const delConvRes = await fetch(`${baseUrl}/api/linggo/conversations/${p2ConvId}?scopeId=tg`, {
       method: 'DELETE',

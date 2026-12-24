@@ -20,7 +20,40 @@ export interface StoredAgentMessageRow {
   functionCallsJson: string | null;
   toolEventsJson: string | null;
   attachmentsJson: string | null;
+  thinking?: string | null;
+  runStatsJson?: string | null;
+  metaJson?: string | null;
   createdAt: Date;
+}
+
+function safeParseJsonObject(raw: string | null | undefined): Record<string, unknown> | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function safeParseRunStats(raw: string | null | undefined): AgentRunStats | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof (parsed as Record<string, unknown>).model === 'string' &&
+      typeof (parsed as Record<string, unknown>).durationMs === 'number'
+    ) {
+      return parsed as AgentRunStats;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function safeParseJsonArray<T>(raw: string | null | undefined): T[] {
@@ -264,7 +297,13 @@ export function toAgentMessageView<TDiffLine = unknown>(
 ): AgentMessageView<TDiffLine> {
   const role: AgentMessageView['role'] =
     row.role === 'user' || row.role === 'tool' ? row.role : 'assistant';
-  const { toolEvents, runStats, thinking } = parseToolEventsAndRunStats(row.toolEventsJson);
+  const parsedToolMeta = parseToolEventsAndRunStats(row.toolEventsJson);
+  const thinking =
+    typeof row.thinking === 'string' && row.thinking.trim()
+      ? row.thinking.trim()
+      : parsedToolMeta.thinking;
+  const runStats = safeParseRunStats(row.runStatsJson) ?? parsedToolMeta.runStats;
+  const meta = safeParseJsonObject(row.metaJson);
 
   return {
     id: row.id,
@@ -272,11 +311,12 @@ export function toAgentMessageView<TDiffLine = unknown>(
     role,
     content: row.content,
     callId: row.callId,
-    toolEvents,
+    toolEvents: parsedToolMeta.toolEvents,
     attachments: safeParseJsonArray<AgentAttachment>(row.attachmentsJson),
     pendingActions: pendingActionsByMessageId.get(row.id) ?? [],
     ...(thinking ? { thinking } : {}),
     ...(runStats ? { runStats } : {}),
+    ...(meta ? { meta } : {}),
     createdAt: row.createdAt.toISOString(),
   };
 }
