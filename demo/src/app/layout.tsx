@@ -17,8 +17,13 @@ export default function RootLayout({
     <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <ColorSchemeScript defaultColorScheme="light" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=new URLSearchParams(window.location.search).get('doc');if(d){document.documentElement.setAttribute('data-linggo-initial-doc',d);}}catch(e){}})();`,
+          }}
+        />
       </head>
-      <body className="bbg-admin-body antialiased">
+      <body className="bbg-admin-body antialiased" suppressHydrationWarning>
         <AdminThemeProvider>
           {children}
         </AdminThemeProvider>

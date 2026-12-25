@@ -541,9 +541,12 @@ export function buildDisplayMessageGroups(
   const isCollapsibleStep = (idx: number): boolean => {
     const m = messages[idx];
     if (!m || m.role !== 'assistant') return false;
-    if (m.pendingActions.length > 0 || m.attachments.length > 0) return false;
-    const hasNoVisibleReply = !m.content.trim();
-    if (m.toolEvents.length === 0 && !hasNoVisibleReply) return false;
+    const pendingActions = Array.isArray(m.pendingActions) ? m.pendingActions : [];
+    const attachments = Array.isArray(m.attachments) ? m.attachments : [];
+    const toolEvents = Array.isArray(m.toolEvents) ? m.toolEvents : [];
+    if (pendingActions.length > 0 || attachments.length > 0) return false;
+    const hasNoVisibleReply = !(m.content ?? '').trim();
+    if (toolEvents.length === 0 && !hasNoVisibleReply) return false;
     const next = messages[idx + 1];
     const followedByAssistant = Boolean(next && next.role === 'assistant');
     return followedByAssistant || isStreaming || hasNoVisibleReply;
@@ -580,8 +583,10 @@ export function CollapsedProcessGroup({
   const mergedPending: AgentPendingActionView[] = [];
 
   for (const step of steps) {
-    if (step.pendingActions.length > 0) {
-      mergedPending.push(...step.pendingActions);
+    const stepPending = Array.isArray(step.pendingActions) ? step.pendingActions : [];
+    const stepTools = Array.isArray(step.toolEvents) ? step.toolEvents : [];
+    if (stepPending.length > 0) {
+      mergedPending.push(...stepPending);
     }
     const thought = (step.thinking || step.content || '').trim();
     if (thought) {
@@ -591,15 +596,15 @@ export function CollapsedProcessGroup({
         content: thought,
       });
     }
-    if (step.toolEvents.length > 0) {
+    if (stepTools.length > 0) {
       const lastEntry = entries[entries.length - 1];
       if (lastEntry && lastEntry.kind === 'tools') {
-        lastEntry.events = [...lastEntry.events, ...step.toolEvents];
+        lastEntry.events = [...lastEntry.events, ...stepTools];
       } else {
         entries.push({
           kind: 'tools',
           id: `hist_tools_${step.id}`,
-          events: [...step.toolEvents],
+          events: [...stepTools],
         });
       }
     }

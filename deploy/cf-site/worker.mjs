@@ -81,6 +81,10 @@ const demoState = {
           conversationId: 1,
           role: 'user',
           content: '介绍一下 LingGo 的受控升级和核心能力',
+          thinking: null,
+          attachments: [],
+          toolEvents: [],
+          pendingActions: [],
           createdAt: '2026-12-25T02:00:00.000Z',
         },
         {
@@ -89,6 +93,10 @@ const demoState = {
           role: 'assistant',
           content:
             '这是 LingGo v1.8 线上公开交互展厅。\n\n- 跨框架视觉令牌与点阵动效：`ui-tokens`、`dot-wipe`\n- 零依赖 AI 助手抽屉与生产后端：`core`、`server`、`addon-tool-loopback`\n- 在线 AI 索引：`https://linggo.lapplax.com/llms.txt`\n\n> 在线上公开演示站中，为防止多访客互相覆盖或泄露密钥，模型对话接口默认运行在**演示沙箱模式**（不会持久化您的 API Key）。克隆项目到本地 `demo/` 后即可填写真实 `/v1/responses` Key 运行完整 Agent 工具流。',
+          thinking: null,
+          attachments: [],
+          toolEvents: [],
+          pendingActions: [],
           createdAt: '2026-12-25T02:00:05.000Z',
           runStats: {
             model: 'linggo-showcase-sandbox',
@@ -742,7 +750,10 @@ async function handleApiRequest(request, env) {
       conversationId: convId,
       role: 'user',
       content: message,
-      attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
+      thinking: null,
+      attachments: Array.isArray(body.attachments) ? body.attachments : [],
+      toolEvents: [],
+      pendingActions: [],
       createdAt: now,
     };
     convMsgs.push(userMsg);
@@ -799,8 +810,10 @@ async function handleApiRequest(request, env) {
       conversationId: convId,
       role: 'assistant',
       content: replyText,
+      thinking: null,
+      attachments: [],
       toolEvents,
-      pendingActions: pendingAction ? [pendingAction] : undefined,
+      pendingActions: pendingAction ? [pendingAction] : [],
       createdAt: new Date().toISOString(),
       runStats: {
         model: 'linggo-showcase-sandbox',
@@ -957,6 +970,20 @@ export default {
     }
 
     // Serve the full Showcase Next.js static site (`/` + `/_next/*` + `/uploads/demo-samples/*`)
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    const contentType = assetRes.headers.get('content-type') || '';
+    if (contentType.includes('text/html')) {
+      const headers = new Headers(assetRes.headers);
+      headers.set('cache-control', 'no-cache, no-store, must-revalidate');
+      headers.set('cdn-cache-control', 'no-store');
+      headers.set('pragma', 'no-cache');
+      headers.set('expires', '0');
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers,
+      });
+    }
+    return assetRes;
   },
 };

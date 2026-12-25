@@ -454,11 +454,14 @@ const LingGoHistoryMessagesList = React.memo(function LingGoHistoryMessagesList(
         const { msg, originalIndex: msgIdx } = item;
         const isUser = msg.role === 'user';
         const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
+        const msgAttachments = Array.isArray(msg.attachments) ? msg.attachments : [];
+        const msgToolEvents = Array.isArray(msg.toolEvents) ? msg.toolEvents : [];
+        const msgPendingActions = Array.isArray(msg.pendingActions) ? msg.pendingActions : [];
         const parsedAssistant = isUser
           ? null
           : extractQuickActions(msg.content || '');
-        const userDisplayText = isUser ? stripUserContent(msg.content) : '';
-        const imageAttachmentsCount = msg.attachments.filter(
+        const userDisplayText = isUser ? stripUserContent(msg.content || '') : '';
+        const imageAttachmentsCount = msgAttachments.filter(
           (att) =>
             att.kind !== 'font' &&
             !isDocumentAttachment(att) &&
@@ -466,13 +469,13 @@ const LingGoHistoryMessagesList = React.memo(function LingGoHistoryMessagesList(
         ).length;
 
         const renderAttachmentChips = (alignRight: boolean) =>
-          msg.attachments.length > 0 ? (
+          msgAttachments.length > 0 ? (
             <div
               className={`flex flex-wrap gap-2 ${
                 alignRight ? 'max-w-[88%] justify-end' : 'mb-2 justify-start'
               }`}
             >
-              {msg.attachments.map((att, idx) =>
+              {msgAttachments.map((att, idx) =>
                 att.kind === 'font' ? (
                   <span
                     key={`${att.filename}-${idx}`}
@@ -665,24 +668,24 @@ const LingGoHistoryMessagesList = React.memo(function LingGoHistoryMessagesList(
                       id: `msg_think_${msg.id}`,
                       content: msg.thinking,
                     },
-                    ...(msg.toolEvents.length > 0
+                    ...(msgToolEvents.length > 0
                       ? [
                           {
                             kind: 'tools' as const,
                             id: `msg_tools_${msg.id}`,
-                            events: msg.toolEvents,
+                            events: msgToolEvents,
                           },
                         ]
                       : []),
                   ]}
-                  pendingActions={msg.pendingActions}
+                  pendingActions={msgPendingActions}
                   isStreaming={false}
                   theme={theme}
                 />
               ) : (
                 <ToolEventsBlock
-                  events={msg.toolEvents}
-                  pendingActions={msg.pendingActions}
+                  events={msgToolEvents}
+                  pendingActions={msgPendingActions}
                   theme={theme}
                 />
               )}
@@ -713,13 +716,13 @@ const LingGoHistoryMessagesList = React.memo(function LingGoHistoryMessagesList(
                       gIdx === grouped.length - 1 &&
                       !truncatedInfo.body.trim() &&
                       !truncatedInfo.noticeText &&
-                      msg.pendingActions.length === 0 &&
-                      msg.attachments.length === 0 &&
+                      msgPendingActions.length === 0 &&
+                      msgAttachments.length === 0 &&
                       (!parsedAssistant || parsedAssistant.actions.length === 0) && (
                         <div className="mt-2.5 rounded-xl border border-amber-300/80 bg-amber-50/75 p-2.5 text-xs dark:border-amber-500/35 dark:bg-amber-950/30">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900 dark:text-amber-200">
                             <span>
-                              {msg.toolEvents.some((ev) => ev.writtenToDraft)
+                              {msgToolEvents.some((ev) => ev.writtenToDraft)
                                 ? '上一轮执行在中途中断（部分修改已写入草稿），尚未输出最终总结。'
                                 : '上一轮执行在中途中断，尚未输出最终回复。'}
                             </span>

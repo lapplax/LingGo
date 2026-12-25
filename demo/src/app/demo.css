@@ -90,7 +90,29 @@ html {
   background: transparent;
   border: 0;
   cursor: pointer;
+  white-space: nowrap;
   transition: color 140ms ease, background-color 140ms ease;
+}
+
+.docs-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--bbg-border, rgba(23, 23, 22, 0.14));
+  background: var(--bbg-surface, transparent);
+  color: var(--bbg-text-muted, #575752);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.docs-icon-link:hover {
+  color: var(--bbg-text, #171716);
+  background: var(--bbg-surface-hover, rgba(23, 23, 22, 0.06));
+  border-color: var(--bbg-border-strong, rgba(23, 23, 22, 0.28));
 }
 
 .docs-top-link:hover {
@@ -104,6 +126,11 @@ html {
 }
 
 /* ===== 官网首页（Landing） ===== */
+/* 直达 /?doc=... 刷新时在首帧隐藏预渲染的首页主体，避免先闪首页再切文档 */
+:root[data-linggo-initial-doc] .landing-container {
+  display: none !important;
+}
+
 .landing-container {
   max-width: 1120px;
   margin: 0 auto;

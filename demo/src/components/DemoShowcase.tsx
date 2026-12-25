@@ -274,6 +274,7 @@ const DOC_PAGES: DocPageMeta[] = [
 ];
 
 const OPEN_LINGGO_EVENT = 'linggo-showcase:open';
+const GITHUB_REPO_URL = 'https://github.com/lapplax/LingGo';
 
 const CODE_SNIPPETS = {
   theme: `/* 任意框架只需引入框架无关令牌层，并同步 html 属性 */
@@ -381,7 +382,6 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
   const [activeDoc, setActiveDoc] = useState<DocId>(validInitialDoc ?? 'getting-started');
   const [landingTab, setLandingTab] = useState<LandingTab>('cards');
 
-  const [bootKey, setBootKey] = useState<number>(0);
   const [skeletonLoading, setSkeletonLoading] = useState(false);
   const [perimeterActive, setPerimeterActive] = useState(true);
   const [switchChecked, setSwitchChecked] = useState(true);
@@ -394,17 +394,20 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
   const [status, setStatus] = useState<DemoStatusResponse | null>(null);
   const [savingNote, setSavingNote] = useState(false);
 
-  useEffect(() => {
-    const t = window.setTimeout(() => setBootKey(1), 40);
-    return () => window.clearTimeout(t);
-  }, []);
-
   const loadStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/demo/status', { cache: 'no-store' });
       if (res.ok) {
-        const data = (await res.json()) as DemoStatusResponse;
-        setStatus(data);
+        const data = (await res.json()) as Partial<DemoStatusResponse>;
+        if (data && data.ok) {
+          setStatus({
+            ok: true,
+            storage: typeof data.storage === 'string' ? data.storage : '',
+            conversationCount: typeof data.conversationCount === 'number' ? data.conversationCount : 0,
+            notes: Array.isArray(data.notes) ? data.notes : [],
+            tools: Array.isArray(data.tools) ? data.tools : [],
+          });
+        }
       }
     } catch {
       // ignore transient network errors
@@ -422,7 +425,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `展厅演示备忘 #${(status?.notes.length ?? 0) + 1}`,
+          title: `展厅演示备忘 #${(status?.notes?.length ?? 0) + 1}`,
           content: `由交互演示区写入（${new Date().toLocaleTimeString('zh-CN')}）`,
         }),
       });
@@ -439,10 +442,21 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
   const getScrollStorageKey = useCallback((urlKey: string) => `linggo_demo_scroll_v1:${urlKey}`, []);
 
   const openLanding = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      document.documentElement.removeAttribute('data-linggo-initial-doc');
+    }
     setViewMode('landing');
     if (typeof window !== 'undefined') {
       if (window.location.search) {
-        window.history.pushState({ doc: null }, '', '/');
+        try {
+          const prevState =
+            window.history.state && typeof window.history.state === 'object'
+              ? (window.history.state as Record<string, unknown>)
+              : {};
+          window.history.pushState({ ...prevState, doc: null }, '', '/');
+        } catch {
+          // ignore history errors
+        }
       }
       try {
         window.sessionStorage.setItem(getScrollStorageKey('/'), '0');
@@ -459,7 +473,15 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
     if (typeof window !== 'undefined') {
       const nextUrl = `/?doc=${encodeURIComponent(id)}`;
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-        window.history.pushState({ doc: id }, '', nextUrl);
+        try {
+          const prevState =
+            window.history.state && typeof window.history.state === 'object'
+              ? (window.history.state as Record<string, unknown>)
+              : {};
+          window.history.pushState({ ...prevState, doc: id }, '', nextUrl);
+        } catch {
+          // ignore history errors
+        }
       }
       try {
         window.sessionStorage.setItem(getScrollStorageKey(nextUrl), '0');
@@ -486,6 +508,15 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
     window.addEventListener('popstate', syncFromLocation);
     return () => window.removeEventListener('popstate', syncFromLocation);
   }, [validInitialDoc]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const docParam = new URLSearchParams(window.location.search).get('doc');
+    const wantsDoc = Boolean(docParam && VALID_DOC_IDS.has(docParam));
+    if ((wantsDoc && viewMode === 'docs') || (!wantsDoc && viewMode === 'landing')) {
+      document.documentElement.removeAttribute('data-linggo-initial-doc');
+    }
+  }, [viewMode, activeDoc]);
 
   // 刷新页面时恢复当前路由的滚动位置，并持续记录当前页面的滚动高度
   useEffect(() => {
@@ -726,6 +757,25 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
           <Group gap="xs" wrap="nowrap">
             <AdminThemeToggle />
+            <Tooltip label="GitHub 仓库" withArrow>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="docs-icon-link"
+                aria-label="访问 LingGo GitHub 仓库"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 0.5C5.648 0.5 0.5 5.648 0.5 12c0 5.084 3.292 9.395 7.865 10.918 0.575 0.106 0.785-0.25 0.785-0.555 0-0.274-0.01-1.001-0.016-1.965-3.199 0.695-3.874-1.542-3.874-1.542-0.523-1.329-1.277-1.683-1.277-1.683-1.044-0.714 0.079-0.7 0.079-0.7 1.155 0.081 1.762 1.186 1.762 1.186 1.026 1.758 2.692 1.25 3.348 0.956 0.104-0.743 0.402-1.25 0.731-1.538-2.554-0.291-5.239-1.277-5.239-5.683 0-1.255 0.449-2.281 1.185-3.085-0.119-0.29-0.514-1.46 0.112-3.044 0 0 0.966-0.309 3.164 1.179a10.99 10.99 0 0 1 2.881-0.388c0.978 0.004 1.963 0.132 2.883 0.388 2.196-1.488 3.16-1.179 3.16-1.179 0.628 1.584 0.233 2.754 0.114 3.044 0.738 0.804 1.183 1.83 1.183 3.085 0 4.417-2.689 5.389-5.252 5.674 0.413 0.356 0.781 1.058 0.781 2.133 0 1.541-0.014 2.783-0.014 3.161 0 0.308 0.207 0.667 0.791 0.554C20.213 21.391 23.5 17.082 23.5 12 23.5 5.648 18.352 0.5 12 0.5Z" />
+                </svg>
+              </a>
+            </Tooltip>
             <Button
               size="xs"
               variant="default"
@@ -929,7 +979,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                       <Group gap="xs">
                         <Badge color="teal" variant="light" size="xs">零 Mantine 依赖</Badge>
                         <Badge color="gray" variant="light" size="xs">
-                          已落库会话 {status?.conversationCount ?? 0} · 工具 {status?.tools.length ?? 0}
+                          已落库会话 {status?.conversationCount ?? 0} · 工具 {status?.tools?.length ?? 0}
                         </Badge>
                       </Group>
                       <Text fw={600} size="md">
@@ -1092,7 +1142,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
               </header>
 
               <LingGoDotTransitionShell
-                transitionKey={`${bootKey}:${activeDoc}:${skeletonLoading ? 'on' : 'off'}`}
+                transitionKey={`${activeDoc}:${skeletonLoading ? 'on' : 'off'}`}
                 durationMs={800}
                 syncLabel="正在同步文档内容…"
                 showSyncPill
@@ -1811,7 +1861,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
                           <Text size="xs" c="dimmed">
                             当前已落库会话数：{status?.conversationCount ?? 0} · 备忘数：
-                            {status?.notes.length ?? 0}（刷新页面不丢失；高危清空操作走原子认领防并发重复执行）。
+                            {status?.notes?.length ?? 0}（刷新页面不丢失；高危清空操作走原子认领防并发重复执行）。
                           </Text>
                         </Stack>
                       </DocPreview>
@@ -1832,7 +1882,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                           }}
                         >
                           <Text fw={600} size="sm" mb="sm">
-                            已注册 Agent 工具（{status?.tools.length ?? 0}）
+                            已注册 Agent 工具（{status?.tools?.length ?? 0}）
                           </Text>
                           <Stack gap="xs">
                             {(status?.tools ?? []).map((t) => (
@@ -1868,9 +1918,9 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                           }}
                         >
                           <Text fw={600} size="sm" mb="sm">
-                            演示备忘记录（{status?.notes.length ?? 0}）
+                            演示备忘记录（{status?.notes?.length ?? 0}）
                           </Text>
-                          {(status?.notes.length ?? 0) === 0 ? (
+                          {(status?.notes?.length ?? 0) === 0 ? (
                             <Text size="xs" c="dimmed">
                               暂无记录，点击上方「写入一条测试备忘」或在 AI 抽屉中让助手创建。
                             </Text>

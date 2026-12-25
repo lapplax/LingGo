@@ -767,6 +767,8 @@ export interface LingGoDotTransitionShellProps {
   transitionKey: string;
   /** 过渡时长（ms），默认 600 与六边形点阵扫光同步 */
   durationMs?: number;
+  /** 首次挂载时是否自动播放一次过渡动画（默认 true；静态页刷新直达子页面时可设为 false 避免闪烁） */
+  animateOnMount?: boolean;
   /** 右下角同步胶囊标签 */
   syncLabel?: string;
   /** 是否显示右下角同步胶囊 */
@@ -793,6 +795,7 @@ export interface LingGoDotTransitionShellProps {
 export function LingGoDotTransitionShell({
   transitionKey,
   durationMs = DOT_TRANSITION_MS,
+  animateOnMount = true,
   syncLabel = 'SYNC',
   showSyncPill = true,
   enableWipe = true,
@@ -811,14 +814,16 @@ export function LingGoDotTransitionShell({
   useEffect(() => {
     if (prevKeyRef.current === null) {
       prevKeyRef.current = transitionKey;
-      setSeq(1);
+      if (animateOnMount) {
+        setSeq(1);
+      }
       return;
     }
     if (prevKeyRef.current !== transitionKey) {
       prevKeyRef.current = transitionKey;
       setSeq((n) => n + 1);
     }
-  }, [transitionKey]);
+  }, [transitionKey, animateOnMount]);
 
   useEffect(() => {
     const onManual = () => setSeq((n) => n + 1);

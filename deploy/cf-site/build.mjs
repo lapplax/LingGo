@@ -286,8 +286,24 @@ export default nextConfig;
 
     rmSync(distDir, { recursive: true, force: true });
     cpSync(outDir, distDir, { recursive: true });
+    writeFileSync(
+      path.join(distDir, '_headers'),
+      `/
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-store
+  Pragma: no-cache
+  Expires: 0
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-store
+  Pragma: no-cache
+  Expires: 0
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+`,
+      'utf8'
+    );
 
-    // Remove Next-generated _next static bloat? Keep everything under dist/ intact.
     console.log(`✓ Static site built into ${distDir}`);
   } finally {
     rmSync(stagingRoot, { recursive: true, force: true });
