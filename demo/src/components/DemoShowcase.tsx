@@ -99,8 +99,8 @@ interface DocPageMeta {
   lead: string;
   badge?: string;
   framework: 'agnostic' | 'mantine';
-  cliLabel: string;
-  cliCommand: string;
+  moduleTag: string;
+  agentPrompt: string;
   toc: TocItem[];
 }
 
@@ -118,14 +118,14 @@ const DOC_PAGES: DocPageMeta[] = [
     groupLabel: '开始使用',
     title: '快速开始',
     navLabel: '快速开始',
-    lead: '按需拉取跨框架视觉令牌、零依赖 Agent 套件或 Mantine 表单适配层，通过统一源码分发脚本保持多项目一致性。',
+    lead: '把下面的简短提示词发给你的 AI Agent，它会自动识别你的项目框架并完成对应模块接入与校验，你无需了解底层命令行和路径细节。',
     framework: 'agnostic',
-    cliLabel: 'registry',
-    cliCommand: 'node scripts/linggo.mjs list',
+    moduleTag: '快速接入',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入合适的 LingGo 模块并完成校验。',
     toc: [
       { id: 'architecture', label: '三层架构与框架边界' },
-      { id: 'install', label: '按场景安装命令' },
-      { id: 'cli', label: 'CLI 常用子命令' },
+      { id: 'install', label: '按场景发给 AI' },
+      { id: 'workflow', label: '后续升级与维护（交给 AI）' },
     ],
   },
   {
@@ -134,13 +134,13 @@ const DOC_PAGES: DocPageMeta[] = [
     groupLabel: '开始使用',
     title: 'MCP 接入（AI Agent）',
     navLabel: 'MCP 接入',
-    lead: '零外部依赖的标准 stdio MCP 服务。配置后，Cursor / Claude Code / Codex 可直接按需查清单、读源码、预演依赖、安装模块并自动校验。',
+    lead: '复制上方一句话发给 Cursor / Claude Code / Codex，Agent 会自动为你配好 LingGo MCP 服务并验证可用；配置完成后可直接查清单、读源码、安装与校验模块。',
     badge: '6 工具',
     framework: 'agnostic',
-    cliLabel: 'mcp',
-    cliCommand: 'node /path/to/linggo/scripts/linggo-mcp.mjs',
+    moduleTag: 'MCP',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮我为当前客户端配置好 LingGo MCP 服务并验证可用。',
     toc: [
-      { id: 'mcp-config', label: '客户端一键配置' },
+      { id: 'mcp-config', label: '交给 AI 自动配置' },
       { id: 'mcp-tools', label: '内置 6 个工具能力' },
       { id: 'mcp-prompts', label: '推荐对话指令示例' },
     ],
@@ -153,8 +153,8 @@ const DOC_PAGES: DocPageMeta[] = [
     navLabel: '色彩与主题',
     lead: '零框架依赖的语义视觉令牌（ui-tokens），原生支持亮色、暗色与极简蓝三套主题无缝切换。',
     framework: 'agnostic',
-    cliLabel: 'ui-tokens',
-    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    moduleTag: 'ui-tokens',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 色彩与三套主题令牌。',
     toc: [
       { id: 'theme-switch', label: '三套主题实时切换' },
       { id: 'semantic-tokens', label: '核心语义令牌' },
@@ -169,13 +169,13 @@ const DOC_PAGES: DocPageMeta[] = [
     navLabel: '品牌 Logo',
     lead: '23×23 高精度矢量点阵盾牌 B（BrandDotLogo），零 Mantine / 零 Tailwind 依赖，支持有框无框、黑白金色切换与静态 SVG 资源复用。',
     framework: 'agnostic',
-    cliLabel: 'ui-tokens',
-    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    moduleTag: '品牌 Logo',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 点阵 Logo 或将我的 Logo 转为点阵组件。',
     toc: [
       { id: 'brand-dot-logo-workbench', label: '在线转点阵体验台' },
       { id: 'brand-dot-logo-variants', label: '四态样式矩阵' },
       { id: 'brand-dot-logo-sizes', label: '多尺寸与静态资源' },
-      { id: 'brand-dot-logo-workflow', label: 'CLI 工具与 Skill 规范' },
+      { id: 'brand-dot-logo-workflow', label: '让 AI 帮你批量精修与导出' },
     ],
   },
   {
@@ -186,8 +186,8 @@ const DOC_PAGES: DocPageMeta[] = [
     navLabel: '按钮',
     lead: '框架无关的点阵方向语义按钮、微动效箭头与常用基础交互弹层。',
     framework: 'agnostic',
-    cliLabel: 'ui-tokens',
-    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    moduleTag: '按钮',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 点阵语义按钮组件。',
     toc: [
       { id: 'dot-button', label: 'AdminDotButton 矩阵' },
       { id: 'dot-arrow', label: '点阵方向箭头' },
@@ -202,8 +202,8 @@ const DOC_PAGES: DocPageMeta[] = [
     navLabel: '状态卡片',
     lead: '典型三态业务状态卡片组合规范（运行中 / 待初始化 / 已归档），自动适配全套主题。',
     framework: 'agnostic',
-    cliLabel: 'ui-tokens',
-    cliCommand: 'node scripts/linggo.mjs add ui-tokens --target <项目>',
+    moduleTag: '状态卡片',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 三态状态卡片与扫光/围边样式。',
     toc: [
       { id: 'status-cards-sheen', label: '斜向玻璃扫光卡片' },
       { id: 'status-cards-perimeter', label: '点阵围边流光卡片' },
@@ -217,8 +217,8 @@ const DOC_PAGES: DocPageMeta[] = [
     navLabel: '点阵动效',
     lead: '标志性的六边形呼吸点阵扫屏、局部过渡壳、围边流光与内联点阵加载态。',
     framework: 'agnostic',
-    cliLabel: 'dot-wipe',
-    cliCommand: 'node scripts/linggo.mjs add dot-wipe --target <项目>',
+    moduleTag: 'dot-wipe',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 点阵扫屏与加载动效。',
     toc: [
       { id: 'dot-wipe', label: '全屏六边形点阵扫屏' },
       { id: 'transition-shell', label: '局部过渡壳与骨架屏' },
@@ -234,8 +234,8 @@ const DOC_PAGES: DocPageMeta[] = [
     lead: '面向 Mantine 后台的 6 个高频表单控件；非 Mantine 项目（如 shadcn/ui）使用自身表单组件套用 ui-tokens 即可。',
     badge: '6',
     framework: 'mantine',
-    cliLabel: 'ui-controls',
-    cliCommand: 'node scripts/linggo.mjs add ui-controls --target <项目>',
+    moduleTag: 'ui-controls',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前 Mantine 后台项目接入 LingGo 的 6 个表单控件。',
     toc: [
       { id: 'controls-playground', label: '实时交互演练' },
     ],
@@ -246,13 +246,13 @@ const DOC_PAGES: DocPageMeta[] = [
     groupLabel: 'Agent 套件',
     title: 'AI 助手（Core）',
     navLabel: 'AI 助手',
-    lead: '100% 零 Mantine 依赖的 AI 侧边抽屉、设置弹窗、高危操作二次确认闭环与 SQLite 真实持久化。',
+    lead: '100% 零 Mantine 依赖的 AI 侧边抽屉、设置弹窗、高危操作二次确认闭环与持久化支持。',
     framework: 'agnostic',
-    cliLabel: 'core',
-    cliCommand: 'node scripts/linggo.mjs add ui-tokens core --target <项目>',
+    moduleTag: 'core',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo AI 助手抽屉与后端对话能力。',
     toc: [
-      { id: 'live-runtime', label: 'SQLite 持久化与原版抽屉' },
-      { id: 'registered-tools', label: '已注册工具与落库记录' },
+      { id: 'live-runtime', label: '持久化与原版抽屉' },
+      { id: 'registered-tools', label: '已注册工具与演示记录' },
       { id: 'mount-usage', label: '宿主挂载代码' },
     ],
   },
@@ -265,8 +265,8 @@ const DOC_PAGES: DocPageMeta[] = [
     lead: '全部 8 个独立工具插件均已零框架解耦，支持按需组合安装与实时工作台调试。',
     badge: '8',
     framework: 'agnostic',
-    cliLabel: 'addon-*',
-    cliCommand: 'node scripts/linggo.mjs add addon-image-tools addon-vision-locate --target <项目>',
+    moduleTag: 'addon-*',
+    agentPrompt: '请先阅读 https://linggo.lapplax.com/llms.txt，按我的业务需要挑选并接入合适的 LingGo 工具插件。',
     toc: [
       { id: 'addons-workbench', label: '8 插件交互工作台' },
     ],
@@ -361,15 +361,6 @@ export function Example() {
 // 在路由跳转或主题切换时触发全屏六边形点阵扫屏
 triggerDotWipe();`,
 
-  mcpConfig: `{
-  "mcpServers": {
-    "linggo": {
-      "command": "node",
-      "args": ["/path/to/linggo/scripts/linggo-mcp.mjs"]
-    }
-  }
-}`,
-
   coreMount: `import LingGoDrawer from '@/components/linggo/LingGoDrawer';
 
 // 零 Mantine 依赖，可直接挂载在 shadcn / Next.js / Vite 任意 React 宿主中
@@ -431,8 +422,8 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `展厅落库验证 #${(status?.notes.length ?? 0) + 1}`,
-          content: `通过 SQLite 持久化写入（${new Date().toLocaleTimeString('zh-CN')}）`,
+          title: `展厅演示备忘 #${(status?.notes.length ?? 0) + 1}`,
+          content: `由交互演示区写入（${new Date().toLocaleTimeString('zh-CN')}）`,
         }),
       });
       await loadStatus();
@@ -782,6 +773,13 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                 体验 AI 助手
               </Button>
             </div>
+
+            <Box mt="xs">
+              <CliCopyBar
+                label="发给 AI"
+                prompt="请先阅读 https://linggo.lapplax.com/llms.txt，帮我评估并接入适合当前项目的 LingGo 模块。"
+              />
+            </Box>
           </section>
 
           {/* shadcn 风格首页实时交互画布 */}
@@ -840,7 +838,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                     {landingTab === 'cards' && '三态状态卡片组合规范，实时响应顶部主题切换'}
                     {landingTab === 'theme' && '黑灰亮色 / 黑灰暗色 / 极简蓝三套主题一键切换'}
                     {landingTab === 'effects' && '点击下方按钮直接触发全屏六边形点阵扫屏与点阵加载态'}
-                    {landingTab === 'agent' && '零 Mantine 原版侧边抽屉 + SQLite 真实持久化'}
+                    {landingTab === 'agent' && '零 Mantine 原版侧边抽屉 + 真实会话持久化'}
                   </Text>
                 </Group>
                 <Text size="xs" c="dimmed" style={{ fontFamily: 'monospace' }}>
@@ -938,7 +936,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                         直接体验原版 LingGoDrawer 侧边抽屉
                       </Text>
                       <Text size="xs" c="dimmed" style={{ lineHeight: 1.65 }}>
-                        支持多轮工具调用、高危动作二次确认卡、SQLite 真实会话持久化与模型配置弹窗；底层完全使用纯 React 原语与语义令牌实现。
+                        支持多轮工具调用、高危动作二次确认卡、会话持久化与模型配置弹窗；底层完全使用纯 React 原语与语义令牌实现。
                       </Text>
                     </Stack>
                     <Group gap="sm">
@@ -1085,11 +1083,11 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                     </Badge>
                   )}
                   <Badge color="gray" variant="outline" size="xs">
-                    {currentDoc.cliLabel}
+                    {currentDoc.moduleTag}
                   </Badge>
                 </div>
                 <Box mt="md">
-                  <CliCopyBar label={currentDoc.cliLabel} command={currentDoc.cliCommand} />
+                  <CliCopyBar label="发给 AI" prompt={currentDoc.agentPrompt} />
                 </Box>
               </header>
 
@@ -1149,8 +1147,8 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
                     <DocSection
                       id="install"
-                      title="按场景安装命令"
-                      description="根据目标项目使用的 UI 框架，选择对应的一键接入命令。"
+                      title="按场景发给 AI"
+                      description="只需选好你的项目类型，复制下面这句话发给 AI Agent，依赖检查、拉取与校验都由它自动完成。"
                     >
                       <Stack gap="sm">
                         <SegmentedControl
@@ -1165,55 +1163,35 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                         />
                         {installTrack === 'agnostic' ? (
                           <CliCopyBar
-                            label="跨框架"
-                            command="node scripts/linggo.mjs add ui-tokens core --target <项目目录>"
+                            label="发给 AI · 跨框架"
+                            prompt="请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 跨框架视觉规范与 AI 助手并完成校验。"
                           />
                         ) : (
                           <CliCopyBar
-                            label="Mantine"
-                            command="node scripts/linggo.mjs add ui-base ui-controls core --target <项目目录>"
+                            label="发给 AI · Mantine"
+                            prompt="请先阅读 https://linggo.lapplax.com/llms.txt，帮当前 Mantine 后台接入 LingGo 全套视觉、控件与 AI 助手并校验。"
                           />
                         )}
                       </Stack>
                     </DocSection>
 
                     <DocSection
-                      id="cli"
-                      title="CLI 常用子命令"
-                      description="所有同步与校验操作均通过根目录 scripts/linggo.mjs 统一完成。"
+                      id="workflow"
+                      title="后续升级与维护（交给 AI）"
+                      description="同步新版规范或检查本地受控文件偏差，也全部用一句话交给 AI 处理。"
                     >
-                      <div className="docs-table-wrap"><Table.ScrollContainer minWidth={480}>
-                        <Table highlightOnHover>
-                          <Table.Thead>
-                            <Table.Tr>
-                              <Table.Th>子命令</Table.Th>
-                              <Table.Th>作用</Table.Th>
-                            </Table.Tr>
-                          </Table.Thead>
-                          <Table.Tbody>
-                            <Table.Tr>
-                              <Table.Td><code>list [--json]</code></Table.Td>
-                              <Table.Td>列出全部分发项、依赖图与受控归属</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>add &lt;item...&gt; --target &lt;dir&gt;</code></Table.Td>
-                              <Table.Td>拓扑展开依赖并安装到目标项目</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>sync --target &lt;dir&gt; [--force]</code></Table.Td>
-                              <Table.Td>升级受控文件（默认跳过宿主已修改文件并整目录备份）</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>diff / verify --target &lt;dir&gt;</code></Table.Td>
-                              <Table.Td>比对版本差异并校验锁文件哈希与接入规范</Table.Td>
-                            </Table.Tr>
-                            <Table.Tr>
-                              <Table.Td><code>push-back --target &lt;dir&gt; [--apply]</code></Table.Td>
-                              <Table.Td>将宿主通用改进回流至本仓库唯一源</Table.Td>
-                            </Table.Tr>
-                          </Table.Tbody>
-                        </Table>
-                      </Table.ScrollContainer></div>
+                      <Stack gap="xs">
+                        <CliCopyBar
+                          compact
+                          label="升级同步"
+                          prompt="请先阅读 https://linggo.lapplax.com/llms.txt，帮当前项目同步到最新版 LingGo，保留本地业务改动并完成校验。"
+                        />
+                        <CliCopyBar
+                          compact
+                          label="差异体检"
+                          prompt="请先阅读 https://linggo.lapplax.com/llms.txt，检查当前项目里的 LingGo 受控文件是否有偏差或漏同步项。"
+                        />
+                      </Stack>
                     </DocSection>
                   </>
                 )}
@@ -1223,67 +1201,94 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                   <>
                     <DocSection
                       id="mcp-config"
-                      title="客户端一键配置"
-                      description="将 /path/to/linggo 换成本机仓库的绝对路径，再按客户端的配置格式注册下方 stdio 服务。"
+                      title="交给 AI 自动配置"
+                      description="不需要你找本地路径或手写配置文件。直接把页顶那句话发给你的 AI Agent，它会自动阅读 https://linggo.lapplax.com/llms.txt，定位本机环境并写入对应客户端配置。"
                     >
-                      <DocPreview code={CODE_SNIPPETS.mcpConfig} align="stretch">
-                        <Stack gap="sm">
-                          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                            <Text size="sm" fw={600}>stdio 服务配置示例</Text>
-                            <Badge color="teal" variant="light" size="xs">零依赖即开即用</Badge>
+                      <Stack gap="sm">
+                        <Box
+                          p="md"
+                          style={{
+                            borderRadius: 10,
+                            border: '1px solid var(--bbg-border)',
+                            background: 'var(--bbg-surface)',
+                          }}
+                        >
+                          <Group justify="space-between" align="center" wrap="wrap" gap="xs" mb={8}>
+                            <Text size="sm" fw={600}>自动接入流程（Cursor / Claude Code / Codex 通用）</Text>
+                            <Badge color="teal" variant="light" size="xs">零手动路径配置</Badge>
                           </Group>
-                          <pre className="docs-code-block" style={{ borderRadius: 8 }}>
-                            <code>{CODE_SNIPPETS.mcpConfig}</code>
-                          </pre>
-                        </Stack>
-                      </DocPreview>
+                          <Text size="xs" c="dimmed" style={{ lineHeight: 1.7 }}>
+                            1. 复制页面顶部的提示词发送给你的 AI 助手；
+                            <br />
+                            2. Agent 会自动读取在线索引（llms.txt），按需检查或克隆仓库并写入对应客户端的 MCP 配置；
+                            <br />
+                            3. 配置完成后自动验证工具列表可用，你只需按正常对话提出开发需求即可。
+                          </Text>
+                        </Box>
+
+                        <Accordion variant="separated" radius="md">
+                          <Accordion.Item value="manual-ref">
+                            <Accordion.Control>
+                              <Text size="xs" fw={500} c="dimmed">
+                                高级参考：手动配置与无克隆接入说明（通常由 Agent 自动处理）
+                              </Text>
+                            </Accordion.Control>
+                            <Accordion.Panel>
+                              <Text size="xs" c="dimmed" style={{ lineHeight: 1.7 }}>
+                                所有客户端与命令行接入细节（包括在线静态 Registry 地址 <code>https://linggo.lapplax.com/index.json</code>、仓库地址及 stdio MCP 注册格式）均完整维护在{' '}
+                                <code>https://linggo.lapplax.com/llms.txt</code> 中；无论本地是否克隆过仓库，Agent 读取该文件即可自动完成全部环境准备。
+                              </Text>
+                            </Accordion.Panel>
+                          </Accordion.Item>
+                        </Accordion>
+                      </Stack>
                     </DocSection>
 
                     <DocSection
                       id="mcp-tools"
                       title="内置 6 个工具能力"
-                      description="底层直接复用 LingGo 统一分发引擎，覆盖从模块发现、只读预演、落盘安装到规范校验的完整闭环。"
+                      description="配置好 MCP 后，Agent 会按需自动调用以下能力，无需你记忆工具名。"
                     >
                       <div className="docs-table-wrap">
                         <Table.ScrollContainer minWidth={480}>
                           <Table highlightOnHover>
                             <Table.Thead>
                               <Table.Tr>
-                                <Table.Th>工具名</Table.Th>
+                                <Table.Th>能力方向</Table.Th>
                                 <Table.Th>模式</Table.Th>
-                                <Table.Th>能力说明</Table.Th>
+                                <Table.Th>Agent 能帮你做什么</Table.Th>
                               </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
                               <Table.Tr>
-                                <Table.Td><code>linggo_list_items</code></Table.Td>
+                                <Table.Td fw={600}>发现与选型</Table.Td>
                                 <Table.Td><Badge color="teal" variant="light" size="xs">只读</Badge></Table.Td>
-                                <Table.Td>按架构分层与跨框架 / Mantine 边界列出全部可安装模块与推荐预设</Table.Td>
+                                <Table.Td>按架构分层与跨框架 / Mantine 边界查清单，给出最精简的模块推荐</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
-                                <Table.Td><code>linggo_get_item</code></Table.Td>
+                                <Table.Td fw={600}>源码阅读</Table.Td>
                                 <Table.Td><Badge color="teal" variant="light" size="xs">只读</Badge></Table.Td>
-                                <Table.Td>查看模块详情、依赖闭包、文件映射，并支持按需读取真实源码</Table.Td>
+                                <Table.Td>按需查看模块详情、依赖关系和真实源码实现</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
-                                <Table.Td><code>linggo_plan_install</code></Table.Td>
+                                <Table.Td fw={600}>安装预演</Table.Td>
                                 <Table.Td><Badge color="teal" variant="light" size="xs">只读预演</Badge></Table.Td>
-                                <Table.Td>展开依赖、检测目标项目缺少哪些 npm 包、列出待写入文件而不改磁盘</Table.Td>
+                                <Table.Td>提前检查目标项目缺少哪些 npm 包以及将写入的文件，不改磁盘</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
-                                <Table.Td><code>linggo_add_items</code></Table.Td>
+                                <Table.Td fw={600}>按需安装</Table.Td>
                                 <Table.Td><Badge color="yellow" variant="light" size="xs">写入</Badge></Table.Td>
-                                <Table.Td>按需安装所选模块，自动复制受控文件并更新锁文件（支持 dryRun）</Table.Td>
+                                <Table.Td>自动展开依赖、写入所选模块并记录版本状态</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
-                                <Table.Td><code>linggo_sync</code></Table.Td>
+                                <Table.Td fw={600}>安全升级</Table.Td>
                                 <Table.Td><Badge color="yellow" variant="light" size="xs">升级</Badge></Table.Td>
-                                <Table.Td>保留宿主业务文件。受控文件有本地修改时停止同步，强制同步会先备份。</Table.Td>
+                                <Table.Td>自动保护宿主业务文件；遇到本地修改冲突时先止步并可整目录备份</Table.Td>
                               </Table.Tr>
                               <Table.Tr>
-                                <Table.Td><code>linggo_verify_and_diff</code></Table.Td>
+                                <Table.Td fw={600}>差异与校验</Table.Td>
                                 <Table.Td><Badge color="teal" variant="light" size="xs">校验</Badge></Table.Td>
-                                <Table.Td>执行 1:1 规范与锁文件哈希校验，并输出与唯一源的文件差异</Table.Td>
+                                <Table.Td>一键校验模块完整性与配置规范，确认零遗漏</Table.Td>
                               </Table.Tr>
                             </Table.Tbody>
                           </Table>
@@ -1294,26 +1299,15 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                     <DocSection
                       id="mcp-prompts"
                       title="推荐对话指令示例"
-                      description="挂上 MCP 后，在任意业务项目里直接用自然语言告诉 Agent 即可完成接入。"
+                      description="配置完成后，直接复制下面任意一句话发给你的 AI Agent 即可。"
                     >
                       <Stack gap="xs">
                         {[
-                          '“帮我通过 LingGo MCP 查看所有支持 shadcn 的零框架模块，推荐一套接入方案。”',
-                          '“先预演把 LingGo 的 ui-tokens、core 和 addon-vision-locate 装到当前项目，列出缺少的 npm 依赖。”',
-                          '“确认执行安装，并跑一遍 linggo_verify_and_diff 验证锁文件和受控文件全部通过。”',
+                          '请参考 https://linggo.lapplax.com/llms.txt，帮我查看所有支持 shadcn 的零框架模块，推荐一套精简接入方案。',
+                          '先预演把 LingGo 的视觉规范、AI 助手和切图定位插件装到当前项目，列出缺少的依赖。',
+                          '确认安装所选 LingGo 模块，并帮我自动跑完校验确认全部通过。',
                         ].map((promptText) => (
-                          <Box
-                            key={promptText}
-                            p="sm"
-                            style={{
-                              borderRadius: 8,
-                              border: '1px solid var(--bbg-border)',
-                              background: 'var(--bbg-surface)',
-                              fontSize: 13.5,
-                            }}
-                          >
-                            {promptText}
-                          </Box>
+                          <CliCopyBar key={promptText} compact label="发给 AI" prompt={promptText} />
                         ))}
                       </Stack>
                     </DocSection>
@@ -1471,24 +1465,14 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
                     <DocSection
                       id="brand-dot-logo-workflow"
-                      title="CLI 工具与 Skill 制作规范"
-                      description="配套脚本 scripts/dot-logo-tool.py 与 skills/dot-matrix-logo/SKILL.md，适合需要量化 IoU / Dice 复评与细缝侦测的严谨生产还原流程。"
+                      title="让 AI 帮你批量精修与导出"
+                      description="需要高精度还原、窄缝检测或批量导出时，直接把 Logo 图片和下面这句话发给 AI，Agent 会自动完成采样、复评与组件生成。"
                     >
                       <Stack gap="md">
-                        <Stack gap="xs">
-                          <CliCopyBar
-                            label="1. 采样"
-                            command="python3 scripts/dot-logo-tool.py sample ui/assets/logo-mark.png --grids 15,19,21,23 --out-dir /tmp/dot-work"
-                          />
-                          <CliCopyBar
-                            label="2. 复评"
-                            command="python3 scripts/dot-logo-tool.py eval ui/assets/logo-mark.png /tmp/dot-work/grid_23.txt --out /tmp/dot-work/eval.png"
-                          />
-                          <CliCopyBar
-                            label="3. 导出"
-                            command='python3 scripts/dot-logo-tool.py emit /tmp/dot-work/grid_23.txt --svg ui/assets/brand-dot-logo.svg --tsx ui/components/BrandDotLogo.tsx --name BrandDotLogo --label "BBGame Logo"'
-                          />
-                        </Stack>
+                        <CliCopyBar
+                          label="发给 AI"
+                          prompt="请先阅读 https://linggo.lapplax.com/llms.txt，帮我把 <图片路径> 按 LingGo 规范转换成高精度点阵 Logo（SVG + TSX），并做窄缝与多尺寸复评。"
+                        />
 
                         <Box className="docs-table-wrap">
                           <Table horizontalSpacing="md" verticalSpacing="xs">
@@ -1603,10 +1587,10 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                             <Select
                               size="xs"
                               w={160}
-                              defaultValue="v16"
+                              defaultValue="v18"
                               data={[
+                                { value: 'v18', label: 'v1.8.0（生产级）' },
                                 { value: 'v16', label: 'v1.6.0（跨框架）' },
-                                { value: 'v15', label: 'v1.5.0（三层重构）' },
                               ]}
                             />
                           </Group>
@@ -1617,8 +1601,8 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                                 <Button variant="default" size="xs">下拉菜单</Button>
                               </Menu.Target>
                               <Menu.Dropdown>
-                                <Menu.Item>同步受控壳层</Menu.Item>
-                                <Menu.Item>校验锁文件哈希</Menu.Item>
+                                <Menu.Item>检查版本更新</Menu.Item>
+                                <Menu.Item>校验模块完整性</Menu.Item>
                               </Menu.Dropdown>
                             </Menu>
                             <Tooltip label="统一缓动与弹层阴影">
@@ -1644,7 +1628,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                             centered
                           >
                             <Text c="dimmed" size="sm" mb="md">
-                              该弹窗与原后台共用同一套过渡曲线与阴影层级。
+                              该弹窗与整套主题共用同一套过渡曲线与阴影层级。
                             </Text>
                             <Group justify="flex-end">
                               <Button variant="default" size="xs" onClick={() => setModalOpen(false)}>
@@ -1689,7 +1673,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                     <DocSection
                       id="dot-wipe"
                       title="全屏六边形点阵扫屏（Dot Wipe）"
-                      description="唯一源 ui/effects/LingGoDotWipeOverlay.tsx，触发后呈现全屏六边形呼吸点阵扫光。"
+                      description="触发后呈现全屏六边形呼吸点阵扫光，适合用于路由切换或主题切换过渡。"
                     >
                       <DocPreview code={CODE_SNIPPETS.dotWipe} dotted>
                         <Group gap="sm" wrap="wrap" justify="center">
@@ -1790,7 +1774,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                   <>
                     <DocSection
                       id="live-runtime"
-                      title="SQLite 真实持久化与原版抽屉"
+                      title="会话持久化与原版抽屉"
                       description="LingGoDrawer、设置弹窗、高危确认卡与时间线组件在 v1.6.0 已全面零 Mantine 重写，可直接挂载至任意 React 宿主。"
                     >
                       <DocPreview align="stretch">
@@ -1827,7 +1811,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
                           <Text size="xs" c="dimmed">
                             当前已落库会话数：{status?.conversationCount ?? 0} · 备忘数：
-                            {status?.notes.length ?? 0}（刷新页面不丢失；高危清空工具走 SQLite 原子认领防并发重复执行）。
+                            {status?.notes.length ?? 0}（刷新页面不丢失；高危清空操作走原子认领防并发重复执行）。
                           </Text>
                         </Stack>
                       </DocPreview>
@@ -1835,8 +1819,8 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
 
                     <DocSection
                       id="registered-tools"
-                      title="已注册工具与落库记录"
-                      description="实时读取演示站后端注册的 Agent 工具清单与最近写入的 SQLite 备忘。"
+                      title="已注册工具与演示记录"
+                      description="实时读取当前演示环境注册的 Agent 工具清单与备忘记录。"
                     >
                       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
                         <Box
@@ -1884,7 +1868,7 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
                           }}
                         >
                           <Text fw={600} size="sm" mb="sm">
-                            SQLite 实时备忘（{status?.notes.length ?? 0}）
+                            演示备忘记录（{status?.notes.length ?? 0}）
                           </Text>
                           {(status?.notes.length ?? 0) === 0 ? (
                             <Text size="xs" c="dimmed">

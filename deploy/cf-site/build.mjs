@@ -19,6 +19,10 @@ import { execSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  DEMO_VISION_SAMPLE_SVGS,
+  DEMO_VISION_SAMPLE_URLS,
+} from '../../demo/src/lib/demo-shared-frames.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
@@ -41,42 +45,8 @@ const { PNG } = await (async () => {
 async function generateVisionSampleAssets(publicSamplesDir, rawJsonOutPath) {
   mkdirSync(publicSamplesDir, { recursive: true });
 
-  const designSvg = `<svg width="640" height="360" xmlns="http://www.w3.org/2000/svg">
-    <rect width="640" height="360" fill="#111110"/>
-    <rect x="28" y="24" width="584" height="56" rx="12" fill="#1e1e1c" stroke="#3a3a36"/>
-    <text x="52" y="59" font-family="sans-serif" font-size="22" font-weight="700" fill="#f5f5f4">LingGo Vision Lab</text>
-    <rect x="468" y="38" width="124" height="28" rx="14" fill="#2563eb"/>
-    <text x="530" y="57" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#ffffff">LIVE READY</text>
-    <rect x="28" y="104" width="380" height="224" rx="14" fill="#181816" stroke="#2f2f2b"/>
-    <text x="56" y="156" font-family="sans-serif" font-size="28" font-weight="700" fill="#ffffff">1px Precision Match</text>
-    <text x="56" y="192" font-family="sans-serif" font-size="15" fill="#a8a29e">Sharp + Pixelmatch deterministic verification</text>
-    <rect x="56" y="244" width="160" height="48" rx="10" fill="#2563eb"/>
-    <text x="136" y="274" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="600" fill="#ffffff">START CHECK</text>
-    <rect x="432" y="104" width="180" height="224" rx="14" fill="#181816" stroke="#2f2f2b"/>
-    <circle cx="522" cy="186" r="40" fill="#0f172a" stroke="#3b82f6" stroke-width="4"/>
-    <text x="522" y="193" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="700" fill="#60a5fa">OK</text>
-    <text x="522" y="268" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#d6d3d1">Baseline Frame</text>
-  </svg>`;
-
-  const diffSvg = `<svg width="640" height="360" xmlns="http://www.w3.org/2000/svg">
-    <rect width="640" height="360" fill="#111110"/>
-    <rect x="28" y="24" width="584" height="56" rx="12" fill="#1e1e1c" stroke="#3a3a36"/>
-    <text x="52" y="59" font-family="sans-serif" font-size="22" font-weight="700" fill="#f5f5f4">LingGo Vision Lab</text>
-    <rect x="468" y="38" width="124" height="28" rx="14" fill="#16a34a"/>
-    <text x="530" y="57" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#ffffff">LIVE READY</text>
-    <rect x="28" y="104" width="380" height="224" rx="14" fill="#181816" stroke="#2f2f2b"/>
-    <text x="56" y="156" font-family="sans-serif" font-size="28" font-weight="700" fill="#ffffff">1px Precision Match</text>
-    <text x="56" y="192" font-family="sans-serif" font-size="15" fill="#a8a29e">Sharp + Pixelmatch deterministic verification</text>
-    <rect x="66" y="244" width="160" height="48" rx="10" fill="#2563eb"/>
-    <text x="146" y="274" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="600" fill="#ffffff">START CHECK</text>
-    <rect x="432" y="104" width="180" height="224" rx="14" fill="#181816" stroke="#2f2f2b"/>
-    <circle cx="522" cy="186" r="40" fill="#0f172a" stroke="#3b82f6" stroke-width="4"/>
-    <text x="522" y="193" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="700" fill="#60a5fa">OK</text>
-    <text x="522" y="268" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#d6d3d1">Shifted +10px</text>
-  </svg>`;
-
-  const designBuf = await sharp(Buffer.from(designSvg)).png().toBuffer();
-  const diffBuf = await sharp(Buffer.from(diffSvg)).png().toBuffer();
+  const designBuf = await sharp(Buffer.from(DEMO_VISION_SAMPLE_SVGS.designSvg)).png().toBuffer();
+  const diffBuf = await sharp(Buffer.from(DEMO_VISION_SAMPLE_SVGS.diffSvg)).png().toBuffer();
   const ctaBuf = await sharp(designBuf).extract({ left: 56, top: 244, width: 160, height: 48 }).png().toBuffer();
   const badgeBuf = await sharp(designBuf).extract({ left: 468, top: 38, width: 124, height: 28 }).png().toBuffer();
   const croppedPanelBuf = await sharp(designBuf).extract({ left: 28, top: 104, width: 380, height: 224 }).png().toBuffer();
@@ -112,12 +82,7 @@ async function generateVisionSampleAssets(publicSamplesDir, rawJsonOutPath) {
   writeFileSync(path.join(publicSamplesDir, 'pixel-diff-heatmap.png'), diffHeatmapBuf);
   writeFileSync(path.join(publicSamplesDir, 'slice-match-overlay.png'), matchOverlayBuf);
 
-  const samples = {
-    designUrl: '/uploads/demo-samples/design.png',
-    diffUrl: '/uploads/demo-samples/screenshot-diff.png',
-    ctaSliceUrl: '/uploads/demo-samples/slice-cta.png',
-    badgeSliceUrl: '/uploads/demo-samples/slice-badge.png',
-  };
+  const samples = { ...DEMO_VISION_SAMPLE_URLS };
 
   const addonResults = {
     samples,

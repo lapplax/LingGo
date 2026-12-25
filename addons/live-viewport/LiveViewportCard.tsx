@@ -195,9 +195,9 @@ export default function LiveViewportCard({
           </div>
         </div>
 
-        {/* 16:9 固定比例黑底视口 + 静态底图防闪烁 */}
+        {/* 16:9 固定比例自适应主题底色视口 + 静态底图防闪烁 */}
         <div
-          className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200/90 bg-black dark:border-[#2e2e2b]"
+          className="relative aspect-video w-full overflow-hidden rounded-lg border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-subtle,#f6f6f4)]"
           style={{
             backgroundImage: `url("${snapshotUrl}")`,
             backgroundSize: "cover",
@@ -237,8 +237,8 @@ export default function LiveViewportCard({
 
         {/* 对齐 game-test shot-caption 的底部信息与控制栏 */}
         {(captionLeft || captionRight) && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/85 bg-slate-50/90 px-3 py-2 dark:border-[#2e2e2b] dark:bg-[#222220]">
-            <div className="min-w-0 flex-1 text-xs text-neutral-600 dark:text-neutral-300">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-subtle,#f6f6f4)] px-3 py-2 text-xs text-[var(--bbg-text-muted,#73736e)]">
+            <div className="min-w-0 flex-1">
               {phase === "fallback" ? (
                 <span>直播暂不可用，已自动切到最新静态截图。{captionLeft}</span>
               ) : (
@@ -280,7 +280,7 @@ export default function LiveViewportCard({
                 </button>
               </div>
               <div className="p-4">
-                <div className="overflow-hidden rounded-lg border border-slate-200/85 bg-black dark:border-[#2e2e2b]">
+                <div className="overflow-hidden rounded-lg border border-[var(--bbg-border,#e5e5e2)] bg-[var(--bbg-surface-subtle,#f6f6f4)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activeSrc}

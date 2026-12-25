@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Badge,
   Button,
@@ -9,7 +9,6 @@ import {
   FileInput,
   Group,
   Image,
-  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -51,6 +50,24 @@ export default function AddonsWorkbench() {
   const [parseFile, setParseFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
   const [parsedOutput, setParsedOutput] = useState<string>('');
+  const [colorScheme, setColorScheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    const syncScheme = () => {
+      const root = document.documentElement;
+      const scheme =
+        root.getAttribute('data-bbg-scheme') ||
+        root.getAttribute('data-mantine-color-scheme');
+      setColorScheme(scheme === 'dark' ? 'dark' : 'light');
+    };
+    syncScheme();
+    const observer = new MutationObserver(syncScheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-bbg-scheme', 'data-mantine-color-scheme'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   const runVisionAddon = async (action: string) => {
     setRunningAction(action);
@@ -99,27 +116,27 @@ export default function AddonsWorkbench() {
       <Stack gap="xs">
         <LiveViewportCard
           title="实时直播视口插件（addon-live-viewport）"
-          streamUrl="/api/demo/live-stream"
-          snapshotUrl="/api/demo/live-snapshot"
+          streamUrl={`/api/demo/live-stream?theme=${colorScheme}`}
+          snapshotUrl={`/api/demo/live-snapshot?theme=${colorScheme}`}
           logicalWidth={1920}
           logicalHeight={1080}
           storageKey="linggo_demo_live_viewport_v1"
           pickedCoord={pickedCoord}
           onPickCoord={(pt) => setPickedCoord(pt)}
-          captionLeft="支持 SegmentedControl 切换实时/静态、防闪烁底图与 Lightbox 放大"
+          captionLeft="支持切换实时/静态模式、防闪烁底图与大图放大预览"
           captionRight={
             pickedCoord ? `已拾取逻辑坐标：(${pickedCoord.x}, ${pickedCoord.y})` : '点击画面任意位置拾取坐标'
           }
         />
         <CliCopyBar
           compact
-          label="addon-live-viewport"
-          command="node scripts/linggo.mjs add addon-live-viewport --target <项目>"
+          label="发给 AI"
+          prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 实时直播视口插件（addon-live-viewport）。"
         />
       </Stack>
 
       {/* 2. 在线真跑的后端插件：图像与文档（4 个工具插件） */}
-      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
+      <Stack gap="md">
         <Card withBorder radius="md" p="lg" style={{ minWidth: 0 }}>
           <Stack gap="sm">
             <Group justify="space-between" wrap="wrap" gap="xs">
@@ -128,7 +145,7 @@ export default function AddonsWorkbench() {
                 <Title order={2}>视觉与图像插件（3 项）</Title>
               </Group>
               <Badge color="teal" variant="light">
-                服务端真跑
+                在线演示
               </Badge>
             </Group>
             <Text c="dimmed">
@@ -173,21 +190,21 @@ export default function AddonsWorkbench() {
               </Button>
             </Group>
 
-            <Stack gap={6}>
+            <Stack gap="xs">
               <CliCopyBar
                 compact
-                label="addon-image-tools"
-                command="node scripts/linggo.mjs add addon-image-tools --target <项目>"
+                label="发给 AI · image-tools"
+                prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 图像查看与裁剪插件（addon-image-tools）。"
               />
               <CliCopyBar
                 compact
-                label="addon-vision-diff"
-                command="node scripts/linggo.mjs add addon-vision-diff --target <项目>"
+                label="发给 AI · vision-diff"
+                prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 像素级视觉对比插件（addon-vision-diff）。"
               />
               <CliCopyBar
                 compact
-                label="addon-vision-locate"
-                command="node scripts/linggo.mjs add addon-vision-locate --target <项目>"
+                label="发给 AI · vision-locate"
+                prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 切图定位插件（addon-vision-locate）。"
               />
             </Stack>
 
@@ -222,7 +239,7 @@ export default function AddonsWorkbench() {
         </Card>
 
         <Card withBorder radius="md" p="lg" style={{ minWidth: 0 }}>
-          <Stack gap="sm" style={{ height: '100%' }}>
+          <Stack gap="sm">
             <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs">
                 <FileText size={18} />
@@ -233,12 +250,12 @@ export default function AddonsWorkbench() {
               </Badge>
             </Group>
             <Text c="dimmed">
-              parser.ts 受控同步、parse-file/route.ts 归宿主自由定制鉴权；默认零额外依赖支持 .txt / .md / .csv / .json，按需装 exceljs / mammoth / unpdf。
+              内置文本解析能力与独立鉴权接口，默认零额外依赖支持 .txt / .md / .csv / .json，按需扩展表格、Word 与 PDF 解析。
             </Text>
             <CliCopyBar
               compact
-              label="addon-doc-parser"
-              command="node scripts/linggo.mjs add addon-doc-parser --target <项目>"
+              label="发给 AI · doc-parser"
+              prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 文档解析插件（addon-doc-parser）。"
             />
             <FileInput
               label="选择待解析文件"
@@ -265,12 +282,12 @@ export default function AddonsWorkbench() {
             )}
           </Stack>
         </Card>
-      </SimpleGrid>
+      </Stack>
 
       {/* 3. 依赖本机硬件/权限/游戏环境的 3 个工具插件样例卡 */}
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+      <Stack gap="md">
         <Card withBorder radius="md" p="lg" style={{ minWidth: 0 }}>
-          <Stack gap="sm" style={{ height: '100%' }}>
+          <Stack gap="sm">
             <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs">
                 <Tv size={16} />
@@ -282,10 +299,10 @@ export default function AddonsWorkbench() {
                 macOS 本地
               </Badge>
             </Group>
-            <Text size="xs" c="dimmed" style={{ flex: 1 }}>
+            <Text size="sm" c="dimmed">
               Apple Vision 本地简繁英 OCR（纯 CPU、热态约 300ms）+ 红点连通域 / RGB 占比 / 1px 模板混合定位。
             </Text>
-            <Code block style={{ fontSize: 11, overflowX: 'auto', maxWidth: '100%' }}>
+            <Code block style={{ fontSize: 12, overflowX: 'auto', maxWidth: '100%' }}>
 {`{
   "text": "开始战斗",
   "lang": "zh-Hans",
@@ -296,13 +313,14 @@ export default function AddonsWorkbench() {
             </Code>
             <CliCopyBar
               compact
-              command="node scripts/linggo.mjs add addon-vision-hybrid --target <项目>"
+              label="发给 AI · vision-hybrid"
+              prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 本地 OCR 混合定位插件（addon-vision-hybrid）。"
             />
           </Stack>
         </Card>
 
         <Card withBorder radius="md" p="lg" style={{ minWidth: 0 }}>
-          <Stack gap="sm" style={{ height: '100%' }}>
+          <Stack gap="sm">
             <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs">
                 <Network size={16} />
@@ -314,10 +332,10 @@ export default function AddonsWorkbench() {
                 BPF 只读抓包
               </Badge>
             </Group>
-            <Text size="xs" c="dimmed" style={{ flex: 1 }}>
+            <Text size="sm" c="dimmed">
               只读被动 TCP 抓包、/dev/bpf0 权限检测与点击回包校验，绝不修改、注入或重放任何网络包。
             </Text>
-            <Code block style={{ fontSize: 11, overflowX: 'auto', maxWidth: '100%' }}>
+            <Code block style={{ fontSize: 12, overflowX: 'auto', maxWidth: '100%' }}>
 {`{
   "action": "claim_mail",
   "c2s_msg_id": 1024,
@@ -327,13 +345,14 @@ export default function AddonsWorkbench() {
             </Code>
             <CliCopyBar
               compact
-              command="node scripts/linggo.mjs add addon-net-observer --target <项目>"
+              label="发给 AI · net-observer"
+              prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 只读抓包观测插件（addon-net-observer）。"
             />
           </Stack>
         </Card>
 
         <Card withBorder radius="md" p="lg" style={{ minWidth: 0 }}>
-          <Stack gap="sm" style={{ height: '100%' }}>
+          <Stack gap="sm">
             <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs">
                 <ShieldCheck size={16} />
@@ -345,10 +364,10 @@ export default function AddonsWorkbench() {
                 手游测试契约
               </Badge>
             </Group>
-            <Text size="xs" c="dimmed" style={{ flex: 1 }}>
+            <Text size="sm" c="dimmed">
               数据驱动状态机、GM 造数驱动接口、未决输入锁与四级用例（TIER_1~TIER_4）留证裁决契约。
             </Text>
-            <Code block style={{ fontSize: 11, overflowX: 'auto', maxWidth: '100%' }}>
+            <Code block style={{ fontSize: 12, overflowX: 'auto', maxWidth: '100%' }}>
 {`{
   "tier": "TIER_2",
   "verdict": "NEEDS_CLARIFY",
@@ -358,11 +377,12 @@ export default function AddonsWorkbench() {
             </Code>
             <CliCopyBar
               compact
-              command="node scripts/linggo.mjs add addon-game-qa-kit --target <项目>"
+              label="发给 AI · game-qa-kit"
+              prompt="请参考 https://linggo.lapplax.com/llms.txt，帮当前项目接入 LingGo 手游测试契约插件（addon-game-qa-kit）。"
             />
           </Stack>
         </Card>
-      </SimpleGrid>
+      </Stack>
     </Stack>
   );
 }

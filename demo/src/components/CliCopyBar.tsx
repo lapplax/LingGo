@@ -1,17 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ActionIcon, Badge, Box, Group, Text, Tooltip } from '@mantine/core';
-import { Check, Copy, Terminal } from 'lucide-react';
+import { Badge, Box, Button, Group, Text, Tooltip } from '@mantine/core';
+import { Check, Copy, Sparkles } from 'lucide-react';
 
 export interface CliCopyBarProps {
-  command: string;
+  prompt?: string;
+  command?: string;
   label?: string;
   compact?: boolean;
 }
 
-export default function CliCopyBar({ command, label, compact = false }: CliCopyBarProps) {
+export default function CliCopyBar({
+  prompt,
+  command,
+  label = '发给 AI',
+  compact = false,
+}: CliCopyBarProps) {
   const [copied, setCopied] = useState(false);
+  const textToCopy = prompt ?? command ?? '';
 
   useEffect(() => {
     if (!copied) return;
@@ -20,13 +27,13 @@ export default function CliCopyBar({ command, label, compact = false }: CliCopyB
   }, [copied]);
 
   const handleCopy = async () => {
+    if (!textToCopy) return;
     try {
-      await navigator.clipboard.writeText(command);
+      await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
     } catch {
-      // Fallback for non-HTTPS or restricted clipboard environments
       const el = document.createElement('textarea');
-      el.value = command;
+      el.value = textToCopy;
       el.setAttribute('readonly', '');
       el.style.position = 'fixed';
       el.style.opacity = '0';
@@ -43,52 +50,60 @@ export default function CliCopyBar({ command, label, compact = false }: CliCopyB
       className="demo-cli-bar"
       style={{
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
-        padding: compact ? '6px 10px' : '8px 12px',
-        borderRadius: 8,
-        border: '1px solid var(--mantine-color-default-border)',
-        background: 'var(--mantine-color-default-hover)',
+        flexDirection: 'column',
+        gap: compact ? 6 : 8,
+        padding: compact ? '10px 12px' : '12px 16px',
+        borderRadius: 10,
+        border: '1px solid var(--bbg-border, rgba(23, 23, 22, 0.12))',
+        background: 'var(--bbg-surface-subtle, rgba(23, 23, 22, 0.03))',
         minWidth: 0,
         maxWidth: '100%',
       }}
     >
-      <Group gap={8} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
-        <Terminal size={compact ? 13 : 14} style={{ flexShrink: 0, opacity: 0.7 }} />
-        {label && (
-          <Badge size="xs" variant="light" color="blue" style={{ flexShrink: 0 }}>
-            {label}
-          </Badge>
-        )}
-        <Text
-          component="code"
-          style={{
-            fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-            fontSize: compact ? 11.5 : 12.5,
-            whiteSpace: 'nowrap',
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
-            minWidth: 0,
-            flex: 1,
-          }}
-        >
-          {command}
-        </Text>
+      <Group justify="space-between" align="center" gap={8} wrap="nowrap">
+        <Group gap={compact ? 6 : 8} align="center" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Sparkles
+            size={compact ? 13 : 14}
+            style={{
+              flexShrink: 0,
+              color: 'var(--bbg-mtai-primary-bg, #2563eb)',
+            }}
+          />
+          {label && (
+            <Badge size="xs" variant="light" color="blue" style={{ flexShrink: 0 }}>
+              {label}
+            </Badge>
+          )}
+        </Group>
+
+        <Tooltip label={copied ? '已复制提示词' : '复制发给 AI 的提示词'} position="left">
+          <Button
+            size="compact-xs"
+            variant={copied ? 'light' : compact ? 'subtle' : 'default'}
+            color={copied ? 'teal' : compact ? 'gray' : undefined}
+            leftSection={copied ? <Check size={12} /> : <Copy size={12} />}
+            aria-label={copied ? '已复制提示词' : '复制提示词'}
+            onClick={() => void handleCopy()}
+            style={{ flexShrink: 0 }}
+          >
+            {copied ? '已复制' : compact ? '复制' : '复制提示词'}
+          </Button>
+        </Tooltip>
       </Group>
 
-      <Tooltip label={copied ? '已复制' : '复制命令'} position="left">
-        <ActionIcon
-          size={compact ? 'xs' : 'sm'}
-          variant={copied ? 'light' : 'subtle'}
-          color={copied ? 'teal' : 'gray'}
-          aria-label={copied ? '已复制命令' : '复制命令'}
-          onClick={() => void handleCopy()}
-          style={{ flexShrink: 0 }}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </ActionIcon>
-      </Tooltip>
+      <Text
+        style={{
+          fontSize: compact ? 12.5 : 14,
+          lineHeight: 1.6,
+          color: 'var(--bbg-text, #171716)',
+          textWrap: 'pretty',
+          overflowWrap: 'break-word',
+          minWidth: 0,
+          width: '100%',
+        }}
+      >
+        {textToCopy}
+      </Text>
     </Box>
   );
 }

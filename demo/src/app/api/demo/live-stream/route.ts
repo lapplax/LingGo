@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
+  const theme = new URL(req.url).searchParams.get('theme') === 'light' ? 'light' : 'dark';
   const boundary = 'linggo-frame';
   const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
       const pushFrame = async () => {
         if (closed) return;
         try {
-          const jpg = await renderLiveFrameJpeg(frameIndex++);
+          const jpg = await renderLiveFrameJpeg(frameIndex++, theme);
           if (closed) return;
           const header = encoder.encode(
             `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpg.length}\r\n\r\n`

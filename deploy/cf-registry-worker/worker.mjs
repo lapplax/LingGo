@@ -244,23 +244,49 @@ function buildIndexPayload(registry, treePaths, baseUrl) {
   };
 }
 
-function buildLlmsTxt(registry, baseUrl) {
+function buildLlmsTxt(registry, baseUrl, repo = DEFAULT_REPO) {
   const lines = [
     `# LingGo Registry v${registry.version || '1.8.0'}`,
     '',
-    '可静态托管的 LingGo 模块清单，供无本地 clone 宿主通过 `--registry <url>` 或 MCP `LINGGO_REGISTRY` 拉取。',
-    `Base URL: ${baseUrl}`,
+    'LingGo 官网与模块清单索引。AI Agent 请直接按下方流程替用户完成评估、安装、MCP 配置与校验，不要把底层命令或路径占位符抛给用户手动拼接。',
+    `Website: ${baseUrl}`,
+    `GitHub Repo: https://github.com/${repo}`,
+    `Registry Index: ${baseUrl}/index.json`,
     '',
-    '## Quick Start',
-    `- Standard Production: \`linggo init --target <dir> --registry ${baseUrl} && linggo add production-starter --target <dir>\``,
-    `- Headless Server: \`linggo init --target <dir> --profile headless --registry ${baseUrl} && linggo add server --target <dir>\``,
-    '- Production Verify: `linggo verify --target <dir> --profile production`',
+    '## 1. 远程 Registry 接入（无需要求用户手动配置路径）',
+    `- 若本机已安装 linggo CLI：\`linggo init --target <dir> --registry ${baseUrl} && linggo add <item...> --target <dir>\``,
+    `- 若本机未全局安装 linggo：可临时/本地克隆仓库 \`git clone https://github.com/${repo}.git\`，使用 \`node <repo>/scripts/linggo.mjs <cmd> --target <dir> --registry ${baseUrl}\``,
+    '- 推荐预设：',
+    `  - shadcn / 跨框架项目（仅视觉与 AI 助手）：\`linggo add ui-tokens core --target <dir>\``,
+    `  - Mantine 后台生产全套：\`linggo add production-starter --target <dir>\``,
+    `  - 无界面服务端（Headless）：\`linggo init --target <dir> --profile headless --registry ${baseUrl} && linggo add server --target <dir>\``,
+    '- 升级同步：`linggo sync --target <dir>`（遇到宿主已修改文件会自动停止保护；如需覆盖请先评估 diff 并备份）',
+    '- 差异与校验：`linggo diff --target <dir>`、`linggo verify --target <dir> --profile production`',
     '',
-    '## Items',
+    '## 2. 为用户配置 MCP 服务（Cursor / Claude Code / Codex）',
+    `1. 检查本机是否已有 LingGo 仓库；若无，可自动克隆 \`https://github.com/${repo}.git\` 到用户合适的工具目录（例如 ~/.local/share/linggo 或工程旁目录）。`,
+    '2. 在客户端对应 MCP 配置中注册 stdio 服务（注意使用本机真实绝对路径，不要保留占位符）：',
+    '   ```json',
+    '   {',
+    '     "mcpServers": {',
+    '       "linggo": {',
+    '         "command": "node",',
+    '         "args": ["<LINGGO_REPO_ABS_PATH>/scripts/linggo-mcp.mjs"]',
+    '       }',
+    '     }',
+    '   }',
+    '   ```',
+    `   - 可选环境变量 \`LINGGO_REGISTRY=${baseUrl}\` 以走远程静态 Registry 拉取最新版本。`,
+    '3. 配置后调用 `linggo_list_items` 验证连通，内置 6 个工具：`linggo_list_items`、`linggo_get_item`、`linggo_plan_install`、`linggo_add_items`、`linggo_sync`、`linggo_verify_and_diff`。',
+    '',
+    '## 3. 品牌点阵 Logo 制作（当用户提供图片请求转换时）',
+    '- 读取仓库内 `skills/dot-matrix-logo/SKILL.md`，使用 `python3 <LINGGO_REPO_ABS_PATH>/scripts/dot-logo-tool.py`（`sample` -> `eval` -> `emit`）完成 7×7 高斯采样、IoU/Dice 复评与 SVG/TSX 组件导出。',
+    '',
+    '## 4. Items（全部可安装模块，详情见 items/<id>.json）',
   ];
   for (const [id, item] of Object.entries(registry.items || {})) {
     lines.push(
-      `- ${id} (${item.type}, ${item.ownership || 'managed'}): ${item.description || ''} -> items/${id}.json`
+      `- ${id} (${item.type}, ${item.ownership || 'managed'}): ${item.description || ''} -> ${baseUrl}/items/${id}.json`
     );
   }
   return `${lines.join('\n')}\n`;
@@ -351,7 +377,7 @@ export default {
       } else if (pathname === '/registry.json') {
         response = jsonResponse(registry);
       } else if (pathname === '/llms.txt') {
-        response = textResponse(buildLlmsTxt(registry, baseUrl));
+        response = textResponse(buildLlmsTxt(registry, baseUrl, repo));
       } else if (pathname.startsWith('/items/') && pathname.endsWith('.json')) {
         const rawId = decodeURIComponent(pathname.slice('/items/'.length, -'.json'.length));
         if (!rawId || rawId.includes('/') || !registry.items?.[rawId]) {

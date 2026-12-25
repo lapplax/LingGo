@@ -28,11 +28,16 @@ export default function LingGoMark({
   tone?: 'auto' | 'current';
 }) {
   const useCurrent = tone === 'current' && !framed;
-  const litClass = framed
-    ? 'fill-[#f5f5f3]'
+  const litFill = framed
+    ? '#f5f5f3'
     : useCurrent
-      ? 'fill-current'
-      : 'fill-slate-800 dark:fill-[#f5f5f3]';
+      ? 'currentColor'
+      : 'var(--bbg-text, #171716)';
+  const unlitFill = framed
+    ? '#3a3a36'
+    : useCurrent
+      ? 'currentColor'
+      : 'var(--bbg-border-strong, #d4d4d1)';
 
   return (
     <svg
@@ -54,7 +59,7 @@ export default function LingGoMark({
         />
       )}
 
-      <g className={framed ? 'fill-[#3a3a36]' : useCurrent ? 'fill-current opacity-25' : 'fill-neutral-300 dark:fill-[#3a3a36]'}>
+      <g fill={unlitFill} style={useCurrent ? { opacity: 0.25 } : undefined}>
         <circle cx="7" cy="7" r="1" />
         <circle cx="25" cy="7" r="1" />
 
@@ -79,8 +84,8 @@ export default function LingGoMark({
           cx={dot.cx}
           cy={dot.cy}
           r={dot.r}
-          fill={dot.isCore && !framed ? 'currentColor' : undefined}
-          className={`bbg-linggo-dot ${dot.isCore ? 'bbg-linggo-core' : ''} ${litClass}`}
+          fill={dot.isCore && !framed ? 'currentColor' : litFill}
+          className={`bbg-linggo-dot ${dot.isCore ? 'bbg-linggo-core' : ''}`}
           style={{ '--dot-i': idx } as React.CSSProperties}
         />
       ))}

@@ -716,13 +716,19 @@ html {
   border-top-color: transparent !important;
 }
 
-/* CLI 命令复制条悬停微亮 */
+/* AI 提示词复制条悬停微亮 */
 .demo-cli-bar {
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .demo-cli-bar:hover {
-  border-color: var(--bbg-border-strong, rgba(23, 23, 22, 0.3)) !important;
+  border-color: var(--bbg-border-strong, rgba(23, 23, 22, 0.28)) !important;
+  background: var(--bbg-surface, #ffffff) !important;
+}
+
+:root[data-mantine-color-scheme="dark"] .demo-cli-bar:hover,
+:root[data-bbg-scheme="dark"] .demo-cli-bar:hover {
+  background: var(--bbg-surface-elevated, #1c1c1a) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

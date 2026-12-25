@@ -1,3 +1,8 @@
+import {
+  normalizeDemoTheme,
+  renderLiveViewportSvg,
+} from '../../demo/src/lib/demo-shared-frames.mjs';
+
 /**
  * LingGo Full Website + Public Static Registry Cloudflare Worker
  *
@@ -83,7 +88,7 @@ const demoState = {
           conversationId: 1,
           role: 'assistant',
           content:
-            '这是 LingGo v1.8 线上公开交互展厅。\n\n- 受控壳层与点阵动效：`linggo add ui-mantine ui-base dot-wipe`\n- 生产后端守卫与幂等确认：`linggo add server addon-tool-loopback`\n- CLI / MCP 静态 Registry：`https://linggo.lapplax.com/index.json`\n\n> 在线上公开演示站中，为防止多访客互相覆盖或泄露密钥，模型对话接口默认运行在**演示沙箱模式**（不会持久化您的 API Key）。克隆项目到本地 `demo/` 后即可填写真实 `/v1/responses` Key 运行完整 Pi Agent 工具流。',
+            '这是 LingGo v1.8 线上公开交互展厅。\n\n- 跨框架视觉令牌与点阵动效：`ui-tokens`、`dot-wipe`\n- 零依赖 AI 助手抽屉与生产后端：`core`、`server`、`addon-tool-loopback`\n- 在线 AI 索引：`https://linggo.lapplax.com/llms.txt`\n\n> 在线上公开演示站中，为防止多访客互相覆盖或泄露密钥，模型对话接口默认运行在**演示沙箱模式**（不会持久化您的 API Key）。克隆项目到本地 `demo/` 后即可填写真实 `/v1/responses` Key 运行完整 Agent 工具流。',
           createdAt: '2026-12-25T02:00:05.000Z',
           runStats: {
             model: 'linggo-showcase-sandbox',
@@ -328,24 +333,49 @@ function buildIndexPayload(registry, treePaths, baseUrl) {
   };
 }
 
-function buildLlmsTxt(registry, baseUrl) {
+function buildLlmsTxt(registry, baseUrl, repo = DEFAULT_REPO) {
   const lines = [
     `# LingGo Registry v${registry.version || '1.8.0'}`,
     '',
-    '可静态托管的 LingGo 官网与模块清单，供浏览器访问与无本地 clone 宿主拉取。',
+    'LingGo 官网与模块清单索引。AI Agent 请直接按下方流程替用户完成评估、安装、MCP 配置与校验，不要把底层命令或路径占位符抛给用户手动拼接。',
     `Website: ${baseUrl}`,
+    `GitHub Repo: https://github.com/${repo}`,
     `Registry Index: ${baseUrl}/index.json`,
     '',
-    '## Quick Start',
-    `- Standard Production: \`linggo init --target <dir> --registry ${baseUrl} && linggo add production-starter --target <dir>\``,
-    `- Headless Server: \`linggo init --target <dir> --profile headless --registry ${baseUrl} && linggo add server --target <dir>\``,
-    '- Production Verify: `linggo verify --target <dir> --profile production`',
+    '## 1. 远程 Registry 接入（无需要求用户手动配置路径）',
+    `- 若本机已安装 linggo CLI：\`linggo init --target <dir> --registry ${baseUrl} && linggo add <item...> --target <dir>\``,
+    `- 若本机未全局安装 linggo：可临时/本地克隆仓库 \`git clone https://github.com/${repo}.git\`，使用 \`node <repo>/scripts/linggo.mjs <cmd> --target <dir> --registry ${baseUrl}\``,
+    '- 推荐预设：',
+    `  - shadcn / 跨框架项目（仅视觉与 AI 助手）：\`linggo add ui-tokens core --target <dir>\``,
+    `  - Mantine 后台生产全套：\`linggo add production-starter --target <dir>\``,
+    `  - 无界面服务端（Headless）：\`linggo init --target <dir> --profile headless --registry ${baseUrl} && linggo add server --target <dir>\``,
+    '- 升级同步：`linggo sync --target <dir>`（遇到宿主已修改文件会自动停止保护；如需覆盖请先评估 diff 并备份）',
+    '- 差异与校验：`linggo diff --target <dir>`、`linggo verify --target <dir> --profile production`',
     '',
-    '## Items',
+    '## 2. 为用户配置 MCP 服务（Cursor / Claude Code / Codex）',
+    `1. 检查本机是否已有 LingGo 仓库；若无，可自动克隆 \`https://github.com/${repo}.git\` 到用户合适的工具目录（例如 ~/.local/share/linggo 或工程旁目录）。`,
+    '2. 在客户端对应 MCP 配置中注册 stdio 服务（注意使用本机真实绝对路径，不要保留占位符）：',
+    '   ```json',
+    '   {',
+    '     "mcpServers": {',
+    '       "linggo": {',
+    '         "command": "node",',
+    '         "args": ["<LINGGO_REPO_ABS_PATH>/scripts/linggo-mcp.mjs"]',
+    '       }',
+    '     }',
+    '   }',
+    '   ```',
+    `   - 可选环境变量 \`LINGGO_REGISTRY=${baseUrl}\` 以走远程静态 Registry 拉取最新版本。`,
+    '3. 配置后调用 `linggo_list_items` 验证连通，内置 6 个工具：`linggo_list_items`、`linggo_get_item`、`linggo_plan_install`、`linggo_add_items`、`linggo_sync`、`linggo_verify_and_diff`。',
+    '',
+    '## 3. 品牌点阵 Logo 制作（当用户提供图片请求转换时）',
+    '- 读取仓库内 `skills/dot-matrix-logo/SKILL.md`，使用 `python3 <LINGGO_REPO_ABS_PATH>/scripts/dot-logo-tool.py`（`sample` -> `eval` -> `emit`）完成 7×7 高斯采样、IoU/Dice 复评与 SVG/TSX 组件导出。',
+    '',
+    '## 4. Items（全部可安装模块，详情见 items/<id>.json）',
   ];
   for (const [id, item] of Object.entries(registry.items || {})) {
     lines.push(
-      `- ${id} (${item.type}, ${item.ownership || 'managed'}): ${item.description || ''} -> items/${id}.json`
+      `- ${id} (${item.type}, ${item.ownership || 'managed'}): ${item.description || ''} -> ${baseUrl}/items/${id}.json`
     );
   }
   return `${lines.join('\n')}\n`;
@@ -393,42 +423,6 @@ async function buildItemPayload(id, repo, ref, registry, treePaths) {
     resolvedClosure,
     files,
   };
-}
-
-function renderLiveSvg(frameIndex) {
-  const now = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  const pulseX = 120 + ((frameIndex * 53) % 1680);
-  const loadPct = 18 + ((frameIndex * 7) % 45);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b0c10"/>
-      <stop offset="100%" stop-color="#171923"/>
-    </linearGradient>
-    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
-      <circle cx="4" cy="4" r="1.4" fill="rgba(255,255,255,0.08)"/>
-    </pattern>
-  </defs>
-  <rect width="1920" height="1080" fill="url(#bg)"/>
-  <rect width="1920" height="1080" fill="url(#dots)"/>
-  <rect x="84" y="76" width="1752" height="110" rx="18" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)"/>
-  <circle cx="144" cy="131" r="11" fill="#10b981"/>
-  <text x="174" y="140" font-family="system-ui, sans-serif" font-size="34" font-weight="700" fill="#f8fafc">LingGo Edge Live Viewport</text>
-  <text x="1780" y="139" text-anchor="end" font-family="ui-monospace, monospace" font-size="24" fill="#94a3b8">${now} · FRAME #${frameIndex}</text>
-  <rect x="84" y="226" width="1140" height="760" rx="22" fill="rgba(15,23,42,0.75)" stroke="rgba(59,130,246,0.35)" stroke-width="2"/>
-  <text x="140" y="320" font-family="system-ui, sans-serif" font-size="42" font-weight="700" fill="#ffffff">Cloudflare Workers Live Telemetry</text>
-  <text x="140" y="376" font-family="system-ui, sans-serif" font-size="24" fill="#94a3b8">点击任意位置拾取 1920×1080 逻辑坐标，兼容静态快照降级与 Lightbox 预览</text>
-  <rect x="140" y="450" width="1028" height="220" rx="16" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-  <circle cx="${pulseX}" cy="560" r="24" fill="#3b82f6"/>
-  <circle cx="${pulseX}" cy="560" r="46" fill="none" stroke="#60a5fa" stroke-width="2" opacity="0.45"/>
-  <text x="176" y="756" font-family="ui-monospace, monospace" font-size="28" fill="#cbd5e1">Edge Compute Load: ${loadPct}%   |   Registry Ref: v1.8.0   |   Target: linggo.lapplax.com</text>
-  <rect x="1264" y="226" width="572" height="760" rx="22" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
-  <text x="1312" y="310" font-family="system-ui, sans-serif" font-size="30" font-weight="700" fill="#f1f5f9">控制校验面板</text>
-  <rect x="1312" y="368" width="476" height="96" rx="14" fill="#2563eb"/>
-  <text x="1550" y="426" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" font-weight="600" fill="#ffffff">开始视觉定位采样</text>
-  <rect x="1312" y="494" width="476" height="96" rx="14" fill="rgba(16,185,129,0.15)" stroke="#10b981"/>
-  <text x="1550" y="552" text-anchor="middle" font-family="system-ui, sans-serif" font-size="26" font-weight="600" fill="#34d399">STATUS: EDGE READY</text>
-</svg>`;
 }
 
 async function handleApiRequest(request, env) {
@@ -491,7 +485,12 @@ async function handleApiRequest(request, env) {
   // 3. /api/demo/live-snapshot & /api/demo/live-stream
   if (pathname === '/api/demo/live-snapshot' || pathname === '/api/demo/live-stream') {
     const frameIndex = Math.floor(Date.now() / 1000) % 10000;
-    const svg = renderLiveSvg(frameIndex);
+    const theme = normalizeDemoTheme(url.searchParams.get('theme'));
+    const svg = renderLiveViewportSvg({
+      frameIndex,
+      theme,
+      runtimeLabel: 'Cloudflare Edge',
+    });
     return new Response(svg, {
       status: 200,
       headers: corsHeaders({
@@ -924,7 +923,7 @@ export default {
         } else if (pathname === '/registry.json') {
           response = jsonResponse(registry);
         } else if (pathname === '/llms.txt') {
-          response = textResponse(buildLlmsTxt(registry, baseUrl));
+          response = textResponse(buildLlmsTxt(registry, baseUrl, repo));
         } else {
           const rawId = decodeURIComponent(pathname.slice('/items/'.length, -'.json'.length));
           if (!rawId || rawId.includes('/') || !registry.items?.[rawId]) {

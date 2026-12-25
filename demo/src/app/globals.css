@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-bbg-scheme="dark"], [data-bbg-scheme="dark"] *, [data-mantine-color-scheme="dark"], [data-mantine-color-scheme="dark"] *, .dark, .dark *));
 @import "@mantine/core/styles.css";
 @import "./globals-custom.css";
 @import "../components/linggo/linggo.css";

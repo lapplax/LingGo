@@ -5,7 +5,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'LingGo 全能力交互展厅',
-  description: 'BBGame LingGo 受控 UI 壳层、动效层、后台控件库、AI 抽屉与可选插件全能力演示站',
+  description: 'LingGo 跨框架视觉规范、点阵动效、后台表单控件、AI 助手抽屉与工具插件交互演示站',
 };
 
 export default function RootLayout({
