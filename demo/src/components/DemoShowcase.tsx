@@ -489,9 +489,12 @@ export default function DemoShowcase({ initialDoc, version }: { initialDoc?: str
         setViewMode('landing');
       }
     };
+    if (!validInitialDoc) {
+      syncFromLocation();
+    }
     window.addEventListener('popstate', syncFromLocation);
     return () => window.removeEventListener('popstate', syncFromLocation);
-  }, []);
+  }, [validInitialDoc]);
 
   // 刷新页面时恢复当前路由的滚动位置，并持续记录当前页面的滚动高度
   useEffect(() => {

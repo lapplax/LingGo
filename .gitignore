@@ -18,3 +18,4 @@ demo/.data/
 demo/public/uploads/
 demo/next-env.d.ts
 examples/nextjs-production/next-env.d.ts
+.wrangler/
